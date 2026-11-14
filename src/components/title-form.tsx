@@ -12,11 +12,23 @@ export function TitleForm({existing}:{existing?:Title}) {
  const {sources,tags}=useLibrary();const navigate=useNavigate();
  const [title,setTitle]=useState<Title>(()=>existing?structuredClone(existing):emptyTitle());
  const [image,setImage]=useState<string>();const [tagInput,setTagInput]=useState('');
- const [chapter,setChapter]=useState('');const [chapterUrl,setChapterUrl]=useState('');const [error,setError]=useState('');const [saving,setSaving]=useState(false);
+ const [chapter,setChapter]=useState('');const [chapterUrl,setChapterUrl]=useState('');const [error,setError]=useState('');const [saving,setSaving]=useState(false);const [readingClipboard,setReadingClipboard]=useState(false);
  function patch(p:Partial<Title>){setTitle(t=>({...t,...p}));}
  async function upload(file?:File) {
   if(!file)return;if(!file.type.startsWith('image/')){setError('Choose an image file.');return;}if(file.size>15*1024*1024){setError('Choose a cover smaller than 15 MB.');return;}
-  const reader=new FileReader();reader.onload=()=>{if(typeof reader.result==='string')setImage(reader.result);};reader.readAsDataURL(file);
+  setError('');const reader=new FileReader();reader.onload=()=>{if(typeof reader.result==='string')setImage(reader.result);};reader.onerror=()=>setError('Could not read that image. Try another file.');reader.readAsDataURL(file);
+ }
+ function clipboardImage(data:DataTransfer){return Array.from(data.items).find(item=>item.kind==='file'&&item.type.startsWith('image/'))?.getAsFile()??Array.from(data.files).find(file=>file.type.startsWith('image/'));}
+ async function pasteImage(e:ClipboardEvent<HTMLElement>) {const file=clipboardImage(e.clipboardData);if(!file)return;e.preventDefault();await upload(file);}
+ async function pasteArea(e:ClipboardEvent<HTMLDivElement>) {e.preventDefault();e.stopPropagation();const file=clipboardImage(e.clipboardData);if(file)await upload(file);else setError('The clipboard does not contain an image. Copy an image, then try again.');}
+ async function pasteFromClipboard() {
+  setError('');if(!navigator.clipboard?.read){setError('Direct clipboard access is unavailable here. Long-press the paste box and choose Paste, or use the cover file picker.');return;}
+  setReadingClipboard(true);
+  try {
+   const items=await navigator.clipboard.read();let pasted=false;
+   for(const item of items){const type=item.types.find(value=>value.startsWith('image/'));if(!type)continue;const blob=await item.getType(type);await upload(new File([blob],`pasted-cover.${type.split('/')[1]??'png'}`,{type}));pasted=true;break;}
+   if(!pasted)setError('The clipboard does not contain an image. Copy an image, then try again.');
+  } catch {setError('Clipboard access was blocked. Allow clipboard access, or long-press the paste box and choose Paste.');} finally {setReadingClipboard(false);}
  }
  async function submit(e:FormEvent) {
   e.preventDefault();setError('');
