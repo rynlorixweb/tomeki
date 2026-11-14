@@ -9,11 +9,15 @@ export function parseBackup(text: string, existing: Title[] = []): ImportPreview
  let value: unknown;
  try { value = JSON.parse(text); } catch { throw new Error('This file is not valid JSON. Your library has not been changed.'); }
  if (!record(value) || !['mangashelf','manga-management'].includes(String(value['app'])) || value['version'] !== 1 || !Array.isArray(value['titles'])) throw new Error('Unsupported backup. Choose a MangaShelf version 1 or Manga Management backup.');
- const warnings: string[] = []; const titles: Title[] = []; let rejected = 0;
+ const warnings: string[] = []; const titles: Title[] = []; const rejectedRecords: unknown[]=[]; let rejected = 0;
  for (const [index, item] of value['titles'].entries()) {
-  if (!record(item) || typeof item['id'] !== 'string' || typeof item['name'] !== 'string' || !item['name'].trim()) { warnings.push(`Title ${index+1}: missing ID or title; excluded.`); rejected++; continue; }
+  if (!record(item) || typeof item['id'] !== 'string' || typeof item['name'] !== 'string' || !item['name'].trim()) { warnings.push(`Title ${index+1}: missing ID or title; excluded from library and retained in backup metadata.`); rejectedRecords.push(item);rejected++; continue; }
   const t = { ...item, altNames:Array.isArray(item['altNames'])?item['altNames']:[], tags:Array.isArray(item['tags'])?item['tags']:[], categories:Array.isArray(item['categories'])?item['categories']:[], history:Array.isArray(item['history'])?item['history']:[], status: typeof item['status'] === 'string' ? item['status'] : 'plan', type: typeof item['type'] === 'string' ? item['type'] : 'manga', pubStatus: typeof item['pubStatus'] === 'string' ? item['pubStatus'] : 'unknown', favorite:!!item['favorite'], mature:!!item['mature'], notes:typeof item['notes']==='string'?item['notes']:'', createdAt:typeof item['createdAt']==='number'?item['createdAt']:0, updatedAt:typeof item['updatedAt']==='number'?item['updatedAt']:0 } as Title;
-  if (t.progress && (!Number.isFinite(t.progress.chap) || t.progress.chap < 0)) { warnings.push(`${t.name}: malformed progress preserved; review before editing.`); }
+  for(const field of ['altNames','tags','categories'] as const) {
+   if(t[field].some(v=>typeof v!=='string')){t['originalImportRecord']=item;t[field]=t[field].filter(v=>typeof v==='string');warnings.push(`${t.name}: invalid ${field} values retained in original import metadata.`);}
+  }
+  if (t.progress && (!Number.isFinite(t.progress.chap) || t.progress.chap < 0)) { t['originalImportRecord']=item;t.progress={chap:0,ts:0};warnings.push(`${t.name}: malformed progress retained in original import metadata; displayed as zero.`); }
+  if(t.chapterLinks&&!Array.isArray(t.chapterLinks)){t['originalImportRecord']=item;t.chapterLinks=[];warnings.push(`${t.name}: unsupported chapter links retained in original import metadata.`);}
   titles.push(t);
  }
  const sources: Source[] = [];
@@ -30,7 +34,7 @@ export function parseBackup(text: string, existing: Title[] = []): ImportPreview
   if (title.coverRef && !imgs[title.coverRef]) warnings.push(`${title.name}: cover not included in this backup.`);
   if (title.siteId && !sources.some(s=>s['id']===title.siteId)) warnings.push(`${title.name}: source ${title.siteId} is not included; relationship preserved.`);
  }
- const backup = { ...value, titles, sources, imgs, settings: record(value['settings'])?value['settings']:{} } as Backup;
+ const backup = { ...value, titles, sources, imgs, ...(rejectedRecords.length?{rejectedImportRecords:rejectedRecords}:{}), settings: record(value['settings'])?value['settings']:{} } as Backup;
  const seen = [...existing]; let duplicates=0;
  for (const t of titles) { if(findDuplicate(t,seen)) duplicates++; else seen.push(t); }
  return {backup,warnings,duplicates,detected:value['titles'].length,rejected};

@@ -14,7 +14,8 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
  const [filters,setFilters]=useState<Filters>({...defaultFilters,...(status==='upcoming'?{sort:'releaseDate',descending:false}:{})});
  const [open,setOpen]=useState(false);const [limit,setLimit]=useState(48);
  const found=useMemo(()=>filterTitles(titles,{...filters,query},settings.showMature,status,sources),[titles,filters,query,settings.showMature,status,sources]);
- const visibleSources=sources.filter(s=>s.enabled&&(settings.showMature||!s.adult));
+ const shortcutOrder=['mangafire','asura','hivetoons','thunder','drake','toongod','toonily2','nhentai','rolia','stonescape'];
+ const visibleSources=sources.filter(s=>s.enabled&&(settings.showMature||!s.adult)).sort((a,b)=>{const ai=shortcutOrder.indexOf(a.id),bi=shortcutOrder.indexOf(b.id);return (ai<0?99:ai)-(bi<0?99:bi);});
  const filterCount=Object.entries(filters).filter(([key,value])=>!['sort','descending','query'].includes(key)&&(Array.isArray(value)?value.length:!!value)).length;
  function update<K extends keyof Filters>(key:K,value:Filters[K]) {setFilters(f=>({...f,[key]:value}));setLimit(48);}
  const hidden=titles.filter(t=>t.mature).length;

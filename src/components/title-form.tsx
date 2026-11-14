@@ -26,7 +26,7 @@ export function TitleForm({existing}:{existing?:Title}) {
   if(title.rating!==undefined&&(title.rating<0||title.rating>10)){setError('Rating must be between 0 and 10.');return;}
   setSaving(true);
   try {
-   let next={...title,name:title.name.trim(),updatedAt:Date.now()};
+   let next={...title,name:title.name.trim(),categories:title.categories.filter(Boolean),altNames:title.altNames.filter(Boolean),updatedAt:Date.now()};
    if(existing&&existing.progress?.chap!==title.progress?.chap)next=changeProgress({...next,progress:existing.progress},title.progress?.chap??0);
    if(existing&&existing.status!==next.status)next=changeStatus(next,next.status);
    if(!existing&&next.status==='completed')next=changeStatus(next,'completed');
