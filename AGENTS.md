@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+- Keep library persistence in browser-only Dexie/IndexedDB services called after hydration; personal records never enter SSR or published seed assets.
+- Keep backup validation, duplicate matching, filtering, and progress transitions as typed pure functions with focused tests to protect data integrity.
+- Use shared root navigation and distinct leaf routes with individual metadata; pages share one local library context.
+- Preserve original record fields and cover references, separate images from titles in IndexedDB, and snapshot transactionally before imports and destructive updates.
