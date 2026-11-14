@@ -1,23 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+import { LibraryPage } from '@/components/library-page';
+import { pageHead } from '@/lib/page-head';
 export const Route = createFileRoute("/")({
+  validateSearch: (search: Record<string,unknown>): {q?:string} => (typeof search['q']==='string'?{q:search['q']} : {}),
+  head:()=>pageHead('Library','Browse and manage your private manga collection, reading progress, and favorite titles.'),
   component: Index,
 });
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
+  const {q}=Route.useSearch();return <LibraryPage query={q??''}/>;
 }

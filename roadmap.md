@@ -1,0 +1,9 @@
+# Manga Management roadmap
+- [x] XD design system, shared navigation, and all content pages
+- [x] Local database, title editing, progress/history, sources and tags
+- [x] Import preview, duplicate policies, snapshots, complete backup export/restore
+- [x] Search, combined filtering, statistics, privacy and storage preferences
+- [x] Rule tests, real-backup end-to-end verification, responsive checks
+- [x] Local installation guidance and clean source delivery
+
+Verified the supplied 17-title backup, 11 source relationships, and 17 identical exported cover records. Seventeen automated tests pass. Browser checks cover import, duplicate skip, add/edit, decimal progress, reload persistence, export, combined filters, source creation, mature visibility, reset/snapshot recovery, every content page, and a 430px layout without overflow. No browser errors observed. The unprovided 86-title backup is not verified. Personal data is not bundled with the application; import it through Settings on the user's device. Source archive and local instructions are delivered separately.

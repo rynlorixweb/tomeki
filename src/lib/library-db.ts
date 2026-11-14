@@ -1,0 +1,84 @@
+import Dexie, { type Table } from 'dexie';
+import { initialSources, initialTags, type Backup, type Settings, type Source, type Tag, type Title } from './library-types';
+import { resolveTitles, type DuplicatePolicy } from './library-rules';
+export interface ImageRecord { ref: string; data: string }
+export interface Snapshot { id?: number; label: string; createdAt: number; backup: Backup }
+export class LibraryDB extends Dexie {
+ titles!: Table<Title,string>; sources!: Table<Source,string>; tags!: Table<Tag,string>;
+ images!: Table<ImageRecord,string>; settings!: Table<Settings,string>; snapshots!: Table<Snapshot,number>; metadata!: Table<{id:string;value:Record<string,unknown>},string>;
+ constructor(name='manga-management') {
+  super(name);
+  this.version(1).stores({titles:'id,name,status,type,siteId,updatedAt,*tags,*tagIds',sources:'id,name,url',tags:'id,&name',images:'ref',settings:'id',snapshots:'++id,createdAt',metadata:'id'});
+ }
+}
+let instance: LibraryDB | undefined;
+export function getDB() { instance??=new LibraryDB(); return instance; }
+export async function initialize(db=getDB()) {
+ await db.transaction('rw',db.settings,db.sources,db.tags, async()=>{
+  if(!await db.settings.get('preferences')) {
+   await db.settings.put({id:'preferences',layout:'grid',density:'comfortable',showMature:true,hideMatureCovers:true});
+   await db.sources.bulkPut(initialSources);
+   await db.tags.bulkPut(initialTags.map((name,i)=>({id:`tag-${i}`,name})));
+  }
+ });
+}
+export async function exportLibrary(db=getDB()): Promise<Backup> {
+ const [titles,sources,images,settings,tags,metadata]=await Promise.all([db.titles.toArray(),db.sources.toArray(),db.images.toArray(),db.settings.get('preferences'),db.tags.toArray(),db.metadata.get('backup-extra')]);
+ return {...metadata?.value,app:'manga-management',version:1,exportedAt:new Date().toISOString(),titles,sources,settings:{...settings},tags,imgs:Object.fromEntries(images.map(i=>[i.ref,i.data]))};
+}
+export async function snapshot(label:string,db=getDB()) { return db.snapshots.add({label,createdAt:Date.now(),backup:await exportLibrary(db)}); }
+export async function syncTags(titles:Title[],db=getDB()) {
+ const tags=await db.tags.toArray();
+ for (const t of titles) {
+  t.tagIds=[];
+  for (const name of t.tags) {
+   let tag=tags.find(tag=>tag.name===name);
+   if(!tag) { tag={id:crypto.randomUUID(),name};await db.tags.add(tag);tags.push(tag); }
+   t.tagIds.push(tag.id);
+  }
+ }
+}
+export async function importLibrary(backup:Backup,policy:DuplicatePolicy,replace=false,db=getDB()) {
+ return db.transaction('rw',[db.titles,db.sources,db.images,db.settings,db.tags,db.snapshots,db.metadata],async()=>{
+  await snapshot(replace?'Before replacement':'Before import',db);
+  const result=resolveTitles(backup.titles,replace?[]:await db.titles.toArray(),policy);
+  if(replace){await db.titles.clear();await db.images.clear();await db.sources.clear();await db.tags.clear();}
+  for (const tag of backup.tags??[]) {
+   if(!await db.tags.where('name').equals(tag.name).first()) await db.tags.put(tag);
+  }
+  await syncTags(result.titles,db);
+  await db.titles.bulkPut(result.titles);
+  await db.sources.bulkPut(backup.sources);
+  await db.images.bulkPut(Object.entries(backup.imgs).map(([ref,data])=>({ref,data})));
+  const old=await db.settings.get('preferences');
+  await db.settings.put({layout:'grid',density:'comfortable',showMature:true,hideMatureCovers:true,...old,...backup.settings,id:'preferences',lastImportAt:Date.now()});
+  const {titles,sources,settings,imgs,tags,app,version,exportedAt,...extra}=backup;
+  const previous=await db.metadata.get('backup-extra');await db.metadata.put({id:'backup-extra',value:{...previous?.value,...extra}});
+  return {added:result.added,updated:result.updated,skipped:result.skipped};
+ });
+}
+export async function saveTitle(title:Title, image?: string, db=getDB()) {
+ await db.transaction('rw',[db.titles,db.images,db.tags],async()=>{
+  await syncTags([title],db);
+  if(image) { title.coverRef=`custom:${title.id}:${Date.now()}`;await db.images.put({ref:title.coverRef,data:image}); }
+  await db.titles.put(title);
+ });
+}
+export async function deleteTitle(id:string,db=getDB()) {
+ await db.transaction('rw',[db.titles,db.images,db.sources,db.tags,db.settings,db.snapshots,db.metadata],async()=>{await snapshot('Before deleting title',db);await db.titles.delete(id);});
+}
+export async function resetLibrary(db=getDB()) {
+ await db.transaction('rw',[db.titles,db.images,db.sources,db.tags,db.settings,db.snapshots,db.metadata],async()=>{await snapshot('Before library reset',db);await db.titles.clear();await db.images.clear();});
+}
+export async function renameTag(id:string,name:string,db=getDB()) {
+ await db.transaction('rw',[db.tags,db.titles],async()=>{
+  const old=await db.tags.get(id);if(!old) return;
+  if(await db.tags.where('name').equals(name).first())throw new Error('A tag with this name already exists.');
+  await db.tags.put({id,name});
+  for(const t of await db.titles.where('tags').equals(old.name).toArray())await db.titles.put({...t,tags:t.tags.map(x=>x===old.name?name:x)});
+ });
+}
+export function downloadBackup(backup:Backup) {
+ const url=URL.createObjectURL(new Blob([JSON.stringify(backup)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download=`Manga-Management-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}

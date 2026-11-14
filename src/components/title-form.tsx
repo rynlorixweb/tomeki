@@ -1,0 +1,64 @@
+import { useState, type FormEvent } from 'react';
+import { useNavigate, Link } from '@tanstack/react-router';
+import { ArrowLeft, ImagePlus, Save, Plus, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from './ui/button';
+import { useLibrary } from './library-provider';
+import { Cover } from './cover';
+import { emptyTitle, safeUrl, statusLabels, types, type Title } from '@/lib/library-types';
+import { changeProgress, changeStatus } from '@/lib/library-rules';
+import { saveTitle } from '@/lib/library-db';
+export function TitleForm({existing}:{existing?:Title}) {
+ const {sources,tags}=useLibrary();const navigate=useNavigate();
+ const [title,setTitle]=useState<Title>(()=>existing?structuredClone(existing):emptyTitle());
+ const [image,setImage]=useState<string>();const [tagInput,setTagInput]=useState('');
+ const [chapter,setChapter]=useState('');const [chapterUrl,setChapterUrl]=useState('');const [error,setError]=useState('');const [saving,setSaving]=useState(false);
+ function patch(p:Partial<Title>){setTitle(t=>({...t,...p}));}
+ async function upload(file?:File) {
+  if(!file)return;if(!file.type.startsWith('image/')){setError('Choose an image file.');return;}if(file.size>15*1024*1024){setError('Choose a cover smaller than 15 MB.');return;}
+  const reader=new FileReader();reader.onload=()=>{if(typeof reader.result==='string')setImage(reader.result);};reader.readAsDataURL(file);
+ }
+ async function submit(e:FormEvent) {
+  e.preventDefault();setError('');
+  if(!title.name.trim()){setError('A title is required.');return;}
+  if(title.url&&!safeUrl(title.url)){setError('The original URL must start with https:// or http://.');return;}
+  if(!Number.isFinite(title.progress?.chap??0)||(title.progress?.chap??0)<0||(title.latest?.chap??0)<0){setError('Chapter numbers must be zero or greater.');return;}
+  if(title.rating!==undefined&&(title.rating<0||title.rating>10)){setError('Rating must be between 0 and 10.');return;}
+  setSaving(true);
+  try {
+   let next={...title,name:title.name.trim(),categories:title.categories.filter(Boolean),altNames:title.altNames.filter(Boolean),updatedAt:Date.now()};
+   if(existing&&existing.progress?.chap!==title.progress?.chap)next=changeProgress({...next,progress:existing.progress},title.progress?.chap??0);
+   if(existing&&existing.status!==next.status)next=changeStatus(next,next.status);
+   if(!existing&&next.status==='completed')next=changeStatus(next,'completed');
+   await saveTitle(next,image);toast.success(existing?'Title updated':'Title added');navigate({to:'/title/$id',params:{id:next.id}});
+  }catch(e){setError(String(e));}finally{setSaving(false);}
+ }
+ function addTag(){const value=tagInput.trim();if(value&&!title.tags.includes(value))patch({tags:[...title.tags,value]});setTagInput('');}
+ function addLink(){if(!chapter.trim()||!Number.isFinite(Number(chapter))||Number(chapter)<0||!safeUrl(chapterUrl)){setError('Enter a valid chapter number and an http(s) chapter URL.');return;}patch({chapterLinks:[...(title.chapterLinks??[]),{id:crypto.randomUUID(),chap:Number(chapter),url:chapterUrl}]});setChapter('');setChapterUrl('');setError('');}
+ return <div className="title-form"><div className="page-heading"><div><div className="eyebrow">Your collection</div><h1>{existing?'Edit title':'Add title'}</h1></div><Button variant="ghost" asChild><Link to="/"><ArrowLeft/>Back</Link></Button></div>
+  <form onSubmit={submit}>
+   <div className="form-cover"><div className="w-24 h-36 overflow-hidden rounded-lg">{image?<img src={image} alt="New cover" className="w-full h-full object-cover"/>:<Cover refId={title.coverRef} name={title.name} hidden={title.mature}/>}</div><label className="field"><span className="flex items-center gap-2"><ImagePlus size={17}/>{existing?'Replace cover':'Upload cover'}</span><input type="file" accept="image/*" aria-label="Cover image" onChange={e=>upload(e.target.files?.[0])}/><span className="section-note">JPG, PNG or WebP · up to 15 MB</span></label></div>
+   <div className="form-grid">
+    <label className="field field-wide">Title *<input required aria-label="Title" value={title.name} onChange={e=>patch({name:e.target.value})}/></label>
+    <label className="field field-wide">Alternative titles<textarea value={title.altNames.join('\n')} onChange={e=>patch({altNames:e.target.value.split('\n')})}/></label>
+    <label className="field">Author / Artist<input value={title.author??''} onChange={e=>patch({author:e.target.value})}/></label>
+    <label className="field">Type<select value={title.type} onChange={e=>patch({type:e.target.value})}>{[...new Set([...types,title.type])].map(t=><option key={t} value={t}>{t}</option>)}</select></label>
+    <label className="field">Source<select value={title.siteId??''} onChange={e=>patch({siteId:e.target.value})}><option value="">No source</option>{sources.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+    <label className="field">Original URL<input type="url" value={title.url??''} placeholder="https://…" onChange={e=>patch({url:e.target.value})}/></label>
+    <label className="field">Publication status<select value={title.pubStatus} onChange={e=>patch({pubStatus:e.target.value})}>{[...new Set(['ongoing','completed','hiatus','cancelled','upcoming','unknown',title.pubStatus])].map(t=><option key={t}>{t}</option>)}</select></label>
+    <label className="field">Reading status<select value={title.status} onChange={e=>patch({status:e.target.value})}>{Object.entries(statusLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+    <label className="field">Current chapter<input type="number" min="0" step="any" value={title.progress?.chap??0} onChange={e=>patch({progress:{...title.progress,chap:Number(e.target.value),ts:title.progress?.ts??Date.now()}})}/></label>
+    <label className="field">Latest chapter<input type="number" min="0" step="any" value={title.latest?.chap??0} onChange={e=>patch({latest:{...title.latest,chap:Number(e.target.value),ts:Date.now()}})}/></label>
+    <label className="field">Expected release date<input type="date" value={title.releaseDate??''} onChange={e=>patch({releaseDate:e.target.value})}/></label>
+    <label className="field">Rating / 10<input type="number" min="0" max="10" step="0.5" value={title.rating??''} onChange={e=>patch({rating:e.target.value===''?undefined:Number(e.target.value)})}/></label>
+    <label className="field-check"><input type="checkbox" checked={title.favorite} onChange={e=>patch({favorite:e.target.checked})}/>Favorite</label>
+    <label className="field-check"><input type="checkbox" checked={title.mature} onChange={e=>patch({mature:e.target.checked})}/>Mature content</label>
+    <label className="field field-wide">Categories (comma separated)<input value={title.categories.join(', ')} onChange={e=>patch({categories:e.target.value.split(',').map(s=>s.trim())})}/></label>
+    <div className="field field-wide"><span>Tags</span><div className="tags-row">{title.tags.map(t=><Button type="button" variant="secondary" size="sm" key={t} onClick={()=>patch({tags:title.tags.filter(x=>x!==t)})}>{t}<X size={12}/></Button>)}</div><div className="flex gap-2"><input aria-label="Add tag" list="known-tags" value={tagInput} onChange={e=>setTagInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addTag();}}}/><Button type="button" variant="secondary" aria-label="Add selected tag" onClick={addTag}><Plus/></Button></div><datalist id="known-tags">{tags.map(t=><option key={t.id} value={t.name}/>)}</datalist></div>
+    <label className="field field-wide">Notes<textarea value={title.notes} onChange={e=>patch({notes:e.target.value})}/></label>
+   </div>
+   <section className="form-section"><h2>Chapter links</h2><div className="form-grid"><label className="field">Chapter<input type="number" min="0" step="any" value={chapter} onChange={e=>setChapter(e.target.value)}/></label><label className="field">Chapter URL<input type="url" value={chapterUrl} onChange={e=>setChapterUrl(e.target.value)} placeholder="https://…"/></label></div><Button type="button" variant="secondary" className="mt-4" onClick={addLink}><Plus/>Save link</Button>{(title.chapterLinks??[]).map((link,i)=><div className="distribution-row" key={link.id??i}><span>Chapter {link.chap}</span><a href={safeUrl(link.url)} target="_blank" rel="noopener noreferrer" className="truncate max-w-80">{link.url}</a><Button type="button" size="icon" variant="ghost" aria-label={`Remove chapter ${link.chap} link`} onClick={()=>patch({chapterLinks:title.chapterLinks?.filter((_,idx)=>idx!==i)})}><X/></Button></div>)}</section>
+   {error&&<p role="alert" className="error-note">{error}</p>}
+   <div className="flex justify-end gap-3 mt-8"><Button variant="ghost" type="button" onClick={()=>navigate({to:'/'})}>Cancel</Button><Button type="submit" disabled={saving}><Save/>{saving?'Saving…':'Save title'}</Button></div>
+  </form></div>;
+}
