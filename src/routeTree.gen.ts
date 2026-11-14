@@ -10,16 +10,27 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AddRouteImport } from './routes/add'
 import { Route as CompletedRouteImport } from './routes/completed'
 import { Route as DroppedRouteImport } from './routes/dropped'
 import { Route as OnHoldRouteImport } from './routes/on-hold'
 import { Route as PlanToReadRouteImport } from './routes/plan-to-read'
 import { Route as ReadingRouteImport } from './routes/reading'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SourcesRouteImport } from './routes/sources'
+import { Route as StatisticsRouteImport } from './routes/statistics'
 import { Route as UpcomingRouteImport } from './routes/upcoming'
+import { Route as TitleIdRouteImport } from './routes/title.$id'
+import { Route as TitleIdEditRouteImport } from './routes/title.$id_.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AddRoute = AddRouteImport.update({
+  id: '/add',
+  path: '/add',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CompletedRoute = CompletedRouteImport.update({
@@ -47,78 +58,145 @@ const ReadingRoute = ReadingRouteImport.update({
   path: '/reading',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SourcesRoute = SourcesRouteImport.update({
+  id: '/sources',
+  path: '/sources',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StatisticsRoute = StatisticsRouteImport.update({
+  id: '/statistics',
+  path: '/statistics',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UpcomingRoute = UpcomingRouteImport.update({
   id: '/upcoming',
   path: '/upcoming',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TitleIdRoute = TitleIdRouteImport.update({
+  id: '/title/$id',
+  path: '/title/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TitleIdEditRoute = TitleIdEditRouteImport.update({
+  id: '/title/$id_/edit',
+  path: '/title/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/add': typeof AddRoute
   '/completed': typeof CompletedRoute
   '/dropped': typeof DroppedRoute
   '/on-hold': typeof OnHoldRoute
   '/plan-to-read': typeof PlanToReadRoute
   '/reading': typeof ReadingRoute
+  '/settings': typeof SettingsRoute
+  '/sources': typeof SourcesRoute
+  '/statistics': typeof StatisticsRoute
   '/upcoming': typeof UpcomingRoute
+  '/title/$id': typeof TitleIdRoute
+  '/title/$id/edit': typeof TitleIdEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/add': typeof AddRoute
   '/completed': typeof CompletedRoute
   '/dropped': typeof DroppedRoute
   '/on-hold': typeof OnHoldRoute
   '/plan-to-read': typeof PlanToReadRoute
   '/reading': typeof ReadingRoute
+  '/settings': typeof SettingsRoute
+  '/sources': typeof SourcesRoute
+  '/statistics': typeof StatisticsRoute
   '/upcoming': typeof UpcomingRoute
+  '/title/$id': typeof TitleIdRoute
+  '/title/$id/edit': typeof TitleIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/add': typeof AddRoute
   '/completed': typeof CompletedRoute
   '/dropped': typeof DroppedRoute
   '/on-hold': typeof OnHoldRoute
   '/plan-to-read': typeof PlanToReadRoute
   '/reading': typeof ReadingRoute
+  '/settings': typeof SettingsRoute
+  '/sources': typeof SourcesRoute
+  '/statistics': typeof StatisticsRoute
   '/upcoming': typeof UpcomingRoute
+  '/title/$id': typeof TitleIdRoute
+  '/title/$id_/edit': typeof TitleIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/add'
     | '/completed'
     | '/dropped'
     | '/on-hold'
     | '/plan-to-read'
     | '/reading'
+    | '/settings'
+    | '/sources'
+    | '/statistics'
     | '/upcoming'
+    | '/title/$id'
+    | '/title/$id/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/add'
     | '/completed'
     | '/dropped'
     | '/on-hold'
     | '/plan-to-read'
     | '/reading'
+    | '/settings'
+    | '/sources'
+    | '/statistics'
     | '/upcoming'
+    | '/title/$id'
+    | '/title/$id/edit'
   id:
     | '__root__'
     | '/'
+    | '/add'
     | '/completed'
     | '/dropped'
     | '/on-hold'
     | '/plan-to-read'
     | '/reading'
+    | '/settings'
+    | '/sources'
+    | '/statistics'
     | '/upcoming'
+    | '/title/$id'
+    | '/title/$id_/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AddRoute: typeof AddRoute
   CompletedRoute: typeof CompletedRoute
   DroppedRoute: typeof DroppedRoute
   OnHoldRoute: typeof OnHoldRoute
   PlanToReadRoute: typeof PlanToReadRoute
   ReadingRoute: typeof ReadingRoute
+  SettingsRoute: typeof SettingsRoute
+  SourcesRoute: typeof SourcesRoute
+  StatisticsRoute: typeof StatisticsRoute
   UpcomingRoute: typeof UpcomingRoute
+  TitleIdRoute: typeof TitleIdRoute
+  TitleIdEditRoute: typeof TitleIdEditRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -128,6 +206,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/add': {
+      id: '/add'
+      path: '/add'
+      fullPath: '/add'
+      preLoaderRoute: typeof AddRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/completed': {
@@ -165,6 +250,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReadingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sources': {
+      id: '/sources'
+      path: '/sources'
+      fullPath: '/sources'
+      preLoaderRoute: typeof SourcesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/statistics': {
+      id: '/statistics'
+      path: '/statistics'
+      fullPath: '/statistics'
+      preLoaderRoute: typeof StatisticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/upcoming': {
       id: '/upcoming'
       path: '/upcoming'
@@ -172,17 +278,37 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UpcomingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/title/$id': {
+      id: '/title/$id'
+      path: '/title/$id'
+      fullPath: '/title/$id'
+      preLoaderRoute: typeof TitleIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/title/$id_/edit': {
+      id: '/title/$id_/edit'
+      path: '/title/$id/edit'
+      fullPath: '/title/$id/edit'
+      preLoaderRoute: typeof TitleIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AddRoute: AddRoute,
   CompletedRoute: CompletedRoute,
   DroppedRoute: DroppedRoute,
   OnHoldRoute: OnHoldRoute,
   PlanToReadRoute: PlanToReadRoute,
   ReadingRoute: ReadingRoute,
+  SettingsRoute: SettingsRoute,
+  SourcesRoute: SourcesRoute,
+  StatisticsRoute: StatisticsRoute,
   UpcomingRoute: UpcomingRoute,
+  TitleIdRoute: TitleIdRoute,
+  TitleIdEditRoute: TitleIdEditRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
