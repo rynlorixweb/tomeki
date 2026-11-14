@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { EyeOff, BookOpen } from 'lucide-react';
 import { useHydrated } from '@tanstack/react-router';
 import { getDB } from '@/lib/library-db';
-export function Cover({refId,hidden=false,name}:{refId?:string;hidden?:boolean;name:string}) {
+export function Cover({refId,hidden=false,name}:{refId?:string | undefined;hidden?:boolean | undefined;name:string}) {
  const hydrated=useHydrated();
  const image=useLiveQuery(()=>hydrated&&refId&&!hidden?getDB().images.get(refId):undefined,[hydrated,refId,hidden]);
  if(hidden)return <div className="cover-hidden"><EyeOff size={28}/><span>Mature cover hidden</span></div>;

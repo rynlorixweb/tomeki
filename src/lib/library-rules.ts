@@ -8,32 +8,32 @@ export function findDuplicate(title: Title, existing: Title[]) {
 export function parseBackup(text: string, existing: Title[] = []): ImportPreview {
  let value: unknown;
  try { value = JSON.parse(text); } catch { throw new Error('This file is not valid JSON. Your library has not been changed.'); }
- if (!record(value) || !['mangashelf','manga-management'].includes(String(value.app)) || value.version !== 1 || !Array.isArray(value.titles)) throw new Error('Unsupported backup. Choose a MangaShelf version 1 or Manga Management backup.');
+ if (!record(value) || !['mangashelf','manga-management'].includes(String(value['app'])) || value['version'] !== 1 || !Array.isArray(value['titles'])) throw new Error('Unsupported backup. Choose a MangaShelf version 1 or Manga Management backup.');
  const warnings: string[] = []; const titles: Title[] = []; let rejected = 0;
- for (const [index, item] of value.titles.entries()) {
-  if (!record(item) || typeof item.id !== 'string' || typeof item.name !== 'string' || !item.name.trim()) { warnings.push(`Title ${index+1}: missing ID or title; excluded.`); rejected++; continue; }
-  const t = { ...item, altNames:Array.isArray(item.altNames)?item.altNames:[], tags:Array.isArray(item.tags)?item.tags:[], categories:Array.isArray(item.categories)?item.categories:[], history:Array.isArray(item.history)?item.history:[], status: typeof item.status === 'string' ? item.status : 'plan', type: typeof item.type === 'string' ? item.type : 'manga', pubStatus: typeof item.pubStatus === 'string' ? item.pubStatus : 'unknown', favorite:!!item.favorite, mature:!!item.mature, notes:typeof item.notes==='string'?item.notes:'', createdAt:typeof item.createdAt==='number'?item.createdAt:0, updatedAt:typeof item.updatedAt==='number'?item.updatedAt:0 } as Title;
+ for (const [index, item] of value['titles'].entries()) {
+  if (!record(item) || typeof item['id'] !== 'string' || typeof item['name'] !== 'string' || !item['name'].trim()) { warnings.push(`Title ${index+1}: missing ID or title; excluded.`); rejected++; continue; }
+  const t = { ...item, altNames:Array.isArray(item['altNames'])?item['altNames']:[], tags:Array.isArray(item['tags'])?item['tags']:[], categories:Array.isArray(item['categories'])?item['categories']:[], history:Array.isArray(item['history'])?item['history']:[], status: typeof item['status'] === 'string' ? item['status'] : 'plan', type: typeof item['type'] === 'string' ? item['type'] : 'manga', pubStatus: typeof item['pubStatus'] === 'string' ? item['pubStatus'] : 'unknown', favorite:!!item['favorite'], mature:!!item['mature'], notes:typeof item['notes']==='string'?item['notes']:'', createdAt:typeof item['createdAt']==='number'?item['createdAt']:0, updatedAt:typeof item['updatedAt']==='number'?item['updatedAt']:0 } as Title;
   if (t.progress && (!Number.isFinite(t.progress.chap) || t.progress.chap < 0)) { warnings.push(`${t.name}: malformed progress preserved; review before editing.`); }
   titles.push(t);
  }
  const sources: Source[] = [];
- for (const s of Array.isArray(value.sources)?value.sources:[]) {
-  if (record(s) && typeof s.id==='string' && typeof s.name==='string' && typeof s.url==='string') sources.push({...s,category:typeof s.category==='string'?s.category:'Custom',enabled:s.enabled!==false,adult:!!s.adult} as Source);
+ for (const s of Array.isArray(value['sources'])?value['sources']:[]) {
+  if (record(s) && typeof s['id']==='string' && typeof s['name']==='string' && typeof s['url']==='string') sources.push({...s,category:typeof s['category']==='string'?s['category']:'Custom',enabled:s['enabled']!==false,adult:!!s['adult']} as Source);
   else warnings.push('An invalid source record was excluded.');
  }
  const imgs: Record<string,string> = {};
- if (record(value.imgs)) for (const [key, image] of Object.entries(value.imgs)) {
+ if (record(value['imgs'])) for (const [key, image] of Object.entries(value['imgs'])) {
   if (typeof image === 'string' && (image.startsWith('data:image/') || /^[A-Za-z0-9+/=\s]+$/.test(image))) imgs[key]=image;
   else warnings.push(`Image ${key}: unsupported image data; excluded.`);
  }
  for (const title of titles) {
   if (title.coverRef && !imgs[title.coverRef]) warnings.push(`${title.name}: cover not included in this backup.`);
-  if (title.siteId && !sources.some(s=>s.id===title.siteId)) warnings.push(`${title.name}: source ${title.siteId} is not included; relationship preserved.`);
+  if (title.siteId && !sources.some(s=>s['id']===title.siteId)) warnings.push(`${title.name}: source ${title.siteId} is not included; relationship preserved.`);
  }
- const backup = { ...value, titles, sources, imgs, settings: record(value.settings)?value.settings:{} } as Backup;
+ const backup = { ...value, titles, sources, imgs, settings: record(value['settings'])?value['settings']:{} } as Backup;
  const seen = [...existing]; let duplicates=0;
  for (const t of titles) { if(findDuplicate(t,seen)) duplicates++; else seen.push(t); }
- return {backup,warnings,duplicates,detected:value.titles.length,rejected};
+ return {backup,warnings,duplicates,detected:value['titles'].length,rejected};
 }
 export function resolveTitles(incoming: Title[], existing: Title[], policy: DuplicatePolicy) {
  const result = [...existing]; let added=0, updated=0, skipped=0;
@@ -56,7 +56,7 @@ export interface Filters { query: string; type: string; source: string; publicat
 export const defaultFilters: Filters = {query:'',type:'',source:'',publication:'',status:'',tags:[],category:'',rating:0,favorite:false,mature:'',sort:'updatedAt',descending:true};
 export function filterTitles(titles: Title[], filters: Filters, showMature: boolean, pageStatus?: string, sources: Source[] = []) {
  const result=titles.filter(t=> {
-  if (!showMature && (t.mature || sources.find(s=>s.id===t.siteId)?.adult)) return false;
+  if (!showMature && (t.mature || sources.find(s=>s['id']===t.siteId)?.adult)) return false;
   if(pageStatus && t.status!==pageStatus) return false;
   if(filters.query && ![t.name,...t.altNames,t.author??'',...t.tags].join(' ').toLowerCase().includes(filters.query.toLowerCase())) return false;
   return (!filters.type||t.type===filters.type)&&(!filters.source||t.siteId===filters.source)&&(!filters.publication||t.pubStatus===filters.publication)&&(!filters.status||t.status===filters.status)&&(!filters.category||t.categories.includes(filters.category))&&filters.tags.every(tag=>t.tags.includes(tag))&&(!filters.favorite||t.favorite)&&(t.rating??0)>=filters.rating&&(!filters.mature||(filters.mature==='mature'?t.mature:!t.mature));
