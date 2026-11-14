@@ -10,33 +10,115 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CompletedRouteImport } from './routes/completed'
+import { Route as DroppedRouteImport } from './routes/dropped'
+import { Route as OnHoldRouteImport } from './routes/on-hold'
+import { Route as PlanToReadRouteImport } from './routes/plan-to-read'
+import { Route as ReadingRouteImport } from './routes/reading'
+import { Route as UpcomingRouteImport } from './routes/upcoming'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CompletedRoute = CompletedRouteImport.update({
+  id: '/completed',
+  path: '/completed',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DroppedRoute = DroppedRouteImport.update({
+  id: '/dropped',
+  path: '/dropped',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnHoldRoute = OnHoldRouteImport.update({
+  id: '/on-hold',
+  path: '/on-hold',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlanToReadRoute = PlanToReadRouteImport.update({
+  id: '/plan-to-read',
+  path: '/plan-to-read',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReadingRoute = ReadingRouteImport.update({
+  id: '/reading',
+  path: '/reading',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UpcomingRoute = UpcomingRouteImport.update({
+  id: '/upcoming',
+  path: '/upcoming',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/completed': typeof CompletedRoute
+  '/dropped': typeof DroppedRoute
+  '/on-hold': typeof OnHoldRoute
+  '/plan-to-read': typeof PlanToReadRoute
+  '/reading': typeof ReadingRoute
+  '/upcoming': typeof UpcomingRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/completed': typeof CompletedRoute
+  '/dropped': typeof DroppedRoute
+  '/on-hold': typeof OnHoldRoute
+  '/plan-to-read': typeof PlanToReadRoute
+  '/reading': typeof ReadingRoute
+  '/upcoming': typeof UpcomingRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/completed': typeof CompletedRoute
+  '/dropped': typeof DroppedRoute
+  '/on-hold': typeof OnHoldRoute
+  '/plan-to-read': typeof PlanToReadRoute
+  '/reading': typeof ReadingRoute
+  '/upcoming': typeof UpcomingRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/completed'
+    | '/dropped'
+    | '/on-hold'
+    | '/plan-to-read'
+    | '/reading'
+    | '/upcoming'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/completed'
+    | '/dropped'
+    | '/on-hold'
+    | '/plan-to-read'
+    | '/reading'
+    | '/upcoming'
+  id:
+    | '__root__'
+    | '/'
+    | '/completed'
+    | '/dropped'
+    | '/on-hold'
+    | '/plan-to-read'
+    | '/reading'
+    | '/upcoming'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CompletedRoute: typeof CompletedRoute
+  DroppedRoute: typeof DroppedRoute
+  OnHoldRoute: typeof OnHoldRoute
+  PlanToReadRoute: typeof PlanToReadRoute
+  ReadingRoute: typeof ReadingRoute
+  UpcomingRoute: typeof UpcomingRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +130,59 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/completed': {
+      id: '/completed'
+      path: '/completed'
+      fullPath: '/completed'
+      preLoaderRoute: typeof CompletedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dropped': {
+      id: '/dropped'
+      path: '/dropped'
+      fullPath: '/dropped'
+      preLoaderRoute: typeof DroppedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/on-hold': {
+      id: '/on-hold'
+      path: '/on-hold'
+      fullPath: '/on-hold'
+      preLoaderRoute: typeof OnHoldRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/plan-to-read': {
+      id: '/plan-to-read'
+      path: '/plan-to-read'
+      fullPath: '/plan-to-read'
+      preLoaderRoute: typeof PlanToReadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reading': {
+      id: '/reading'
+      path: '/reading'
+      fullPath: '/reading'
+      preLoaderRoute: typeof ReadingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/upcoming': {
+      id: '/upcoming'
+      path: '/upcoming'
+      fullPath: '/upcoming'
+      preLoaderRoute: typeof UpcomingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CompletedRoute: CompletedRoute,
+  DroppedRoute: DroppedRoute,
+  OnHoldRoute: OnHoldRoute,
+  PlanToReadRoute: PlanToReadRoute,
+  ReadingRoute: ReadingRoute,
+  UpcomingRoute: UpcomingRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
