@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ArrowLeft, ArrowUpRight, Pencil, Trash2, Heart, Plus, Minus, Save, Eye, Star } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Pencil, Trash2, Heart, Plus, Minus, Save, Eye, Star, Play } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLibrary } from './library-provider';
 import { Cover } from './cover';
