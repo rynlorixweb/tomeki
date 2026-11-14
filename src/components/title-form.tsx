@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type ClipboardEvent, type FormEvent } from 'react';
 import { useNavigate, Link } from '@tanstack/react-router';
-import { ArrowLeft, ImagePlus, Save, Plus, X } from 'lucide-react';
+import { ArrowLeft, ImagePlus, Save, Plus, X, Clipboard } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { useLibrary } from './library-provider';
@@ -12,11 +12,23 @@ export function TitleForm({existing}:{existing?:Title}) {
  const {sources,tags}=useLibrary();const navigate=useNavigate();
  const [title,setTitle]=useState<Title>(()=>existing?structuredClone(existing):emptyTitle());
  const [image,setImage]=useState<string>();const [tagInput,setTagInput]=useState('');
- const [chapter,setChapter]=useState('');const [chapterUrl,setChapterUrl]=useState('');const [error,setError]=useState('');const [saving,setSaving]=useState(false);
+ const [chapter,setChapter]=useState('');const [chapterUrl,setChapterUrl]=useState('');const [error,setError]=useState('');const [saving,setSaving]=useState(false);const [readingClipboard,setReadingClipboard]=useState(false);
  function patch(p:Partial<Title>){setTitle(t=>({...t,...p}));}
  async function upload(file?:File) {
   if(!file)return;if(!file.type.startsWith('image/')){setError('Choose an image file.');return;}if(file.size>15*1024*1024){setError('Choose a cover smaller than 15 MB.');return;}
-  const reader=new FileReader();reader.onload=()=>{if(typeof reader.result==='string')setImage(reader.result);};reader.readAsDataURL(file);
+  setError('');const reader=new FileReader();reader.onload=()=>{if(typeof reader.result==='string')setImage(reader.result);};reader.onerror=()=>setError('Could not read that image. Try another file.');reader.readAsDataURL(file);
+ }
+ function clipboardImage(data:DataTransfer){return Array.from(data.items).find(item=>item.kind==='file'&&item.type.startsWith('image/'))?.getAsFile()??Array.from(data.files).find(file=>file.type.startsWith('image/'));}
+ async function pasteImage(e:ClipboardEvent<HTMLElement>) {const file=clipboardImage(e.clipboardData);if(!file)return;e.preventDefault();await upload(file);}
+ async function pasteArea(e:ClipboardEvent<HTMLDivElement>) {e.preventDefault();e.stopPropagation();const file=clipboardImage(e.clipboardData);if(file)await upload(file);else setError('The clipboard does not contain an image. Copy an image, then try again.');}
+ async function pasteFromClipboard() {
+  setError('');if(!navigator.clipboard?.read){setError('Direct clipboard access is unavailable here. Long-press the paste box and choose Paste, or use the cover file picker.');return;}
+  setReadingClipboard(true);
+  try {
+   const items=await navigator.clipboard.read();let pasted=false;
+   for(const item of items){const type=item.types.find(value=>value.startsWith('image/'));if(!type)continue;const blob=await item.getType(type);await upload(new File([blob],`pasted-cover.${type.split('/')[1]??'png'}`,{type}));pasted=true;break;}
+   if(!pasted)setError('The clipboard does not contain an image. Copy an image, then try again.');
+  } catch {setError('Clipboard access was blocked. Allow clipboard access, or long-press the paste box and choose Paste.');} finally {setReadingClipboard(false);}
  }
  async function submit(e:FormEvent) {
   e.preventDefault();setError('');
@@ -36,8 +48,8 @@ export function TitleForm({existing}:{existing?:Title}) {
  function addTag(){const value=tagInput.trim();if(value&&!title.tags.includes(value))patch({tags:[...title.tags,value]});setTagInput('');}
  function addLink(){if(!chapter.trim()||!Number.isFinite(Number(chapter))||Number(chapter)<0||!safeUrl(chapterUrl)){setError('Enter a valid chapter number and an http(s) chapter URL.');return;}patch({chapterLinks:[...(title.chapterLinks??[]),{id:crypto.randomUUID(),chap:Number(chapter),url:chapterUrl}]});setChapter('');setChapterUrl('');setError('');}
  return <div className="title-form"><div className="page-heading"><div><div className="eyebrow">Your collection</div><h1>{existing?'Edit title':'Add title'}</h1></div><Button variant="ghost" asChild><Link to="/"><ArrowLeft/>Back</Link></Button></div>
-  <form onSubmit={submit}>
-   <div className="form-cover"><div className="w-24 h-36 overflow-hidden rounded-lg">{image?<img src={image} alt="New cover" className="w-full h-full object-cover"/>:<Cover refId={title.coverRef} name={title.name} hidden={title.mature}/>}</div><label className="field"><span className="flex items-center gap-2"><ImagePlus size={17}/>{existing?'Replace cover':'Upload cover'}</span><input type="file" accept="image/*" aria-label="Cover image" onChange={e=>upload(e.target.files?.[0])}/><span className="section-note">JPG, PNG or WebP · up to 15 MB</span></label></div>
+  <form onSubmit={submit} onPaste={pasteImage}>
+   <div className="form-cover"><div className="w-24 h-36 shrink-0 overflow-hidden rounded-lg">{image?<img src={image} alt="New cover" className="w-full h-full object-cover"/>:<Cover refId={title.coverRef} name={title.name} hidden={title.mature}/>}</div><div className="cover-inputs"><label className="field"><span className="flex items-center gap-2"><ImagePlus size={17}/>{existing?'Replace cover':'Upload cover'}</span><input type="file" accept="image/*" aria-label="Cover image" onChange={e=>upload(e.target.files?.[0])}/><span className="section-note">JPG, PNG or WebP · up to 15 MB</span></label><Button type="button" variant="secondary" onClick={pasteFromClipboard} disabled={readingClipboard}><Clipboard/>{readingClipboard?'Reading clipboard…':'Paste image'}</Button><div className="cover-paste" contentEditable suppressContentEditableWarning role="textbox" aria-label="Paste cover image area" onPaste={pasteArea} onKeyDown={e=>{if(e.key.length===1||e.key==='Backspace'||e.key==='Delete')e.preventDefault();}}><span>Or paste into this box</span><small>Mobile: long-press here, then Paste · PC: Ctrl/⌘ + V</small></div>{image&&<span className="success-note">Cover ready — save the title to keep it.</span>}</div></div>
    <div className="form-grid">
     <label className="field field-wide">Title *<input required aria-label="Title" value={title.name} onChange={e=>patch({name:e.target.value})}/></label>
     <label className="field field-wide">Alternative titles<textarea value={title.altNames.join('\n')} onChange={e=>patch({altNames:e.target.value.split('\n')})}/></label>
