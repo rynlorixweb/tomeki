@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type ClipboardEvent, type FormEvent } from 'react';
 import { useNavigate, Link } from '@tanstack/react-router';
-import { ArrowLeft, ImagePlus, Save, Plus, X } from 'lucide-react';
+import { ArrowLeft, ImagePlus, Save, Plus, X, Clipboard } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { useLibrary } from './library-provider';

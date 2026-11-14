@@ -221,6 +221,11 @@
 .title-form { max-width:900px; margin:auto; }
 .form-cover { display:flex; gap:22px; align-items:center; margin-bottom:26px; }
 .form-cover img { width:100px; height:140px; object-fit:cover; border-radius:8px; }
+.cover-inputs { display:flex; flex:1; min-width:0; flex-direction:column; align-items:flex-start; gap:12px; }
+.cover-inputs .field { width:min(100%,420px); }
+.cover-paste { width:min(100%,420px); min-height:72px; display:flex; flex-direction:column; justify-content:center; gap:5px; padding:12px 14px; border:1px dashed var(--primary); border-radius:8px; background:var(--background); color:var(--brand-accent); caret-color:transparent; }
+.cover-paste:focus { border-color:var(--brand-accent); }
+.cover-paste small { color:var(--muted-foreground); font-size:10px; line-height:1.6; }
 .tags-row { display:flex; gap:7px; flex-wrap:wrap; }
 .tag-chip { display:flex; gap:6px; align-items:center; background:var(--secondary); border:1px solid var(--border); padding:5px 8px; font-size:11px; border-radius:5px; }
 .filter-panel { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; padding:23px 0; border-top:1px solid var(--border); border-bottom:1px solid var(--border); margin-bottom:25px; }
