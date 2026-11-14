@@ -106,6 +106,11 @@
   --overlay: oklch(0.1 0.02 259 / 0.85);
   --success: oklch(0.76 0.13 171);
   --rating: oklch(0.82 0.14 85);
+  /* Type indicator colors: Manhua, Manhwa, Manga, Doujinshi */
+  --type-manhua: oklch(0.606 0.219 292.7);
+  --type-manhwa: oklch(0.887 0.182 95.3);
+  --type-manga: oklch(0.696 0.149 162.5);
+  --type-doujinshi: oklch(0.586 0.222 17.6);
   --chart-1: var(--primary);
   --chart-2: var(--brand-accent);
   --chart-3: var(--muted-foreground);
@@ -179,6 +184,10 @@
 .cover-hidden span { font-size:10px; }
 .type-badge { position:absolute; top:11px; left:10px; display:flex; align-items:center; gap:5px; font-size:10px; background:var(--overlay); color:var(--foreground); border:1px solid var(--brand-accent); border-radius:20px; padding:3px 9px; text-transform:capitalize; }
 .type-dot { width:4px; height:4px; background:var(--brand-accent); border-radius:50%; }
+.type-badge[data-type="manhua"] .type-dot { background:var(--type-manhua); }
+.type-badge[data-type="manhwa"] .type-dot { background:var(--type-manhwa); }
+.type-badge[data-type="manga"] .type-dot { background:var(--type-manga); }
+.type-badge[data-type="doujinshi"] .type-dot { background:var(--type-doujinshi); }
 .card-actions { position:absolute; top:6px; right:6px; }
 .card-actions button { background:var(--overlay); }
 .title-meta { display:flex; justify-content:space-between; gap:5px; font-size:10px; color:var(--muted-foreground); margin-top:8px; }

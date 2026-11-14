@@ -45,7 +45,7 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
    <div className={settings.layout==='list'?'library-list':'library-grid'}>{found.slice(0,limit).map(t=>{
     const mature=t.mature||sources.find(s=>s.id===t.siteId)?.adult;
     return <article className="title-card" key={t.id}>
-     <Link to="/title/$id" params={{id:t.id}} className="cover-wrap"><Cover refId={t.coverRef} name={t.name} hidden={!!mature&&settings.hideMatureCovers}/><span className="type-badge"><span className="type-dot"/>{t.type}</span></Link>
+     <Link to="/title/$id" params={{id:t.id}} className="cover-wrap"><Cover refId={t.coverRef} name={t.name} hidden={!!mature&&settings.hideMatureCovers}/><span className="type-badge" data-type={(t.type??'').trim().toLowerCase()}><span className="type-dot"/>{t.type}</span></Link>
      <div><div className="title-meta"><span>Ch. {t.progress?.chap??0} / {t.latest?.chap??'—'}</span><span>{t.updatedAt?new Date(t.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'—'}</span></div><Link to="/title/$id" params={{id:t.id}} className="title-name">{t.name}</Link>
       <div className="card-progress"><span>{status==='upcoming'?(t.releaseDate??'Release date unknown'):statusLabels[t.status]??t.status}</span><Button variant="ghost" size="sm" aria-label={`Advance chapter for ${t.name}`} onClick={()=>saveTitle(changeProgress(t,(t.progress?.chap??0)+1)).then(()=>toast.success('Reading progress saved')).catch(e=>toast.error(String(e)))}><Plus size={12}/></Button></div>
      </div>
