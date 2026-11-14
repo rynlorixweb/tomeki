@@ -9,6 +9,6 @@
 - [x] Add Start Reading / Continue Reading to title details
 - [x] Type-colored cover dots (Manhua, Manhwa, Manga, Doujinshi)
 - [x] Paste cover images on desktop and mobile
-- [ ] Audit every image-entry path for consistent desktop/mobile paste support
+- [x] Audit every image-entry path for consistent desktop/mobile paste support
 
 Verified the supplied 17-title backup, 11 source relationships, and 17 identical exported cover records. Seventeen automated tests pass. Browser checks cover import, duplicate skip, add/edit, decimal progress, reload persistence, export, combined filters, source creation, mature visibility, reset/snapshot recovery, every content page, and a 430px layout without overflow. No browser errors observed. The unprovided 86-title backup is not verified. Personal data is not bundled with the application; import it through Settings on the user's device. Source archive and local instructions are delivered separately.
