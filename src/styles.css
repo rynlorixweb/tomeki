@@ -108,6 +108,7 @@
   --rating: oklch(0.82 0.14 85);
   /* Type indicator colors: Manhua, Manhwa, Manga, Doujinshi */
   --type-manhua: oklch(0.606 0.219 292.7);
+  --tag-idle: oklch(0.361 0.072 263.5);
   --type-manhwa: oklch(0.887 0.182 95.3);
   --type-manga: oklch(0.696 0.149 162.5);
   --type-doujinshi: oklch(0.586 0.222 17.6);
@@ -236,6 +237,8 @@
 .cover-paste:focus { border-color:var(--brand-accent); }
 .cover-paste small { color:var(--muted-foreground); font-size:10px; line-height:1.6; }
 .tags-row { display:flex; gap:7px; flex-wrap:wrap; }
+.tag-pill { border:1px solid transparent; background:var(--tag-idle); color:var(--foreground); padding:6px 14px; font-size:11px; border-radius:999px; cursor:pointer; font-family:inherit; transition:background .12s ease; }
+.tag-pill.is-on { background:var(--brand-accent); color:var(--background); font-weight:500; }
 .tag-chip { display:flex; gap:6px; align-items:center; background:var(--secondary); border:1px solid var(--border); padding:5px 8px; font-size:11px; border-radius:5px; }
 .filter-panel { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; padding:23px 0; border-top:1px solid var(--border); border-bottom:1px solid var(--border); margin-bottom:25px; }
 .settings-section { display:grid; grid-template-columns:270px 1fr; gap:40px; padding:30px 0; border-bottom:1px solid var(--border); }
