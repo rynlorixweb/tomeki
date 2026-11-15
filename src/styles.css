@@ -193,6 +193,9 @@
 .title-meta { display:flex; justify-content:space-between; gap:5px; font-size:10px; color:var(--muted-foreground); margin-top:8px; }
 .title-name { display:block; color:var(--brand-accent); font-weight:600; font-size:12px; line-height:1.6; margin-top:2px; text-decoration:none; }
 .card-progress { display:flex; justify-content:space-between; margin-top:7px; align-items:center; }
+.card-chapter { text-decoration:underline; text-underline-offset:3px; font-weight:500; }
+.card-chapter.is-latest { color:var(--muted-foreground); }
+.card-chapter.is-next { color:var(--primary); }
 .card-progress span { color:var(--muted-foreground); font-size:10px; }
 .library-list { display:flex; flex-direction:column; }
 .library-list .title-card { display:grid; grid-template-columns:75px 1fr 100px; gap:20px; padding:16px 0; border-bottom:1px solid var(--border); align-items:center; }

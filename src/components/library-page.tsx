@@ -44,10 +44,14 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
   {loading?<p className="section-note">Opening your local library…</p>:found.length>0?<>
    <div className={settings.layout==='list'?'library-list':'library-grid'}>{found.slice(0,limit).map(t=>{
     const mature=t.mature||sources.find(s=>s.id===t.siteId)?.adult;
+    const latestChap=t.latest?.chap??0;
+    const readChap=t.progress?.chap??0;
+    const caughtUp=latestChap>0&&readChap>=latestChap;
+    const statusCard=!!status&&status!=='upcoming';
     return <article className="title-card" key={t.id}>
      <Link to="/title/$id" params={{id:t.id}} className="cover-wrap"><Cover refId={t.coverRef} name={t.name} hidden={!!mature&&settings.hideMatureCovers}/><span className="type-badge" data-type={(t.type??'').trim().toLowerCase()}><span className="type-dot"/>{t.type}</span></Link>
-     <div><div className="title-meta"><span>Ch. {t.progress?.chap??0} / {t.latest?.chap??'—'}</span><span>{t.updatedAt?new Date(t.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'—'}</span></div><Link to="/title/$id" params={{id:t.id}} className="title-name">{t.name}</Link>
-      <div className="card-progress"><span>{status==='upcoming'?(t.releaseDate??'Release date unknown'):statusLabels[t.status]??t.status}</span><Button variant="ghost" size="sm" aria-label={`Advance chapter for ${t.name}`} onClick={()=>saveTitle(changeProgress(t,(t.progress?.chap??0)+1)).then(()=>toast.success('Reading progress saved')).catch(e=>toast.error(String(e)))}><Plus size={12}/></Button></div>
+     <div><div className="title-meta">{statusCard?<span className={caughtUp?'card-chapter is-latest':'card-chapter is-next'}>Ch. {caughtUp?latestChap:readChap+1}</span>:<span>Ch. {readChap} / {t.latest?.chap??'—'}</span>}<span>{t.updatedAt?new Date(t.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'—'}</span></div><Link to="/title/$id" params={{id:t.id}} className="title-name">{t.name}</Link>
+       {!statusCard&&<div className="card-progress"><span>{status==='upcoming'?(t.releaseDate??'Release date unknown'):statusLabels[t.status]??t.status}</span><Button variant="ghost" size="sm" aria-label={`Advance chapter for ${t.name}`} onClick={()=>saveTitle(changeProgress(t,(t.progress?.chap??0)+1)).then(()=>toast.success('Reading progress saved')).catch(e=>toast.error(String(e)))}><Plus size={12}/></Button></div>}
      </div>
      <div className="card-actions"><Button variant="ghost" size="icon" aria-label={`${t.favorite?'Remove':'Add'} favorite ${t.name}`} onClick={()=>saveTitle({...t,favorite:!t.favorite}).catch(e=>toast.error(String(e)))}><Heart className={t.favorite?'fill-brand-accent text-brand-accent':''}/></Button></div>
     </article>;
