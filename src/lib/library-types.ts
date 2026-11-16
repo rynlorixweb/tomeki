@@ -3,7 +3,7 @@ export const statusLabels: Record<string, string> = { reading: 'Reading', plan: 
 export const types = ['manga', 'webtoon', 'manhwa', 'manhua', 'doujinshi', 'other'];
 export interface ChapterPoint { chap: number; ts: number; [key: string]: unknown }
 export interface HistoryPoint { ts: number; chap: number; kind: string; [key: string]: unknown }
-export interface ChapterLink { id: string; chap: number; url: string; [key: string]: unknown }
+export interface ChapterLink { id: string; chap: number; url: string; lang?: string | undefined; [key: string]: unknown }
 export interface Title {
  id: string; name: string; siteId?: string | undefined; altNames: string[]; author?: string | undefined;
  type: string; pubStatus: string; status: string; favorite: boolean; notes: string; lang?: string | undefined;
