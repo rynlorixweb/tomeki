@@ -48,9 +48,10 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
     const readChap=t.progress?.chap??0;
     const caughtUp=latestChap>0&&readChap>=latestChap;
     const statusCard=!!status&&status!=='upcoming';
+    const cardFlags=[...new Set([t.lang??'en',...(t.chapterLinks??[]).map(l=>l.lang??'en')])].slice(0,2).map(l=>langFlags[l]).join('');
     return <article className="title-card" key={t.id}>
      <Link to="/title/$id" params={{id:t.id}} className="cover-wrap"><Cover refId={t.coverRef} name={t.name} hidden={!!mature&&settings.hideMatureCovers}/><span className="type-badge" data-type={(t.type??'').trim().toLowerCase()}><span className="type-dot"/>{t.type}</span></Link>
-     <div><div className="title-meta">{statusCard?<span className={caughtUp?'card-chapter is-latest':'card-chapter is-next'}>{langFlags[t.lang??'en']} Ch. {caughtUp?latestChap:readChap+1}</span>:<span>{langFlags[t.lang??'en']} Ch. {readChap} / {t.latest?.chap??'—'}</span>}<span>{t.updatedAt?new Date(t.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'—'}</span></div><Link to="/title/$id" params={{id:t.id}} className="title-name">{t.name}</Link>
+     <div><div className="title-meta">{statusCard?<span className={caughtUp?'card-chapter is-latest':'card-chapter is-next'}>{cardFlags} Ch. {caughtUp?latestChap:readChap+1}</span>:<span>{cardFlags} Ch. {readChap} / {t.latest?.chap??'—'}</span>}<span>{t.updatedAt?new Date(t.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'—'}</span></div><Link to="/title/$id" params={{id:t.id}} className="title-name">{t.name}</Link>
        {status==='upcoming'&&<div className="card-progress"><span>{t.releaseDate??'Release date unknown'}</span><Button variant="ghost" size="sm" aria-label={`Advance chapter for ${t.name}`} onClick={()=>saveTitle(changeProgress(t,(t.progress?.chap??0)+1)).then(()=>toast.success('Reading progress saved')).catch(e=>toast.error(String(e)))}><Plus size={12}/></Button></div>}
      </div>
      <div className="card-actions"><Button variant="ghost" size="icon" aria-label={`${t.favorite?'Remove':'Add'} favorite ${t.name}`} onClick={()=>saveTitle({...t,favorite:!t.favorite}).catch(e=>toast.error(String(e)))}><Heart className={t.favorite?'fill-brand-accent text-brand-accent':''}/></Button></div>
