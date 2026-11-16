@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { useLibrary } from './library-provider';
 import { Cover } from './cover';
-import { emptyTitle, safeUrl, statusLabels, types, type Title } from '@/lib/library-types';
+import { emptyTitle, safeUrl, statusLabels, types, langFlags, langNames, type Title } from '@/lib/library-types';
 import { changeProgress, changeStatus } from '@/lib/library-rules';
 import { saveTitle } from '@/lib/library-db';
 export function TitleForm({existing}:{existing?:Title}) {
@@ -58,6 +58,7 @@ export function TitleForm({existing}:{existing?:Title}) {
      <label className="field">Source<select value={title.siteId??''} onChange={e=>{const source=sources.find(s=>s.id===e.target.value);const previous=sources.find(s=>s.id===title.siteId)?.url;const p:Partial<Title>={siteId:e.target.value};if(source&&(!title.url||title.url===previous))p.url=source.url;patch(p);}}><option value="">No source</option>{sources.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
     <label className="field">Original URL<input type="url" value={title.url??''} placeholder="https://…" onChange={e=>patch({url:e.target.value})}/></label>
     <label className="field">Publication status<select value={title.pubStatus} onChange={e=>patch({pubStatus:e.target.value})}>{[...new Set(['ongoing','completed','hiatus','cancelled','upcoming','unknown',title.pubStatus])].map(t=><option key={t}>{t}</option>)}</select></label>
+    <label className="field">Translation<select value={title.lang??'en'} onChange={e=>patch({lang:e.target.value})}>{Object.entries(langNames).map(([v,l])=><option key={v} value={v}>{langFlags[v]} {l}</option>)}</select></label>
     <label className="field">Reading status<select value={title.status} onChange={e=>patch({status:e.target.value})}>{Object.entries(statusLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
     <label className="field">Current chapter<input type="number" min="0" step="any" value={title.progress?.chap??0} onChange={e=>patch({progress:{...title.progress,chap:Number(e.target.value),ts:title.progress?.ts??Date.now()}})}/></label>
     <label className="field">Latest chapter<input type="number" min="0" step="any" value={title.latest?.chap??0} onChange={e=>patch({latest:{...title.latest,chap:Number(e.target.value),ts:Date.now()}})}/></label>

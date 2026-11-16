@@ -6,7 +6,7 @@ export interface HistoryPoint { ts: number; chap: number; kind: string; [key: st
 export interface ChapterLink { id: string; chap: number; url: string; [key: string]: unknown }
 export interface Title {
  id: string; name: string; siteId?: string | undefined; altNames: string[]; author?: string | undefined;
- type: string; pubStatus: string; status: string; favorite: boolean; notes: string;
+ type: string; pubStatus: string; status: string; favorite: boolean; notes: string; lang?: string | undefined;
  tags: string[]; tagIds?: string[] | undefined; categories: string[]; mature: boolean;
  createdAt: number; updatedAt: number; history: HistoryPoint[];
  progress?: ChapterPoint | undefined; latest?: ChapterPoint | undefined; rating?: number | undefined; coverRef?: string | undefined;
@@ -31,6 +31,8 @@ const sourceRows: [string,string,string,string][] = [
  ['stonescape','Stonescape','https://stonescape.xyz/','Scanlation'],
 ];
 export const initialSources: Source[] = sourceRows.map(([id,name,url,category]) => ({id,name,url,category,enabled:true,adult:['nhentai','toongod','toonily2'].includes(id),builtin:true}));
+export const langFlags: Record<string,string> = { en:'🇬🇧', ja:'🇯🇵', zh:'🇨🇳' };
+export const langNames: Record<string,string> = { en:'English', ja:'Japanese', zh:'Chinese' };
 export function safeUrl(value?: string): string | undefined {
  try { const url = new URL(value || ''); return ['http:', 'https:'].includes(url.protocol) ? url.href : undefined; } catch { return undefined; }
 }
