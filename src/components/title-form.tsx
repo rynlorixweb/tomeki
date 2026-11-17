@@ -1,6 +1,6 @@
 import { useState, type ClipboardEvent, type FormEvent } from 'react';
 import { useNavigate, Link } from '@tanstack/react-router';
-import { ArrowLeft, ImagePlus, Save, Plus, X, Clipboard } from 'lucide-react';
+import { ArrowLeft, ImagePlus, Save, Plus, X, Clipboard, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { useLibrary } from './library-provider';
@@ -12,7 +12,7 @@ export function TitleForm({existing}:{existing?:Title}) {
  const {sources,tags}=useLibrary();const navigate=useNavigate();
  const [title,setTitle]=useState<Title>(()=>existing?structuredClone(existing):emptyTitle());
  const [image,setImage]=useState<string>();const [tagInput,setTagInput]=useState('');
- const [chapter,setChapter]=useState('');const [chapterUrl,setChapterUrl]=useState('');const [chapterLang,setChapterLang]=useState('en');const [error,setError]=useState('');const [saving,setSaving]=useState(false);const [readingClipboard,setReadingClipboard]=useState(false);
+  const [chapter,setChapter]=useState('');const [chapterUrl,setChapterUrl]=useState('');const [chapterLang,setChapterLang]=useState('en');const [editingLinkId,setEditingLinkId]=useState<string>();const [error,setError]=useState('');const [saving,setSaving]=useState(false);const [readingClipboard,setReadingClipboard]=useState(false);
  function patch(p:Partial<Title>){setTitle(t=>({...t,...p}));}
  async function upload(file?:File) {
   if(!file)return;if(!file.type.startsWith('image/')){setError('Choose an image file.');return;}if(file.size>15*1024*1024){setError('Choose a cover smaller than 15 MB.');return;}
@@ -46,7 +46,16 @@ export function TitleForm({existing}:{existing?:Title}) {
   }catch(e){setError(String(e));}finally{setSaving(false);}
  }
  function addTag(){const value=tagInput.trim();if(value&&!title.tags.includes(value))patch({tags:[...title.tags,value]});setTagInput('');}
- function addLink(){if(!chapter.trim()||!Number.isFinite(Number(chapter))||Number(chapter)<0||!safeUrl(chapterUrl)){setError('Enter a valid chapter number and an http(s) chapter URL.');return;}patch({chapterLinks:[...(title.chapterLinks??[]),{id:crypto.randomUUID(),chap:Number(chapter),url:chapterUrl,lang:chapterLang}]});setChapter('');setChapterUrl('');setChapterLang('en');setError('');}
+  function sortLinks(links:Title['chapterLinks']){return [...(links??[])].sort((a,b)=>a.chap-b.chap);}
+  function saveLink(){
+   if(!chapter.trim()||!Number.isFinite(Number(chapter))||Number(chapter)<0||!safeUrl(chapterUrl)){setError('Enter a valid chapter number and an http(s) chapter URL.');return;}
+   const links=editingLinkId
+    ?(title.chapterLinks??[]).map(l=>l.id===editingLinkId?{...l,chap:Number(chapter),url:chapterUrl,lang:chapterLang}:l)
+    :[...(title.chapterLinks??[]),{id:crypto.randomUUID(),chap:Number(chapter),url:chapterUrl,lang:chapterLang}];
+   patch({chapterLinks:sortLinks(links)});setChapter('');setChapterUrl('');setChapterLang('en');setEditingLinkId(undefined);setError('');
+  }
+  function editLink(id:string){const link=title.chapterLinks?.find(l=>l.id===id);if(!link)return;setChapter(String(link.chap));setChapterUrl(link.url);setChapterLang(link.lang??'en');setEditingLinkId(id);setError('');}
+  function cancelEditLink(){setChapter('');setChapterUrl('');setChapterLang('en');setEditingLinkId(undefined);}
  return <div className="title-form"><div className="page-heading"><div><div className="eyebrow">Your collection</div><h1>{existing?'Edit title':'Add title'}</h1></div><Button variant="ghost" asChild><Link to="/"><ArrowLeft/>Back</Link></Button></div>
   <form onSubmit={submit} onPaste={pasteImage}>
    <div className="form-cover"><div className="w-24 h-36 shrink-0 overflow-hidden rounded-lg">{image?<img src={image} alt="New cover" className="w-full h-full object-cover"/>:<Cover refId={title.coverRef} name={title.name} hidden={title.mature}/>}</div><div className="cover-inputs"><label className="field"><span className="flex items-center gap-2"><ImagePlus size={17}/>{existing?'Replace cover':'Upload cover'}</span><input type="file" accept="image/*" aria-label="Cover image" onChange={e=>upload(e.target.files?.[0])}/><span className="section-note">JPG, PNG or WebP · up to 15 MB</span></label><Button type="button" variant="secondary" onClick={pasteFromClipboard} disabled={readingClipboard}><Clipboard/>{readingClipboard?'Reading clipboard…':'Paste image'}</Button><div className="cover-paste" contentEditable suppressContentEditableWarning role="textbox" aria-label="Paste cover image area" onPaste={pasteArea} onKeyDown={e=>{if(e.key.length===1||e.key==='Backspace'||e.key==='Delete')e.preventDefault();}}><span>Or paste into this box</span><small>Mobile: long-press here, then Paste · PC: Ctrl/⌘ + V</small></div>{image&&<span className="success-note">Cover ready — save the title to keep it.</span>}</div></div>
