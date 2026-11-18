@@ -15,5 +15,6 @@
 - [x] Per-chapter-link translation flags (EN/JA/ZH) in form, detail list, and up to 2 flags on cards
 - [x] Chapter link editing in place and chapter-number ordering in form and detail list
 - [x] Remove the Expected release date field from the title form
+- [x] Brand logo: MM monogram in header/footer, full wordmark in menu, new browser-tab icon
 
 Verified the supplied 17-title backup, 11 source relationships, and 17 identical exported cover records. Seventeen automated tests pass. Browser checks cover import, duplicate skip, add/edit, decimal progress, reload persistence, export, combined filters, source creation, mature visibility, reset/snapshot recovery, every content page, and a 430px layout without overflow. No browser errors observed. The unprovided 86-title backup is not verified. Personal data is not bundled with the application; import it through Settings on the user's device. Source archive and local instructions are delivered separately.
