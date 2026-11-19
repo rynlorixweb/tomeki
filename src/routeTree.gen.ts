@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AddRouteImport } from './routes/add'
+import { Route as BrowserRouteImport } from './routes/browser'
 import { Route as CompletedRouteImport } from './routes/completed'
 import { Route as DroppedRouteImport } from './routes/dropped'
 import { Route as OnHoldRouteImport } from './routes/on-hold'
@@ -31,6 +32,11 @@ const IndexRoute = IndexRouteImport.update({
 const AddRoute = AddRouteImport.update({
   id: '/add',
   path: '/add',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BrowserRoute = BrowserRouteImport.update({
+  id: '/browser',
+  path: '/browser',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CompletedRoute = CompletedRouteImport.update({
@@ -92,6 +98,7 @@ const TitleIdEditRoute = TitleIdEditRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/add': typeof AddRoute
+  '/browser': typeof BrowserRoute
   '/completed': typeof CompletedRoute
   '/dropped': typeof DroppedRoute
   '/on-hold': typeof OnHoldRoute
@@ -107,6 +114,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/add': typeof AddRoute
+  '/browser': typeof BrowserRoute
   '/completed': typeof CompletedRoute
   '/dropped': typeof DroppedRoute
   '/on-hold': typeof OnHoldRoute
@@ -123,6 +131,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/add': typeof AddRoute
+  '/browser': typeof BrowserRoute
   '/completed': typeof CompletedRoute
   '/dropped': typeof DroppedRoute
   '/on-hold': typeof OnHoldRoute
@@ -140,6 +149,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/add'
+    | '/browser'
     | '/completed'
     | '/dropped'
     | '/on-hold'
@@ -155,6 +165,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/add'
+    | '/browser'
     | '/completed'
     | '/dropped'
     | '/on-hold'
@@ -170,6 +181,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/add'
+    | '/browser'
     | '/completed'
     | '/dropped'
     | '/on-hold'
@@ -186,6 +198,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AddRoute: typeof AddRoute
+  BrowserRoute: typeof BrowserRoute
   CompletedRoute: typeof CompletedRoute
   DroppedRoute: typeof DroppedRoute
   OnHoldRoute: typeof OnHoldRoute
@@ -213,6 +226,13 @@ declare module '@tanstack/react-router' {
       path: '/add'
       fullPath: '/add'
       preLoaderRoute: typeof AddRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/browser': {
+      id: '/browser'
+      path: '/browser'
+      fullPath: '/browser'
+      preLoaderRoute: typeof BrowserRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/completed': {
@@ -298,6 +318,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AddRoute: AddRoute,
+  BrowserRoute: BrowserRoute,
   CompletedRoute: CompletedRoute,
   DroppedRoute: DroppedRoute,
   OnHoldRoute: OnHoldRoute,
