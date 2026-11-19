@@ -37,7 +37,7 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
    <label className="field">Classification<select value={filters.mature} onChange={e=>update('mature',e.target.value)}><option value="">All classifications</option><option value="mature">Mature</option><option value="general">General</option></select></label>
    <label className="field">Category<select value={filters.category} onChange={e=>update('category',e.target.value)}><option value="">All categories</option>{[...new Set(titles.flatMap(t=>t.categories))].map(c=><option key={c}>{c}</option>)}</select></label>
    <label className="field">Add tag filter<select value="" onChange={e=>{if(e.target.value&&!filters.tags.includes(e.target.value))update('tags',[...filters.tags,e.target.value]);}}><option value="">All tags</option>{tags.map(t=><option key={t.id}>{t.name}</option>)}</select></label>
-   <label className="field-check"><input type="checkbox" checked={filters.favorite} onChange={e=>update('favorite',e.target.checked)}/>Favorites only</label>
+   <label className="toggle"><input type="checkbox" checked={filters.favorite} onChange={e=>update('favorite',e.target.checked)}/>Favorites only</label>
    <Button variant="ghost" onClick={()=>setFilters({...defaultFilters})}><RotateCcw/>Reset filters</Button>
    {filters.tags.length>0&&<div className="tags-row field-wide">{filters.tags.map(t=><Button key={t} size="sm" variant="secondary" onClick={()=>update('tags',filters.tags.filter(x=>x!==t))}>{t}<X size={12}/></Button>)}</div>}
   </section>}
