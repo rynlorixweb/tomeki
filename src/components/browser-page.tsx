@@ -13,7 +13,7 @@ export function BrowserPage(){
  const [history,setHistory]=useState<string[]>([]);const [pos,setPos]=useState(-1);const [address,setAddress]=useState('');const [reload,setReload]=useState(0);
  const current=history[pos]??'';
  function go(input:string){const url=toUrl(input);if(!url)return;const next=[...history.slice(0,pos+1),url];setHistory(next);setPos(next.length-1);setAddress(url);}
- function step(d:number){const p=pos+d;if(p<0||p>=history.length)return;setPos(p);setAddress(history[p]);}
+ function step(d:number){const p=pos+d;if(p<0||p>=history.length)return;setPos(p);setAddress(history[p]??'');}
  return <div className="browser-page">
   <div className="browser-bar">
    <Button variant="ghost" size="icon" aria-label="Back" disabled={pos<=0} onClick={()=>step(-1)}><ArrowLeft/></Button>

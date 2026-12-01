@@ -1,4 +1,4 @@
-import { Compass, Link, useLocation, useNavigate } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { Compass, Menu, Globe, Plus, BarChart3, CalendarDays, Settings, ArrowUpRight, ShieldCheck, X } from 'lucide-react';
 import monogramAsset from '@/assets/manga-monogram.png.asset.json';
 import logoAsset from '@/assets/manga-logo.png.asset.json';
