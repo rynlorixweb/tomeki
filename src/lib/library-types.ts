@@ -36,6 +36,21 @@ export const langNames: Record<string,string> = { en:'English', ja:'Japanese', z
 export function safeUrl(value?: string): string | undefined {
  try { const url = new URL(value || ''); return ['http:', 'https:'].includes(url.protocol) ? url.href : undefined; } catch { return undefined; }
 }
+// Canonical form of a link so "same site and same link" always compares equal:
+// https assumed, www dropped, trailing slash and #fragment removed, tracking params dropped.
+export function normalizeUrl(value?: string): string | undefined {
+ const url = safeUrl(value);
+ if (!url) return undefined;
+ try {
+  const u = new URL(url);
+  u.protocol = 'https:';
+  u.hostname = u.hostname.replace(/^www\./, '');
+  u.hash = '';
+  u.pathname = (u.pathname.replace(/\/+$/, '') || '/');
+  for (const key of [...u.searchParams.keys()]) if (/^(utm_|fbclid|gclid)/i.test(key)) u.searchParams.delete(key);
+  return u.href;
+ } catch { return undefined; }
+}
 export function emptyTitle(): Title {
  const now = Date.now();
  return { id: crypto.randomUUID(), name:'', altNames:[], type:'manga', pubStatus:'ongoing', status:'plan', favorite:false, notes:'', tags:[], categories:[], mature:false, createdAt:now, updatedAt:now, history:[], progress:{chap:0,ts:now}, latest:{chap:0,ts:now}, chapterLinks:[] };

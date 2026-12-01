@@ -150,7 +150,6 @@
 .brand { display: flex; align-items: center; gap: 11px; font-weight: 600; font-size: 19px; }
 .brand-mark { color: var(--brand-accent); width: 35px; height: 35px; object-fit: contain; }
 .footer-mark { width: 15px; height: 15px; object-fit: contain; }
-.menu-logo { width: 168px; height: auto; display: block; margin: 4px auto 18px; }
 .app-header { display:flex; align-items:center; gap:30px; }
 .search-field { display:flex; align-items:center; gap:12px; min-width:0; width:min(560px,100%); padding:12px 18px; border:1.5px solid var(--primary); border-radius:28px; color:var(--brand-accent); }
 .search-field input { background:transparent; border:0; outline:none; color:var(--foreground); width:100%; font-size:13px; }

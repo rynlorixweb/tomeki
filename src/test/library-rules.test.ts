@@ -22,6 +22,17 @@ describe('Library data protection',()=>{
  it('combined filters require every selected tag',()=>{const original=backup().titles.at(0);if(!original)throw new Error('Missing fixture');const t={...original,tags:['Elf','Magic']};expect(filterTitles([t],{...defaultFilters,tags:['Elf','Magic'],type:'manga'},true)).toHaveLength(1);expect(filterTitles([t],{...defaultFilters,tags:['Elf','Horror']},true)).toHaveLength(0);});
  it('initial tags keep the exact unusual spellings',()=>{expect(initialTags).toContain('Monters');expect(initialTags).toContain('PublicUse');expect(initialTags).toContain('Martial Art');});
  it('external URLs cannot use executable protocols',()=>expect(safeUrl('javascript:alert(1)')).toBeUndefined());
+ it('same site and same link counts as the same title whatever the URL spelling',()=>{
+  const t={...emptyTitle(),id:'a',name:'Same manga',siteId:'nhentai',url:'https://nhentai.net/g/497386/'};
+  for(const url of ['https://nhentai.net/g/497386','http://www.nhentai.net/g/497386/','https://nhentai.net/g/497386/#comments','https://nhentai.net/g/497386/?utm_source=share']) {
+   expect(resolveTitles([{...t,id:'b',name:'Renamed',url}],[t],'skip').skipped).toBe(1);
+  }
+ });
+ it('identical paths on different sites stay separate titles',()=>{
+  const t={...emptyTitle(),id:'a',url:'https://nhentai.net/g/1'};
+  const result=resolveTitles([{...t,id:'b',url:'https://toonily.com/g/1'}],[t],'skip');
+  expect(result.skipped).toBe(0);expect(result.added).toBe(1);
+ });
  it('import and export round-trip all records and create recovery snapshots',async()=>{
   const db=new LibraryDB(`test-${crypto.randomUUID()}`);databases.push(db);await initialize(db);const input=backup();await importLibrary(input,'skip',false,db);const output=await exportLibrary(db);expect(output.titles[0]?.id).toBe('original');expect(output.titles[0]?.progress?.chap).toBe(10.5);expect(output.titles[0]?.['unknownMetadata']).toEqual({keep:true});expect(output.imgs).toEqual(input.imgs);expect(await db.snapshots.count()).toBe(1);
   await deleteTitle('original',db);expect(await db.titles.count()).toBe(0);expect(await db.snapshots.count()).toBe(2);const snap=await db.snapshots.orderBy('createdAt').last();expect(snap?.backup.titles).toHaveLength(1);

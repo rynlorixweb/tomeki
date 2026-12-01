@@ -1,7 +1,6 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { Compass, Menu, Globe, Plus, BarChart3, CalendarDays, Settings, ArrowUpRight, ShieldCheck, X } from 'lucide-react';
 import monogramAsset from '@/assets/manga-monogram.png.asset.json';
-import logoAsset from '@/assets/manga-logo.png.asset.json';
 import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -25,7 +24,7 @@ export function AppShell({children}:{children:ReactNode}) {
   {error&&<p role="alert" className="error-note">{error}</p>}
   <main className="page-content">{children}</main>
   <footer className="app-footer"><span className="flex items-center gap-2"><img src={monogramAsset.url} alt="" className="footer-mark"/>Manga Management</span><span className="flex items-center gap-2"><ShieldCheck size={13}/>Your library. Your device.</span><Link to="/settings" className="flex items-center gap-1 no-underline">Backup & settings<ArrowUpRight size={12}/></Link></footer>
-  <Dialog open={menu} onOpenChange={setMenu}><DialogContent><DialogTitle>Manga Management</DialogTitle><DialogDescription>Your personal library</DialogDescription><img src={logoAsset.url} alt="Manga Management" className="menu-logo"/><nav className="menu-links" aria-label="Main menu">
+  <Dialog open={menu} onOpenChange={setMenu}><DialogContent><DialogTitle>Manga Management</DialogTitle><DialogDescription>Your personal library</DialogDescription><nav className="menu-links" aria-label="Main menu">
    {[{to:'/add',label:'Add title',icon:Plus},{to:'/statistics',label:'Statistics',icon:BarChart3},{to:'/upcoming',label:'Upcoming',icon:CalendarDays},{to:'/browser',label:'Browser',icon:Compass},{to:'/sources',label:'Sources',icon:Globe},{to:'/settings',label:'Settings & Import',icon:Settings}] .map(n=><Link key={n.to} to={n.to} onClick={()=>setMenu(false)}><n.icon size={19}/>{n.label}</Link>)}
   </nav></DialogContent></Dialog>
  </div>;

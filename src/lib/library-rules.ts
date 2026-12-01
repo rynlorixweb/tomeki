@@ -1,9 +1,11 @@
-import { safeUrl, type Backup, type Title, type Source } from './library-types';
+import { normalizeUrl, type Backup, type Title, type Source } from './library-types';
 export type DuplicatePolicy = 'skip' | 'update' | 'separate';
 export interface ImportPreview { backup: Backup; warnings: string[]; duplicates: number; detected: number; rejected: number }
 function record(value: unknown): value is Record<string, unknown> { return !!value && typeof value === 'object' && !Array.isArray(value); }
+// Same original ID, or same site + same link (spelling-insensitive), means the same title.
 export function findDuplicate(title: Title, existing: Title[]) {
- return existing.find(t => t.id === title.id || (!!safeUrl(title.url) && safeUrl(t.url) === safeUrl(title.url) && t.siteId === title.siteId));
+ const link = normalizeUrl(title.url);
+ return existing.find(t => t.id === title.id || (!!link && normalizeUrl(t.url) === link));
 }
 export function parseBackup(text: string, existing: Title[] = []): ImportPreview {
  let value: unknown;
