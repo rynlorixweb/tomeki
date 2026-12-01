@@ -20,7 +20,6 @@ import { Route as ReadingRouteImport } from './routes/reading'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SourcesRouteImport } from './routes/sources'
 import { Route as StatisticsRouteImport } from './routes/statistics'
-import { Route as UpcomingRouteImport } from './routes/upcoming'
 import { Route as TitleIdRouteImport } from './routes/title.$id'
 import { Route as TitleIdEditRouteImport } from './routes/title.$id_.edit'
 
@@ -79,11 +78,6 @@ const StatisticsRoute = StatisticsRouteImport.update({
   path: '/statistics',
   getParentRoute: () => rootRouteImport,
 } as any)
-const UpcomingRoute = UpcomingRouteImport.update({
-  id: '/upcoming',
-  path: '/upcoming',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const TitleIdRoute = TitleIdRouteImport.update({
   id: '/title/$id',
   path: '/title/$id',
@@ -107,7 +101,6 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/sources': typeof SourcesRoute
   '/statistics': typeof StatisticsRoute
-  '/upcoming': typeof UpcomingRoute
   '/title/$id': typeof TitleIdRoute
   '/title/$id/edit': typeof TitleIdEditRoute
 }
@@ -123,7 +116,6 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/sources': typeof SourcesRoute
   '/statistics': typeof StatisticsRoute
-  '/upcoming': typeof UpcomingRoute
   '/title/$id': typeof TitleIdRoute
   '/title/$id/edit': typeof TitleIdEditRoute
 }
@@ -140,7 +132,6 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/sources': typeof SourcesRoute
   '/statistics': typeof StatisticsRoute
-  '/upcoming': typeof UpcomingRoute
   '/title/$id': typeof TitleIdRoute
   '/title/$id_/edit': typeof TitleIdEditRoute
 }
@@ -158,7 +149,6 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sources'
     | '/statistics'
-    | '/upcoming'
     | '/title/$id'
     | '/title/$id/edit'
   fileRoutesByTo: FileRoutesByTo
@@ -174,7 +164,6 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sources'
     | '/statistics'
-    | '/upcoming'
     | '/title/$id'
     | '/title/$id/edit'
   id:
@@ -190,7 +179,6 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sources'
     | '/statistics'
-    | '/upcoming'
     | '/title/$id'
     | '/title/$id_/edit'
   fileRoutesById: FileRoutesById
@@ -207,7 +195,6 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SourcesRoute: typeof SourcesRoute
   StatisticsRoute: typeof StatisticsRoute
-  UpcomingRoute: typeof UpcomingRoute
   TitleIdRoute: typeof TitleIdRoute
   TitleIdEditRoute: typeof TitleIdEditRoute
 }
@@ -291,13 +278,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StatisticsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/upcoming': {
-      id: '/upcoming'
-      path: '/upcoming'
-      fullPath: '/upcoming'
-      preLoaderRoute: typeof UpcomingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/title/$id': {
       id: '/title/$id'
       path: '/title/$id'
@@ -327,7 +307,6 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SourcesRoute: SourcesRoute,
   StatisticsRoute: StatisticsRoute,
-  UpcomingRoute: UpcomingRoute,
   TitleIdRoute: TitleIdRoute,
   TitleIdEditRoute: TitleIdEditRoute,
 }
