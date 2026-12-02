@@ -1,16 +1,18 @@
-import { useState, type ClipboardEvent, type FormEvent } from 'react';
+import { useEffect, useState, type ClipboardEvent, type FormEvent } from 'react';
 import { useNavigate, Link } from '@tanstack/react-router';
 import { ArrowLeft, ImagePlus, Save, Plus, X, Clipboard, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { useLibrary } from './library-provider';
 import { Cover } from './cover';
+import { SourceSearch } from './source-search';
 import { emptyTitle, safeUrl, statusLabels, types, langFlags, langNames, type Title } from '@/lib/library-types';
 import { changeProgress, changeStatus } from '@/lib/library-rules';
 import { saveTitle } from '@/lib/library-db';
 export function TitleForm({existing}:{existing?:Title}) {
- const {sources,tags}=useLibrary();const navigate=useNavigate();
- const [title,setTitle]=useState<Title>(()=>existing?structuredClone(existing):emptyTitle());
+ const {sources,tags,draftName,setDraftName}=useLibrary();const navigate=useNavigate();
+ const [title,setTitle]=useState<Title>(()=>existing?structuredClone(existing):{...emptyTitle(),name:draftName});
+ useEffect(()=>{if(!existing)setDraftName('');},[existing,setDraftName]);
  const [image,setImage]=useState<string>();const [tagInput,setTagInput]=useState('');
   const [chapter,setChapter]=useState('');const [chapterUrl,setChapterUrl]=useState('');const [chapterLang,setChapterLang]=useState('en');const [editingLinkId,setEditingLinkId]=useState<string>();const [error,setError]=useState('');const [saving,setSaving]=useState(false);const [readingClipboard,setReadingClipboard]=useState(false);
  function patch(p:Partial<Title>){setTitle(t=>({...t,...p}));}
@@ -61,6 +63,7 @@ export function TitleForm({existing}:{existing?:Title}) {
    <div className="form-cover"><div className="w-24 h-36 shrink-0 overflow-hidden rounded-lg">{image?<img src={image} alt="New cover" className="w-full h-full object-cover"/>:<Cover refId={title.coverRef} name={title.name} hidden={title.mature}/>}</div><div className="cover-inputs"><label className="field"><span className="flex items-center gap-2"><ImagePlus size={17}/>{existing?'Replace cover':'Upload cover'}</span><input type="file" accept="image/*" aria-label="Cover image" onChange={e=>upload(e.target.files?.[0])}/><span className="section-note">JPG, PNG or WebP · up to 15 MB</span></label><Button type="button" variant="secondary" onClick={pasteFromClipboard} disabled={readingClipboard}><Clipboard/>{readingClipboard?'Reading clipboard…':'Paste image'}</Button><div className="cover-paste" contentEditable suppressContentEditableWarning role="textbox" aria-label="Paste cover image area" onPaste={pasteArea} onKeyDown={e=>{if(e.key.length===1||e.key==='Backspace'||e.key==='Delete')e.preventDefault();}}><span>Or paste into this box</span><small>Mobile: long-press here, then Paste · PC: Ctrl/⌘ + V</small></div>{image&&<span className="success-note">Cover ready — save the title to keep it.</span>}</div></div>
    <div className="form-grid">
     <label className="field field-wide">Title *<input required aria-label="Title" value={title.name} onChange={e=>patch({name:e.target.value})}/></label>
+    <div className="field-wide"><SourceSearch query={title.name}/></div>
     <label className="field field-wide">Alternative titles<textarea value={title.altNames.join('\n')} onChange={e=>patch({altNames:e.target.value.split('\n')})}/></label>
     <label className="field">Author / Artist<input value={title.author??''} onChange={e=>patch({author:e.target.value})}/></label>
     <label className="field">Type<select value={title.type} onChange={e=>patch({type:e.target.value})}>{[...new Set([...types,title.type])].map(t=><option key={t} value={t}>{t}</option>)}</select></label>

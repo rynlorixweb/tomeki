@@ -1,4 +1,7 @@
 # Manga Management roadmap
+- [x] Global quick search with keyboard access and title prefill
+- [x] Source-search shortcuts in quick search and Add/Edit title
+- [x] Search rule tests and desktop/mobile end-to-end checks
 - [x] XD design system, shared navigation, and all content pages
 - [x] Local database, title editing, progress/history, sources and tags
 - [x] Import preview, duplicate policies, snapshots, complete backup export/restore

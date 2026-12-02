@@ -34,3 +34,5 @@ use the editor.
 - Keep backup validation, duplicate matching, filtering, and progress transitions as typed pure functions with focused tests to protect data integrity.
 - Use shared root navigation and distinct leaf routes with individual metadata; pages share one local library context.
 - Preserve original record fields and cover references, separate images from titles in IndexedDB, and snapshot transactionally before imports and destructive updates.
+- Keep quick-search matching and source-search URL generation in typed pure helpers; unknown websites use labeled site-scoped search rather than guessed endpoints.
+- Pass quick-add names through ephemeral library context, not URLs or server loaders, to keep personal drafts on-device.

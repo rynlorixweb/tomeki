@@ -298,3 +298,27 @@
 .browser-empty{flex:1;display:grid;place-items:center;align-content:center;gap:8px;text-align:center;color:var(--muted-foreground);border:1px dashed var(--border);border-radius:24px;padding:48px 16px}
 .browser-empty h1{color:var(--foreground);font-size:1.5rem;font-weight:600}
 @media (max-width:640px){.browser-bar{flex-wrap:wrap}.browser-address{order:5;flex-basis:100%}}
+
+.quick-search-dialog { top:10dvh; translate:-50% 0; max-height:80dvh; width:calc(100% - 2rem); max-width:640px; gap:16px; }
+.quick-search-dialog [cmdk-input-wrapper] { padding:0 8px; }
+.quick-search-dialog [cmdk-input] { height:48px; font-size:16px; min-width:0; }
+.quick-search-results { max-height:280px; }
+.quick-search-results [cmdk-item] { align-items:center; gap:12px; padding:10px 8px; cursor:pointer; min-height:44px; }
+.quick-search-results [cmdk-item] > svg { margin-left:auto; color:var(--muted-foreground); }
+.quick-search-results [cmdk-item] > span { min-width:0; overflow-wrap:anywhere; }
+.quick-search-cover { width:34px; height:48px; flex:none; overflow:hidden; border-radius:4px; background:var(--secondary); }
+.quick-search-cover img { width:100%; height:100%; object-fit:cover; }
+.quick-search-cover .cover-hidden span { display:none; }
+.quick-search-title { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; }
+.quick-search-title > span { overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; font-size:13px; }
+.quick-search-title small { color:var(--muted-foreground); font-size:11px; }
+.quick-search-empty { padding:16px 8px; color:var(--muted-foreground); font-size:12px; }
+.source-search { min-width:0; }
+.source-search h2 { margin:0 0 10px; color:var(--muted-foreground); font-size:12px; font-weight:500; }
+.source-search-links { display:flex; flex-wrap:wrap; gap:8px; }
+.source-search-links a { height:auto; min-height:44px; padding:8px 10px; max-width:100%; }
+.source-search-links a > span { min-width:0; overflow-wrap:anywhere; white-space:normal; text-align:left; }
+.source-search-links small { display:block; color:var(--muted-foreground); font-size:9px; }
+.source-search-links .source-icon { width:24px; height:24px; border:0; background:transparent; flex:none; }
+.source-search-links .source-icon img { width:22px; height:22px; }
+@media(max-width:600px){.quick-search-dialog{padding:20px 16px;top:5dvh;max-height:85dvh}.quick-search-results{max-height:240px}}

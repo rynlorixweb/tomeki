@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useLibrary } from './library-provider';
+import { QuickSearch } from './quick-search';
 const nav=[{to:'/',label:'Home',status:''},{to:'/reading',label:'Reading',status:'reading'},{to:'/plan-to-read',label:'Plan to read',status:'plan'},{to:'/completed',label:'Completed',status:'completed'},{to:'/on-hold',label:'On hold',status:'on_hold'},{to:'/dropped',label:'Dropped',status:'dropped'}] as const;
 export function AppShell({children}:{children:ReactNode}) {
  const [menu,setMenu]=useState(false);const location=useLocation();const navigate=useNavigate();
@@ -16,6 +17,7 @@ export function AppShell({children}:{children:ReactNode}) {
    <form className="search-field" onSubmit={e=>{e.preventDefault();navigate({to:'/',search:{q:query}});}}>
     <Globe size={20}/><input aria-label="Search library" placeholder="Search your library" value={query} onChange={e=>{setQuery(e.target.value);navigate({to:'/',search:{q:e.target.value},replace:true});}}/>
     {(query||search.q)&&<Button type="button" variant="ghost" size="icon" aria-label="Clear search" onClick={()=>{setQuery('');navigate({to:'/',search:{q:''},replace:true});}}><X/></Button>}
+    <QuickSearch/>
    </form>
    <span className="device-label"><span className="device-dot"/>Stored on this device</span>
    <Button variant="ghost" size="icon" className="text-brand-accent" aria-label="Open menu" onClick={()=>setMenu(true)}><Menu/></Button>

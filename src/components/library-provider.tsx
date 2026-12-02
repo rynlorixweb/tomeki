@@ -2,11 +2,12 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { liveQuery } from 'dexie';
 import { getDB, initialize } from '@/lib/library-db';
 import { initialSources, type Settings, type Source, type Tag, type Title } from '@/lib/library-types';
-interface LibraryState { titles:Title[]; sources:Source[]; tags:Tag[]; settings:Settings; loading:boolean; error:string; updateSettings:(patch:Partial<Settings>)=>Promise<void> }
+interface LibraryState { titles:Title[]; sources:Source[]; tags:Tag[]; settings:Settings; loading:boolean; error:string; draftName:string; setDraftName:(name:string)=>void; updateSettings:(patch:Partial<Settings>)=>Promise<void> }
 const defaults: Settings={id:'preferences',layout:'grid',density:'comfortable',showMature:true,hideMatureCovers:true};
-const LibraryContext=createContext<LibraryState>({titles:[],sources:initialSources,tags:[],settings:defaults,loading:true,error:'',updateSettings:async()=>{}});
+const LibraryContext=createContext<LibraryState>({titles:[],sources:initialSources,tags:[],settings:defaults,loading:true,error:'',draftName:'',setDraftName:()=>{},updateSettings:async()=>{}});
 export function LibraryProvider({children}:{children:ReactNode}) {
- const [state,setState]=useState<Omit<LibraryState,'updateSettings'>>({titles:[],sources:initialSources,tags:[],settings:defaults,loading:true,error:''});
+ const [draftName,setDraftName]=useState('');
+ const [state,setState]=useState<Omit<LibraryState,'updateSettings'|'draftName'|'setDraftName'>>({titles:[],sources:initialSources,tags:[],settings:defaults,loading:true,error:''});
  useEffect(()=>{
   let active=true;let sub:{unsubscribe:()=>void}|undefined;
   initialize().then(()=>{
@@ -19,6 +20,6 @@ export function LibraryProvider({children}:{children:ReactNode}) {
   return()=>{active=false;sub?.unsubscribe();};
  },[]);
  async function updateSettings(patch:Partial<Settings>) { await getDB().settings.put({...state.settings,...patch,id:'preferences'}); }
- return <LibraryContext.Provider value={{...state,updateSettings}}>{children}</LibraryContext.Provider>;
+ return <LibraryContext.Provider value={{...state,draftName,setDraftName,updateSettings}}>{children}</LibraryContext.Provider>;
 }
 export function useLibrary(){return useContext(LibraryContext);}
