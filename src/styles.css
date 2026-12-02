@@ -322,3 +322,6 @@
 .source-search-links .source-icon { width:24px; height:24px; border:0; background:transparent; flex:none; }
 .source-search-links .source-icon img { width:22px; height:22px; }
 @media(max-width:600px){.quick-search-dialog{padding:20px 16px;top:5dvh;max-height:85dvh}.quick-search-results{max-height:240px}}
+.meta-left { display:inline-flex; align-items:center; gap:6px; min-width:0; }
+.card-plus { flex-shrink:0; font-size:11px; font-weight:600; line-height:1; padding:3px 6px; border-radius:999px; background:var(--tag-idle); color:var(--foreground); }
+.card-plus:hover { background:var(--primary); }
