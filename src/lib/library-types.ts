@@ -3,7 +3,7 @@ export const statusLabels: Record<string, string> = { reading: 'Reading', plan: 
 export const types = ['manga', 'webtoon', 'manhwa', 'manhua', 'doujinshi', 'other'];
 export interface ChapterPoint { chap: number; ts: number; [key: string]: unknown }
 export interface HistoryPoint { ts: number; chap: number; kind: string; [key: string]: unknown }
-export interface ChapterLink { id: string; chap: number; url: string; lang?: string | undefined; [key: string]: unknown }
+export interface ChapterLink { id: string; chap: number; url: string; lang?: string | undefined; label?: string | undefined; [key: string]: unknown }
 export interface Title {
  id: string; name: string; siteId?: string | undefined; altNames: string[]; author?: string | undefined;
  type: string; pubStatus: string; status: string; favorite: boolean; notes: string; lang?: string | undefined;
@@ -55,3 +55,7 @@ export function emptyTitle(): Title {
  const now = Date.now();
  return { id: crypto.randomUUID(), name:'', altNames:[], type:'manga', pubStatus:'ongoing', status:'plan', favorite:false, notes:'', tags:[], categories:[], mature:false, createdAt:now, updatedAt:now, history:[], progress:{chap:0,ts:now}, latest:{chap:0,ts:now}, chapterLinks:[] };
 }
+/** Special (non-numeric) chapter links use chap -1 plus a label, and sort after numbered chapters. */
+export function chapterName(l: Pick<ChapterLink,'chap'|'label'>) { return l.label ? String(l.label) : String(l.chap); }
+export function parseChapterInput(v: string): { chap: number; label?: string } | undefined { const t=v.trim(); if(!t) return undefined; const n=Number(t); if(Number.isFinite(n)) return n<0?undefined:{chap:n}; return {chap:-1,label:t}; }
+export function sortChapterLinks<T extends Pick<ChapterLink,'chap'|'label'>>(links: T[]) { return [...links].sort((a,b)=>(a.label?1:0)-(b.label?1:0)||(a.label&&b.label?String(a.label).localeCompare(String(b.label)):a.chap-b.chap)); }
