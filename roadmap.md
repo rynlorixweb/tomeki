@@ -34,3 +34,5 @@ Verified the supplied 17-title backup, 11 source relationships, and 17 identical
 - [x] Undo toast after deleting, editing, changing status or progress, finishing a chapter, and batch edits
 - [x] Bigger (44px) tap targets on touch screens; undo toasts sit above the mobile bottom bar
 - [x] `/` focuses the search box (Ctrl/⌘ K still opens quick search)
+- [x] Removed the duplicate "+" from the Library toolbar and the "Search sources" block from the Add title page (quick search still has it)
+- [x] Sources page: "Only show this site in Library" switch per website; Library (and every status page) then lists only titles saved with the switched-on sites, shown as removable "Only: <site>" chips

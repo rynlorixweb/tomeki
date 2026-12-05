@@ -13,7 +13,7 @@ export interface Title {
  url?: string | undefined; lastReadAt?: number | undefined; startedAt?: number | undefined; completedAt?: number | undefined;
  releaseDate?: string | undefined; chapterLinks?: ChapterLink[] | undefined; [key: string]: unknown;
 }
-export interface Source { id: string; name: string; url: string; category: string; enabled: boolean; adult: boolean; builtin?: boolean | undefined; [key: string]: unknown }
+export interface Source { id: string; name: string; url: string; category: string; enabled: boolean; adult: boolean; builtin?: boolean | undefined; /** When on, the Library lists only titles saved with this site. */ focus?: boolean | undefined; [key: string]: unknown }
 export interface Tag { id: string; name: string }
 export interface Settings { id: string; lastBackupAt?: number | undefined; layout: 'grid' | 'list'; density: string; showMature: boolean; hideMatureCovers: boolean; [key: string]: unknown }
 export interface Backup { app: string; version: number; exportedAt?: string | undefined; titles: Title[]; sources: Source[]; settings: Record<string, unknown>; imgs: Record<string, string>; tags?: Tag[] | undefined; [key: string]: unknown }

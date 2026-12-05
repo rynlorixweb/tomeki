@@ -106,3 +106,26 @@ describe('undo', () => {
     await vi.waitFor(async () => expect((await db.titles.get('t1'))?.name).toBe('Original'));
   });
 });
+
+describe('only show titles from chosen sites', () => {
+  const src = (id: string, focus?: boolean) => ({ id, name: id, url: 'https://x.test/', category: 'c', enabled: true, adult: false, ...(focus === undefined ? {} : { focus }) });
+  const list = [title({ id: 'a', siteId: 'mangafire' }), title({ id: 'b', siteId: 'asura' }), title({ id: 'c' })];
+  it('shows everything when no site is switched on', async () => {
+    const { scopeToSources } = await import('@/lib/library-rules');
+    expect(scopeToSources(list, [src('mangafire'), src('asura', false)])).toHaveLength(3);
+  });
+  it('keeps only titles saved with the switched-on site(s)', async () => {
+    const { scopeToSources } = await import('@/lib/library-rules');
+    expect(scopeToSources(list, [src('mangafire', true), src('asura')]).map(t => t.id)).toEqual(['a']);
+    expect(scopeToSources(list, [src('mangafire', true), src('asura', true)]).map(t => t.id)).toEqual(['a', 'b']);
+  });
+  it('persists the switch on the source', async () => {
+    const { setSourceFocus } = await import('@/lib/library-db');
+    const db = new LibraryDB('source-focus'); databases.push(db); await initialize(db);
+    await setSourceFocus('mangafire', true, db);
+    expect((await db.sources.get('mangafire'))?.focus).toBe(true);
+    await setSourceFocus('mangafire', false, db);
+    expect((await db.sources.get('mangafire'))?.focus).toBe(false);
+    await expect(setSourceFocus('nope', true, db)).rejects.toThrow('Source not found');
+  });
+});

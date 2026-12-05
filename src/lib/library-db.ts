@@ -72,6 +72,10 @@ export async function restoreTitles(titles:Title[],db=getDB()) {
  const copies=titles.map(t=>structuredClone(t));
  await db.transaction('rw',[db.titles,db.tags],async()=>{await syncTags(copies,db);await db.titles.bulkPut(copies);});
 }
+export async function setSourceFocus(id:string,focus:boolean,db=getDB()) {
+ if(!await db.sources.get(id)) throw new Error('Source not found.');
+ await db.sources.update(id,{focus});
+}
 export async function resetLibrary(db=getDB()) {
  await db.transaction('rw',[db.titles,db.images,db.sources,db.tags,db.settings,db.snapshots,db.metadata],async()=>{await snapshot('Before library reset',db);await db.titles.clear();await db.images.clear();});
 }

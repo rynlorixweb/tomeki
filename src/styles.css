@@ -444,3 +444,6 @@
   .library-list .continue-inline { padding:0; }
   .library-list .title-name, .library-list .title-meta { padding-right:96px; }
 }
+
+/* Sources page: per-site "only show this site" switch */
+.source-focus { margin-top:12px; }

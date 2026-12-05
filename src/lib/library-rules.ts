@@ -110,3 +110,9 @@ export function activeFilterChips(filters: Filters, options: { baseline?: Filter
  if (filters.sort !== base.sort || filters.descending !== base.descending) add('sort', `Sort: ${sortLabels[filters.sort] ?? filters.sort} ${filters.descending ? '↓' : '↑'}`, f => ({ ...f, sort: base.sort, descending: base.descending }));
  return chips;
 }
+
+/** Titles limited to the sites switched on as "only show this site"; every title when none is on. */
+export function scopeToSources(titles: Title[], sources: Source[]): Title[] {
+ const only = new Set(sources.filter(s => s.focus === true).map(s => s.id));
+ return only.size ? titles.filter(t => !!t.siteId && only.has(t.siteId)) : titles;
+}

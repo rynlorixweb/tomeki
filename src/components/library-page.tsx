@@ -6,8 +6,8 @@ import { Skeleton } from './ui/skeleton';
 import { useLibrary } from './library-provider';
 import { SourceLogo } from './source-logo';
 import { TitleCard } from './title-card';
-import { activeFilterChips,defaultFilters,filterTitles,sortLabels, type Filters } from '@/lib/library-rules';
-import { saveTitle,snapshot } from '@/lib/library-db';
+import { activeFilterChips,defaultFilters,filterTitles,scopeToSources,sortLabels, type Filters } from '@/lib/library-rules';
+import { saveTitle,setSourceFocus,snapshot } from '@/lib/library-db';
 import { needsBackupReminder,daysSinceBackup } from '@/lib/reading-stats';
 import { changeStatus } from '@/lib/library-rules';
 import { finishChapter,isFinalChapter,startReading } from '@/lib/reading-flow';
@@ -19,7 +19,9 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
  const baseFilters=useMemo<Filters>(()=>({...defaultFilters,...(status==='upcoming'?{sort:'releaseDate',descending:false}:{})}),[status]);
  const [filters,setFilters]=useState<Filters>(baseFilters);
  const [open,setOpen]=useState(false);const [limit,setLimit]=useState(48);
- const found=useMemo(()=>filterTitles(titles,{...filters,query},settings.showMature,status,sources),[titles,filters,query,settings.showMature,status,sources]);
+ const scoped=useMemo(()=>scopeToSources(titles,sources),[titles,sources]);
+ const onlySources=sources.filter(s=>s.focus===true);
+ const found=useMemo(()=>filterTitles(scoped,{...filters,query},settings.showMature,status,sources),[scoped,filters,query,settings.showMature,status,sources]);
  const shortcutOrder=['mangafire','asura','hivetoons','thunder','drake','toongod','toonily2','nhentai','rolia','stonescape'];
  const visibleSources=sources.filter(s=>s.enabled&&(settings.showMature||!s.adult)).sort((a,b)=>{const ai=shortcutOrder.indexOf(a.id),bi=shortcutOrder.indexOf(b.id);return (ai<0?99:ai)-(bi<0?99:bi);});
  const chips=useMemo(()=>activeFilterChips(filters,{baseline:baseFilters,sourceName:id=>sources.find(s=>s.id===id)?.name??id}),[filters,baseFilters,sources]);
@@ -65,9 +67,8 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
    <Button variant="secondary" onClick={()=>setOpen(!open)} aria-expanded={open}><SlidersHorizontal/>Sort & filter{filterCount>0&&` (${filterCount})`}</Button>
    <Button variant={selecting?'default':'secondary'} onClick={()=>selecting?stopSelecting():setSelecting(true)} aria-pressed={selecting}><CheckSquare/>{selecting?'Done':'Select'}</Button>
    <div className="view-switch"><Button aria-label="Grid view" variant={settings.layout==='grid'?'secondary':'ghost'} size="icon" onClick={()=>updateSettings({layout:'grid'})}><LayoutGrid/></Button><Button aria-label="List view" variant={settings.layout==='list'?'secondary':'ghost'} size="icon" onClick={()=>updateSettings({layout:'list'})}><List/></Button></div>
-   <Button asChild size="icon" aria-label="Add title"><Link to="/add"><Plus/></Link></Button>
   </div></div>
-  {chips.length>0&&<div className="filter-chips" role="group" aria-label="Active filters">{chips.map(c=><button type="button" key={c.id} className="filter-chip" aria-label={`Remove filter: ${c.label}`} onClick={()=>applyFilters(c.clear)}><span>{c.label}</span><X size={12} aria-hidden="true"/></button>)}{chips.length>1&&<button type="button" className="filter-chip-clear" onClick={()=>setFilters({...baseFilters})}>Clear all</button>}</div>}
+  {(chips.length>0||onlySources.length>0)&&<div className="filter-chips" role="group" aria-label="Active filters">{onlySources.map(s=><button type="button" key={`only:${s.id}`} className="filter-chip" aria-label={`Show all sites again, not only ${s.name}`} onClick={()=>setSourceFocus(s.id,false).catch(e=>toast.error(String(e)))}><span>Only: {s.name}</span><X size={12} aria-hidden="true"/></button>)}{chips.map(c=><button type="button" key={c.id} className="filter-chip" aria-label={`Remove filter: ${c.label}`} onClick={()=>applyFilters(c.clear)}><span>{c.label}</span><X size={12} aria-hidden="true"/></button>)}{chips.length>1&&<button type="button" className="filter-chip-clear" onClick={()=>setFilters({...baseFilters})}>Clear all</button>}</div>}
   {open&&<section className="filter-panel" aria-label="Sort and filter">
    <label className="field">Sort by<select value={filters.sort} onChange={e=>update('sort',e.target.value)}>{Object.entries(sortLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
    <label className="field">Order<select value={String(filters.descending)} onChange={e=>update('descending',e.target.value==='true')}><option value="false">Ascending</option><option value="true">Descending</option></select></label>
