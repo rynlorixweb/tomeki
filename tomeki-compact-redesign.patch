@@ -1,0 +1,319 @@
+diff --git a/roadmap.md b/roadmap.md
+index 30cf05a..c1b45da 100644
+--- a/roadmap.md
++++ b/roadmap.md
+@@ -36,3 +36,7 @@ Verified the supplied 17-title backup, 11 source relationships, and 17 identical
+ - [x] `/` focuses the search box (Ctrl/⌘ K still opens quick search)
+ - [x] Removed the duplicate "+" from the Library toolbar and the "Search sources" block from the Add title page (quick search still has it)
+ - [x] Sources page: "Only show this site in Library" switch per website; Library (and every status page) then lists only titles saved with the switched-on sites, shown as removable "Only: <site>" chips
++- [x] Compact redesign: softer dark theme, tighter page frame, one-line phone header, 3 covers across on phones (8 on desktop), neutral card text, smaller badges/hearts (tap area kept at 44px), no per-card entrance animation
++- [x] "Continue" row on Home: up to 8 most recently read titles, tap to open the next chapter (same "Finished chapter?" prompt)
++- [x] Progress bar colour follows status: blue reading, green done/caught up, amber on hold, red dropped, grey not started
++- [x] Phone toolbar is one row (icon buttons with a filter count badge); Sources strip is hidden on phones (Sources page and Menu still list them)
+diff --git a/src/components/app-shell.tsx b/src/components/app-shell.tsx
+index 8551ca2..20184e3 100644
+--- a/src/components/app-shell.tsx
++++ b/src/components/app-shell.tsx
+@@ -29,7 +29,7 @@ export function AppShell({children}:{children:ReactNode}) {
+  return <div className="app-shell">
+   <div className="app-top">
+   <header className="app-header">
+-   <Link to="/" className="brand no-underline"><img src="/tomeki-mark.png" alt="" width={28} height={35} className="brand-mark"/><span>Tomeki</span></Link>
++   <Link to="/" className="brand no-underline" aria-label="Tomeki home"><img src="/tomeki-mark.png" alt="" width={28} height={35} className="brand-mark"/><span>Tomeki</span></Link>
+    <form className="search-field" onSubmit={e=>{e.preventDefault();clearTimeout(timer.current);navigate({to:'/',search:{q:query}});}}>
+     <Globe size={20}/><input ref={searchInput} aria-label="Search library" aria-keyshortcuts="/" placeholder="Search your library" value={query} onChange={e=>{setQuery(e.target.value);go(e.target.value);}} onKeyDown={e=>{if(e.key==='Escape')e.currentTarget.blur();}}/>{!query&&<kbd className="search-kbd" aria-hidden="true">/</kbd>}
+     {(query||search.q)&&<Button type="button" variant="ghost" size="icon" aria-label="Clear search" onClick={()=>{setQuery('');go('',true);}}><X/></Button>}
+diff --git a/src/components/continue-strip.tsx b/src/components/continue-strip.tsx
+new file mode 100644
+index 0000000..6052b35
+--- /dev/null
++++ b/src/components/continue-strip.tsx
+@@ -0,0 +1,52 @@
++import { Play } from 'lucide-react';
++import { Cover } from './cover';
++import { readingProgress } from '@/lib/library-rules';
++import { readingTarget } from '@/lib/reading-flow';
++import type { Title } from '@/lib/library-types';
++
++interface ContinueStripProps {
++  titles: Title[];
++  coverHidden: (title: Title) => boolean;
++  onContinue: (title: Title, chap: number | null) => void;
++}
++
++/** A row of the titles you read most recently; tapping one opens its next chapter. */
++export function ContinueStrip({ titles, coverHidden, onContinue }: ContinueStripProps) {
++  if (!titles.length) return null;
++  return (
++    <section className="continue-strip" aria-label="Continue reading">
++      <h2>Continue</h2>
++      <div className="continue-list">
++        {titles.map(title => {
++          const target = readingTarget(title);
++          const { read, total, ratio, tone } = readingProgress(title);
++          return (
++            <a
++              key={title.id}
++              className="continue-item"
++              href={target.url}
++              target="_blank"
++              rel="noopener noreferrer"
++              aria-label={`Continue ${title.name}${target.chap !== null ? ` from chapter ${target.chap}` : ''}`}
++              onClick={() => onContinue(title, target.chap)}
++            >
++              <span className="continue-cover">
++                <Cover refId={title.coverRef} name={title.name} hidden={coverHidden(title)} />
++                {total > 0 && (
++                  <span className="cover-progress" aria-hidden="true" title={`Ch. ${read} / ${total}`}>
++                    <span data-tone={tone} style={{ width: `${Math.round(ratio * 100)}%` }} />
++                  </span>
++                )}
++                <span className="continue-play" aria-hidden="true">
++                  <Play />
++                </span>
++              </span>
++              <span className="continue-meta">{target.chap !== null ? `Ch. ${target.chap}` : 'Continue'}</span>
++              <span className="continue-title">{title.name}</span>
++            </a>
++          );
++        })}
++      </div>
++    </section>
++  );
++}
+diff --git a/src/components/library-page.tsx b/src/components/library-page.tsx
+index 95450af..0dde327 100644
+--- a/src/components/library-page.tsx
++++ b/src/components/library-page.tsx
+@@ -6,11 +6,12 @@ import { Skeleton } from './ui/skeleton';
+ import { useLibrary } from './library-provider';
+ import { SourceLogo } from './source-logo';
+ import { TitleCard } from './title-card';
++import { ContinueStrip } from './continue-strip';
+ import { activeFilterChips,defaultFilters,filterTitles,scopeToSources,sortLabels, type Filters } from '@/lib/library-rules';
+ import { saveTitle,setSourceFocus,snapshot } from '@/lib/library-db';
+ import { needsBackupReminder,daysSinceBackup } from '@/lib/reading-stats';
+ import { changeStatus } from '@/lib/library-rules';
+-import { finishChapter,isFinalChapter,startReading } from '@/lib/reading-flow';
++import { finishChapter,isFinalChapter,resumeTitles,startReading } from '@/lib/reading-flow';
+ import { offerUndo } from '@/lib/undo';
+ import { safeUrl,statusLabels,types,type Title } from '@/lib/library-types';
+ import { toast } from 'sonner';
+@@ -24,6 +25,8 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
+  const found=useMemo(()=>filterTitles(scoped,{...filters,query},settings.showMature,status,sources),[scoped,filters,query,settings.showMature,status,sources]);
+  const shortcutOrder=['mangafire','asura','hivetoons','thunder','drake','toongod','toonily2','nhentai','rolia','stonescape'];
+  const visibleSources=sources.filter(s=>s.enabled&&(settings.showMature||!s.adult)).sort((a,b)=>{const ai=shortcutOrder.indexOf(a.id),bi=shortcutOrder.indexOf(b.id);return (ai<0?99:ai)-(bi<0?99:bi);});
++ const resumable=useMemo(()=>resumeTitles(filterTitles(scoped,{...defaultFilters,query:''},settings.showMature,'reading',sources)),[scoped,settings.showMature,sources]);
++ const coverHiddenFor=useCallback((t:Title)=>!!(t.mature||sources.find(s=>s.id===t.siteId)?.adult)&&settings.hideMatureCovers,[sources,settings.hideMatureCovers]);
+  const chips=useMemo(()=>activeFilterChips(filters,{baseline:baseFilters,sourceName:id=>sources.find(s=>s.id===id)?.name??id}),[filters,baseFilters,sources]);
+  const filterCount=chips.filter(c=>c.id!=='sort').length;
+  function update<K extends keyof Filters>(key:K,value:Filters[K]) {setFilters(f=>({...f,[key]:value}));setLimit(48);}
+@@ -62,10 +65,11 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
+  const backupDays=daysSinceBackup(settings.lastBackupAt);
+  return <>
+   {!status&&<section className="source-strip" aria-label="Sources"><span className="source-strip-label">Sources</span><div className="source-strip-list">{visibleSources.slice(0,10).map(s=><a className="source-chip" key={s.id} href={safeUrl(s.url)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${s.name}`}><SourceLogo id={s.id}/><span>{s.name}</span></a>)}</div><Link to="/sources" className="source-strip-all">All<ArrowUpRight size={13}/></Link></section>}
+-  {!status&&!loading&&needsBackupReminder(settings.lastBackupAt,titles.length)&&<div className="backup-reminder" role="status"><ShieldAlert size={18}/><span>{backupDays===null?'You haven’t saved a backup yet.':`Last backup saved ${backupDays} days ago.`} Your library lives only on this device.</span><Button size="sm" asChild><Link to="/settings">Back up now</Link></Button></div>}
+-  <div className="library-toolbar"><div className="flex items-center gap-4"><h1>{status?statusLabels[status]:'Library'}</h1><span className="entries-label"><ArrowDownWideNarrow size={14}/>{found.length} {found.length===1?'entry':'entries'}</span></div><div className="toolbar-group">
+-   <Button variant="secondary" onClick={()=>setOpen(!open)} aria-expanded={open}><SlidersHorizontal/>Sort & filter{filterCount>0&&` (${filterCount})`}</Button>
+-   <Button variant={selecting?'default':'secondary'} onClick={()=>selecting?stopSelecting():setSelecting(true)} aria-pressed={selecting}><CheckSquare/>{selecting?'Done':'Select'}</Button>
++  {!status&&!loading&&needsBackupReminder(settings.lastBackupAt,titles.length)&&<div className="backup-reminder" role="status"><ShieldAlert size={18}/><span>{backupDays===null?'You haven’t saved a backup yet.':`Last backup saved ${backupDays} days ago.`}<small className="banner-extra"> Your library lives only on this device.</small></span><Button size="sm" asChild><Link to="/settings">Back up now</Link></Button></div>}
++  {!status&&!query&&!selecting&&!loading&&chips.length===0&&<ContinueStrip titles={resumable} coverHidden={coverHiddenFor} onContinue={continueReading}/>}
++  <div className="library-toolbar"><div className="flex items-center gap-4"><h1>{status?statusLabels[status]:'Library'}</h1><span className="entries-label"><ArrowDownWideNarrow size={14}/>{found.length}<span className="entries-word"> {found.length===1?'entry':'entries'}</span></span></div><div className="toolbar-group">
++   <Button variant="secondary" onClick={()=>setOpen(!open)} aria-expanded={open}><SlidersHorizontal/><span className="btn-label">Sort & filter</span>{filterCount>0&&<span className="btn-count">{filterCount}</span>}</Button>
++   <Button variant={selecting?'default':'secondary'} onClick={()=>selecting?stopSelecting():setSelecting(true)} aria-pressed={selecting}><CheckSquare/><span className={selecting?undefined:'btn-label'}>{selecting?'Done':'Select'}</span></Button>
+    <div className="view-switch"><Button aria-label="Grid view" variant={settings.layout==='grid'?'secondary':'ghost'} size="icon" onClick={()=>updateSettings({layout:'grid'})}><LayoutGrid/></Button><Button aria-label="List view" variant={settings.layout==='list'?'secondary':'ghost'} size="icon" onClick={()=>updateSettings({layout:'list'})}><List/></Button></div>
+   </div></div>
+   {(chips.length>0||onlySources.length>0)&&<div className="filter-chips" role="group" aria-label="Active filters">{onlySources.map(s=><button type="button" key={`only:${s.id}`} className="filter-chip" aria-label={`Show all sites again, not only ${s.name}`} onClick={()=>setSourceFocus(s.id,false).catch(e=>toast.error(String(e)))}><span>Only: {s.name}</span><X size={12} aria-hidden="true"/></button>)}{chips.map(c=><button type="button" key={c.id} className="filter-chip" aria-label={`Remove filter: ${c.label}`} onClick={()=>applyFilters(c.clear)}><span>{c.label}</span><X size={12} aria-hidden="true"/></button>)}{chips.length>1&&<button type="button" className="filter-chip-clear" onClick={()=>setFilters({...baseFilters})}>Clear all</button>}</div>}
+diff --git a/src/components/title-card.tsx b/src/components/title-card.tsx
+index 115e2d8..42a9a46 100644
+--- a/src/components/title-card.tsx
++++ b/src/components/title-card.tsx
+@@ -24,7 +24,7 @@ interface TitleCardProps {
+ }
+ 
+ export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCard, selecting, picked, onTogglePick, onContinue }: TitleCardProps) {
+-  const { read, total, ratio, caughtUp } = readingProgress(title);
++  const { read, total, ratio, caughtUp, tone } = readingProgress(title);
+   const target = readingTarget(title);
+   // Nothing left to read in a finished series, so there is nothing to continue.
+   const canContinue = !!target.url && !(caughtUp && title.pubStatus === 'completed');
+@@ -133,7 +133,7 @@ export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCar
+           {total > 0 && (
+             <>
+               <span className="cover-progress" aria-hidden="true" title={`Ch. ${read} / ${total}`}>
+-                <span data-done={caughtUp || undefined} style={{ width: `${Math.round(ratio * 100)}%` }} />
++                <span data-tone={tone} style={{ width: `${Math.round(ratio * 100)}%` }} />
+               </span>
+               <span className="sr-only">
+                 Read {read} of {total} chapters
+diff --git a/src/lib/library-rules.ts b/src/lib/library-rules.ts
+index b11daa3..d71bf5c 100644
+--- a/src/lib/library-rules.ts
++++ b/src/lib/library-rules.ts
+@@ -89,7 +89,10 @@ export function readingProgress(title: Title) {
+  const read = Math.max(0, title.progress?.chap ?? 0);
+  const total = knownChapterLimit(title) ?? 0;
+  const ratio = total > 0 ? Math.min(1, read / total) : 0;
+- return { read, total, ratio, caughtUp: total > 0 && read >= total };
++ const caughtUp = total > 0 && read >= total;
++ // The colour a progress bar gets: finished/caught up, paused, dropped, not started, or in progress.
++ const tone = title.status === 'dropped' ? 'dropped' : title.status === 'on_hold' ? 'hold' : title.status === 'completed' || caughtUp ? 'done' : title.status === 'plan' ? 'plan' : 'reading';
++ return { read, total, ratio, caughtUp, tone };
+ }
+ export const sortLabels: Record<string, string> = { name:'Title A–Z', createdAt:'Recently added', updatedAt:'Recently updated', lastReadAt:'Recently read', rating:'Rating', progress:'Reading progress', latest:'Latest chapter', releaseDate:'Release date' };
+ export interface FilterChip { id: string; label: string; clear: (filters: Filters) => Filters }
+diff --git a/src/lib/reading-flow.ts b/src/lib/reading-flow.ts
+index 8e3e08a..37ba240 100644
+--- a/src/lib/reading-flow.ts
++++ b/src/lib/reading-flow.ts
+@@ -1,5 +1,5 @@
+ import { safeUrl, type Title } from './library-types';
+-import { changeProgress, changeStatus, knownChapterLimit } from './library-rules';
++import { changeProgress, changeStatus, knownChapterLimit, readingProgress } from './library-rules';
+ 
+ export function isFinalChapter(title: Title, chap: number): boolean {
+  const limit = knownChapterLimit(title);
+@@ -29,3 +29,11 @@ export function startReading(title: Title, now = Date.now()): Title | undefined
+  if (title.status === 'reading' && title.startedAt) return undefined;
+  return changeStatus(title, 'reading', now);
+ }
++
++/** The "Continue reading" row: most recently read titles that still have a chapter link to open. */
++export function resumeTitles(titles: Title[], limit = 8): Title[] {
++  return titles
++    .filter(t => !!readingTarget(t).url && !(readingProgress(t).caughtUp && t.pubStatus === 'completed'))
++    .sort((a, b) => (b.lastReadAt ?? b.updatedAt) - (a.lastReadAt ?? a.updatedAt))
++    .slice(0, limit);
++}
+diff --git a/src/styles.css b/src/styles.css
+index ee001ee..7bffd67 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -447,3 +447,89 @@
+ 
+ /* Sources page: per-site "only show this site" switch */
+ .source-focus { margin-top:12px; }
++
++/* ===== Compact redesign: denser grid, quieter cards, faster to scan ===== */
++/* Softer dark theme (light theme keeps its own values) and slightly brighter secondary text for small type */
++:root { --background:oklch(0.185 0.022 262); --card:oklch(0.245 0.03 260); --secondary:oklch(0.285 0.036 260); --border:oklch(0.32 0.03 258); --muted-foreground:oklch(0.73 0.035 257); --accent:oklch(0.33 0.055 259); }
++
++/* Tighter page frame */
++.app-shell { --pad:32px; padding-inline:var(--pad); }
++.app-top { padding:12px var(--pad) 0; }
++.app-top .status-nav { margin-top:10px; gap:22px; }
++.app-top .status-nav a { padding:10px 0 11px; font-size:12.5px; }
++.search-field { padding:8px 16px; }
++.page-content { min-height:60vh; padding-top:14px; }
++.source-strip { margin-bottom:12px; }
++.backup-reminder { gap:8px; padding:8px 12px; margin-bottom:12px; border-radius:12px; font-size:12px; }
++.backup-reminder span { min-width:120px; }
++.banner-extra { font-size:inherit; }
++.library-toolbar { gap:10px; margin-bottom:10px; }
++.library-toolbar > div:first-child { min-width:0; }
++.library-toolbar h1 { font-size:18px; }
++.toolbar-group { gap:8px; }
++.btn-count { display:inline-grid; place-items:center; min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:var(--primary); color:var(--primary-foreground,#fff); font-size:10px; font-weight:600; }
++
++/* Dense grid and quiet cards: the cover leads, text stays small and neutral */
++.library-grid { grid-template-columns:repeat(auto-fill,minmax(128px,1fr)); gap:14px 10px; }
++.title-card { animation:none; }
++.page-enter { animation-duration:.12s; }
++.cover-wrap { border-radius:8px; }
++.type-badge { top:5px; left:5px; gap:4px; padding:2px 6px; border:0; font-size:9px; }
++.title-meta { margin-top:5px; }
++.library-grid .title-meta > span:last-child { display:none; }
++.title-name { color:var(--foreground); font-size:12px; font-weight:500; line-height:1.35; }
++.title-name:hover { color:var(--brand-accent); }
++.card-actions { top:4px; right:4px; }
++.library-grid .card-actions button { position:relative; width:26px; min-width:0; height:26px; min-height:0; border-radius:8px; }
++.library-grid .card-actions button::after { content:''; position:absolute; inset:-9px; }
++.library-grid .card-actions button svg { width:14px; height:14px; }
++.library-list .title-card { grid-template-columns:44px 1fr auto; gap:12px; padding:6px 0; }
++.library-list .cover-frame { width:44px; }
++.library-list .cover-wrap { width:100%; border-radius:6px; }
++.library-list .title-name { font-size:13px; }
++
++/* Progress bar colour tells the status: blue reading, green done, amber on hold, red dropped, grey not started */
++.cover-progress { height:3px; }
++.cover-progress > span { background:var(--brand-accent); }
++.cover-progress > span[data-tone="done"] { background:var(--success); border-radius:0; }
++.cover-progress > span[data-tone="hold"] { background:var(--rating); }
++.cover-progress > span[data-tone="dropped"] { background:var(--destructive); }
++.cover-progress > span[data-tone="plan"] { background:var(--muted-foreground); }
++
++/* Continue row on Home */
++.continue-strip { margin:0 0 12px; }
++.continue-strip h2 { margin:0 0 6px; color:var(--muted-foreground); font-size:12px; font-weight:500; }
++.continue-list { display:flex; gap:10px; margin-inline:calc(var(--pad) * -1); padding:0 var(--pad) 2px; overflow-x:auto; scroll-snap-type:x proximity; scrollbar-width:none; }
++.continue-list::-webkit-scrollbar { display:none; }
++.continue-item { flex:none; width:84px; min-width:0; display:flex; flex-direction:column; gap:3px; color:var(--foreground); text-decoration:none; scroll-snap-align:start; }
++.continue-cover { position:relative; display:block; aspect-ratio:.7; overflow:hidden; border-radius:8px; background:var(--card); }
++.continue-cover img { width:100%; height:100%; object-fit:cover; }
++.continue-play { position:absolute; right:4px; bottom:8px; width:22px; height:22px; display:grid; place-items:center; border-radius:50%; background:var(--primary); color:var(--primary-foreground,#fff); box-shadow:0 1px 6px oklch(0 0 0 / .4); }
++.continue-play svg { width:11px; height:11px; }
++.continue-meta { color:var(--brand-accent); font-size:10px; font-weight:600; }
++.continue-title { overflow:hidden; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
++.continue-item:hover .continue-title { color:var(--brand-accent); }
++@media(min-width:761px){ .continue-item { width:96px; } }
++
++/* Phones: one-line header, one-line toolbar, three covers across */
++@media(max-width:760px){
++  .app-shell { --pad:14px; padding-inline:var(--pad); }
++  .app-header { flex-wrap:nowrap; gap:10px; padding-top:10px; }
++  .brand { width:auto; }
++  .brand span { display:none; }
++  .brand-mark { width:26px; height:32px; }
++  .search-field { order:0; flex:1; width:auto; padding:6px 12px; gap:8px; }
++  .search-field > svg:first-child { width:17px; height:17px; }
++  .app-top .status-nav { margin:8px calc(var(--pad) * -1) 0; padding:4px var(--pad) 0; gap:18px; }
++  .app-top .status-nav a { padding:12px 0; }
++  .source-strip { display:none; }
++  .banner-extra { display:none; }
++  .library-toolbar, .toolbar-group { flex-wrap:nowrap; }
++  .toolbar-group { flex:none; }
++  .btn-label, .entries-word { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
++}
++@media(max-width:600px){
++  .library-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 8px; }
++  .library-grid .continue-text { display:none; }
++  .library-grid .card-quick { left:4px; right:4px; bottom:8px; }
++}
+diff --git a/src/test/library-cards.test.ts b/src/test/library-cards.test.ts
+index c622f85..6998026 100644
+--- a/src/test/library-cards.test.ts
++++ b/src/test/library-cards.test.ts
+@@ -129,3 +129,33 @@ describe('only show titles from chosen sites', () => {
+     await expect(setSourceFocus('nope', true, db)).rejects.toThrow('Source not found');
+   });
+ });
++
++describe('continue row and progress colours', () => {
++  const link = (chap: number) => ({ id: `l${chap}`, chap, url: `https://example.com/${chap}` });
++  it('lists the most recently read titles that have something to open', async () => {
++    const { resumeTitles } = await import('@/lib/reading-flow');
++    const list = [
++      title({ id: 'old', url: 'https://example.com/old', lastReadAt: 100 }),
++      title({ id: 'new', url: 'https://example.com/new', lastReadAt: 900 }),
++      title({ id: 'nolink', lastReadAt: 999 }),
++      title({ id: 'done', url: 'https://example.com/done', pubStatus: 'completed', progress: { chap: 10, ts: 0 }, latest: { chap: 10, ts: 0 }, lastReadAt: 950 }),
++      title({ id: 'chapters', chapterLinks: [link(1)], lastReadAt: 500 }),
++    ];
++    expect(resumeTitles(list).map(t => t.id)).toEqual(['new', 'chapters', 'old']);
++  });
++  it('caps the row', async () => {
++    const { resumeTitles } = await import('@/lib/reading-flow');
++    const many = Array.from({ length: 12 }, (_, i) => title({ id: `t${i}`, url: 'https://example.com/x', lastReadAt: i }));
++    expect(resumeTitles(many)).toHaveLength(8);
++    expect(resumeTitles(many, 3).map(t => t.id)).toEqual(['t11', 't10', 't9']);
++  });
++  it('colours the progress bar by status', () => {
++    const base = { progress: { chap: 5, ts: 0 }, latest: { chap: 50, ts: 0 } };
++    expect(readingProgress(title({ ...base, status: 'reading' })).tone).toBe('reading');
++    expect(readingProgress(title({ ...base, status: 'on_hold' })).tone).toBe('hold');
++    expect(readingProgress(title({ ...base, status: 'dropped' })).tone).toBe('dropped');
++    expect(readingProgress(title({ ...base, status: 'plan' })).tone).toBe('plan');
++    expect(readingProgress(title({ ...base, status: 'completed' })).tone).toBe('done');
++    expect(readingProgress(title({ status: 'reading', progress: { chap: 50, ts: 0 }, latest: { chap: 50, ts: 0 } })).tone).toBe('done');
++  });
++});
