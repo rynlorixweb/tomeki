@@ -36,3 +36,4 @@ use the editor.
 - Preserve original record fields and cover references, separate images from titles in IndexedDB, and snapshot transactionally before imports and destructive updates.
 - Keep quick-search matching and source-search URL generation in typed pure helpers; unknown websites use labeled site-scoped search rather than guessed endpoints.
 - Pass quick-add names through ephemeral library context, not URLs or server loaders, to keep personal drafts on-device.
+- Compress covers in the browser (max 600px wide, WebP) on upload and via Settings → Shrink covers; why: embedded base64 originals made backups ~1 MB per title.

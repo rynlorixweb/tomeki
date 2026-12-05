@@ -78,6 +78,20 @@ export async function renameTag(id:string,name:string,db=getDB()) {
   for(const t of await db.titles.where('tags').equals(old.name).toArray())await db.titles.put({...t,tags:t.tags.map(x=>x===old.name?name:x)});
  });
 }
+export async function optimizeCovers(compress:(data:string)=>Promise<string>,db=getDB()) {
+ await snapshot('Before optimizing covers',db);
+ const used=new Set((await db.titles.toArray()).map(t=>t.coverRef).filter(Boolean));
+ let before=0,after=0,removed=0;
+ for(const img of await db.images.toArray()){
+  before+=img.data.length;
+  if(!used.has(img.ref)){await db.images.delete(img.ref);removed++;continue;}
+  let data=img.data;try{data=await compress(img.data);}catch{/* keep original if it cannot be decoded */}
+  if(data!==img.data)await db.images.put({ref:img.ref,data});
+  after+=data.length;
+ }
+ return {before,after,removed};
+}
+export async function pruneSnapshots(keep=3,db=getDB()) { const ids=(await db.snapshots.orderBy('createdAt').reverse().primaryKeys()).slice(keep);await db.snapshots.bulkDelete(ids as number[]);return ids.length; }
 export function downloadBackup(backup:Backup) {
  const url=URL.createObjectURL(new Blob([JSON.stringify(backup)],{type:'application/json'}));
  const a=document.createElement('a');a.href=url;a.download=`Manga-Management-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);

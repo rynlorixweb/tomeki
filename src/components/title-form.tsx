@@ -9,6 +9,7 @@ import { SourceSearch } from './source-search';
 import { emptyTitle, safeUrl, statusLabels, types, langFlags, langNames, chapterName, parseChapterInput, sortChapterLinks, type Title } from '@/lib/library-types';
 import { changeProgress, changeStatus } from '@/lib/library-rules';
 import { saveTitle } from '@/lib/library-db';
+import { compressCover } from '@/lib/image-tools';
 export function TitleForm({existing}:{existing?:Title}) {
  const {sources,tags,draftName,setDraftName}=useLibrary();const navigate=useNavigate();
  const [title,setTitle]=useState<Title>(()=>existing?structuredClone(existing):{...emptyTitle(),name:draftName});
@@ -18,7 +19,7 @@ export function TitleForm({existing}:{existing?:Title}) {
  function patch(p:Partial<Title>){setTitle(t=>({...t,...p}));}
  async function upload(file?:File) {
   if(!file)return;if(!file.type.startsWith('image/')){setError('Choose an image file.');return;}if(file.size>15*1024*1024){setError('Choose a cover smaller than 15 MB.');return;}
-  setError('');const reader=new FileReader();reader.onload=()=>{if(typeof reader.result==='string')setImage(reader.result);};reader.onerror=()=>setError('Could not read that image. Try another file.');reader.readAsDataURL(file);
+  setError('');const reader=new FileReader();reader.onload=async()=>{if(typeof reader.result!=='string')return;try{setImage(await compressCover(reader.result));}catch{setImage(reader.result);}};reader.onerror=()=>setError('Could not read that image. Try another file.');reader.readAsDataURL(file);
  }
  function clipboardImage(data:DataTransfer){return Array.from(data.items).find(item=>item.kind==='file'&&item.type.startsWith('image/'))?.getAsFile()??Array.from(data.files).find(file=>file.type.startsWith('image/'));}
  async function pasteImage(e:ClipboardEvent<HTMLElement>) {const file=clipboardImage(e.clipboardData);if(!file)return;e.preventDefault();await upload(file);}
