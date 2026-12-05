@@ -37,3 +37,4 @@ use the editor.
 - Keep quick-search matching and source-search URL generation in typed pure helpers; unknown websites use labeled site-scoped search rather than guessed endpoints.
 - Pass quick-add names through ephemeral library context, not URLs or server loaders, to keep personal drafts on-device.
 - Compress covers in the browser (max 600px wide, WebP) on upload and via Settings → Shrink covers; why: embedded base64 originals made backups ~1 MB per title.
+- Resolve reading targets and final-chapter confirmation in browser-safe pure helpers; why: returning from a fallback or final chapter must never save an invented next chapter or complete an ongoing series.

@@ -51,8 +51,14 @@ export function resolveTitles(incoming: Title[], existing: Title[], policy: Dupl
  }
  return {titles:result,added,updated,skipped};
 }
+export function knownChapterLimit(title: Title): number | undefined {
+ const known = [title.latest?.chap??0,...(title.chapterLinks??[]).filter(l=>!l.label).map(l=>l.chap)].filter(n=>Number.isFinite(n)&&n>0);
+ return known.length ? Math.max(...known) : undefined;
+}
 export function changeProgress(title: Title, chap: number, now = Date.now()): Title {
  if (!Number.isFinite(chap) || chap<0) throw new Error('Chapter must be a number of zero or greater.');
+ const limit = knownChapterLimit(title);
+ if (limit !== undefined && chap > limit) throw new Error(`This title only has ${limit} known chapters. Update its latest chapter before saving a higher number.`);
  return {...title,progress:{...title.progress,chap,ts:now},lastReadAt:now,startedAt:title.startedAt??now,updatedAt:now,history:[...title.history,{ts:now,chap,kind:chap < (title.progress?.chap??0)?'adjust':'read'}]};
 }
 export function changeStatus(title: Title, status: string, now = Date.now()): Title {

@@ -323,8 +323,6 @@
 .source-search-links .source-icon img { width:22px; height:22px; }
 @media(max-width:600px){.quick-search-dialog{padding:20px 16px;top:5dvh;max-height:85dvh}.quick-search-results{max-height:240px}}
 .meta-left { display:inline-flex; align-items:center; gap:6px; min-width:0; }
-.card-plus { flex-shrink:0; font-size:11px; font-weight:600; line-height:1; padding:3px 6px; border-radius:999px; background:var(--tag-idle); color:var(--foreground); }
-.card-plus:hover { background:var(--primary); }
 .backup-reminder { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:12px 16px; margin-bottom:20px; border-radius:16px; background:var(--card); border:1px solid var(--primary); color:var(--foreground); font-size:14px; }
 .backup-reminder span { flex:1; min-width:180px; }
 .batch-bar { position:sticky; top:8px; z-index:20; display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 12px; margin-bottom:16px; border-radius:16px; background:var(--card); border:1px solid var(--border); font-size:14px; }

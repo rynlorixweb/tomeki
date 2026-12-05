@@ -5,7 +5,7 @@ import { Button } from './ui/button';
 import { useLibrary } from './library-provider';
 import { SourceLogo } from './source-logo';
 import { Cover } from './cover';
-import { defaultFilters,filterTitles,changeProgress, type Filters } from '@/lib/library-rules';
+import { defaultFilters,filterTitles,knownChapterLimit, type Filters } from '@/lib/library-rules';
 import { saveTitle,snapshot } from '@/lib/library-db';
 import { needsBackupReminder,daysSinceBackup } from '@/lib/reading-stats';
 import { changeStatus } from '@/lib/library-rules';
@@ -60,7 +60,7 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
   {loading?<p className="section-note">Opening your local library…</p>:found.length>0?<>
    <div className={settings.layout==='list'?'library-list':'library-grid'}>{found.slice(0,limit).map(t=>{
     const mature=t.mature||sources.find(s=>s.id===t.siteId)?.adult;
-    const latestChap=t.latest?.chap??0;
+    const latestChap=knownChapterLimit(t)??0;
     const readChap=t.progress?.chap??0;
     const caughtUp=latestChap>0&&readChap>=latestChap;
     const statusCard=!!status&&status!=='upcoming';
@@ -69,8 +69,7 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
     return <article className={isPicked?'title-card is-picked':'title-card'} key={t.id}>
      {selecting&&<button type="button" className="card-select" aria-pressed={isPicked} aria-label={`Select ${t.name}`} onClick={()=>togglePick(t.id)}><span className="card-select-box">{isPicked&&<Check size={14}/>}</span></button>}
      <Link to="/title/$id" params={{id:t.id}} className="cover-wrap"><Cover refId={t.coverRef} name={t.name} hidden={!!mature&&settings.hideMatureCovers}/><span className="type-badge" data-type={(t.type??'').trim().toLowerCase()}><span className="type-dot"/>{t.type}</span></Link>
-     <div><div className="title-meta"><span className="meta-left">{statusCard?<span className={caughtUp?'card-chapter is-latest':'card-chapter is-next'}>{cardFlags} Ch. {caughtUp?latestChap:readChap+1}</span>:<span>{cardFlags} Ch. {readChap} / {t.latest?.chap??'—'}</span>}<button type="button" className="card-plus" aria-label={`Mark chapter ${readChap+1} read for ${t.name}`} onClick={()=>saveTitle(changeProgress(t,readChap+1)).then(()=>toast.success(`Chapter ${readChap+1} marked read`,{action:{label:'Undo',onClick:()=>{saveTitle(changeProgress({...t,progress:{chap:readChap+1,ts:Date.now()}},readChap)).catch(()=>{});}}})).catch(e=>toast.error(String(e)))}>+1</button></span><span>{t.updatedAt?new Date(t.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'—'}</span></div><Link to="/title/$id" params={{id:t.id}} className="title-name">{t.name}</Link>
-       {status==='upcoming'&&<div className="card-progress"><span>{t.releaseDate??'Release date unknown'}</span><Button variant="ghost" size="sm" aria-label={`Advance chapter for ${t.name}`} onClick={()=>saveTitle(changeProgress(t,(t.progress?.chap??0)+1)).then(()=>toast.success('Reading progress saved')).catch(e=>toast.error(String(e)))}><Plus size={12}/></Button></div>}
+     <div><div className="title-meta"><span className="meta-left">{statusCard?<span className={caughtUp?'card-chapter is-latest':'card-chapter is-next'}>{cardFlags} Ch. {caughtUp?latestChap:readChap+1}</span>:<span>{cardFlags} Ch. {readChap} / {t.latest?.chap??'—'}</span>}</span><span>{t.updatedAt?new Date(t.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'—'}</span></div><Link to="/title/$id" params={{id:t.id}} className="title-name">{t.name}</Link>
      </div>
      <div className="card-actions"><Button variant="ghost" size="icon" aria-label={`${t.favorite?'Remove':'Add'} favorite ${t.name}`} onClick={()=>saveTitle({...t,favorite:!t.favorite}).catch(e=>toast.error(String(e)))}><Heart className={t.favorite?'fill-brand-accent text-brand-accent':''}/></Button></div>
     </article>;
