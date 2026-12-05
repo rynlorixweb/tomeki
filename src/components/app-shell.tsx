@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { Compass, Menu, Globe, Plus, BarChart3, Settings, ArrowUpRight, ShieldCheck, X } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useLibrary } from './library-provider';
@@ -8,14 +8,16 @@ import { QuickSearch } from './quick-search';
 const nav=[{to:'/',label:'Home',status:''},{to:'/reading',label:'Reading',status:'reading'},{to:'/plan-to-read',label:'Plan to read',status:'plan'},{to:'/completed',label:'Completed',status:'completed'},{to:'/on-hold',label:'On hold',status:'on_hold'},{to:'/dropped',label:'Dropped',status:'dropped'}] as const;
 export function AppShell({children}:{children:ReactNode}) {
  const [menu,setMenu]=useState(false);const location=useLocation();const navigate=useNavigate();
- const {titles,sources,settings,error}=useLibrary();const search=location.search as {q?:string};const [query,setQuery]=useState('');
+ const {titles,sources,settings,error}=useLibrary();const search=location.search as {q?:string};const [query,setQuery]=useState('');const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ useEffect(()=>()=>clearTimeout(timer.current),[]);
+ function go(q:string,immediate=false){clearTimeout(timer.current);if(immediate){navigate({to:'/',search:{q},replace:true});return;}timer.current=setTimeout(()=>navigate({to:'/',search:{q},replace:true}),200);}
  const visible=titles.filter(t=>settings.showMature||(!t.mature&&!sources.find(s=>s.id===t.siteId)?.adult));
  return <div className="app-shell">
   <header className="app-header">
    <Link to="/" className="brand no-underline"><img src="/tomeki-mark.png" alt="" width={28} height={35} className="brand-mark"/><span>Tomeki</span></Link>
-   <form className="search-field" onSubmit={e=>{e.preventDefault();navigate({to:'/',search:{q:query}});}}>
-    <Globe size={20}/><input aria-label="Search library" placeholder="Search your library" value={query} onChange={e=>{setQuery(e.target.value);navigate({to:'/',search:{q:e.target.value},replace:true});}}/>
-    {(query||search.q)&&<Button type="button" variant="ghost" size="icon" aria-label="Clear search" onClick={()=>{setQuery('');navigate({to:'/',search:{q:''},replace:true});}}><X/></Button>}
+   <form className="search-field" onSubmit={e=>{e.preventDefault();clearTimeout(timer.current);navigate({to:'/',search:{q:query}});}}>
+    <Globe size={20}/><input aria-label="Search library" placeholder="Search your library" value={query} onChange={e=>{setQuery(e.target.value);go(e.target.value);}}/>
+    {(query||search.q)&&<Button type="button" variant="ghost" size="icon" aria-label="Clear search" onClick={()=>{setQuery('');go('',true);}}><X/></Button>}
     <QuickSearch/>
    </form>
    <span className="device-label"><span className="device-dot"/>Stored on this device</span>

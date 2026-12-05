@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { ArrowUpRight, ArrowDownWideNarrow, SlidersHorizontal, LayoutGrid, List, Plus, Upload, BookOpen, Heart, RotateCcw, X, CheckSquare, Check, ShieldAlert, ChevronDown, EyeOff } from 'lucide-react';
 import { Button } from './ui/button';
+import { Skeleton } from './ui/skeleton';
 import { useLibrary } from './library-provider';
 import { SourceLogo } from './source-logo';
 import { Cover } from './cover';
@@ -57,7 +58,7 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
    <select aria-label="Move selected to status" disabled={!picked.length} value="" onChange={e=>{const v=e.target.value;if(v)batch(`Moved to ${statusLabels[v]}`,t=>changeStatus(t,v));}}><option value="">Move to…</option>{Object.entries(statusLabels).filter(([v])=>v!=='upcoming').map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
    <select aria-label="Add tag to selected" disabled={!picked.length} value="" onChange={e=>{const v=e.target.value;if(v)batch(`Tagged “${v}”`,t=>t.tags.includes(v)?t:{...t,tags:[...t.tags,v],updatedAt:Date.now()});}}><option value="">Add tag…</option>{tags.map(t=><option key={t.id} value={t.name}>{t.name}</option>)}</select>
    <Button size="sm" variant="ghost" disabled={!picked.length} onClick={()=>batch('Added to favorites',t=>({...t,favorite:true,updatedAt:Date.now()}))}><Heart/>Favorite</Button></div>}
-  {loading?<p className="section-note">Opening your local library…</p>:found.length>0?<>
+  {loading?<div className="library-grid" role="status" aria-label="Opening your local library">{Array.from({length:12},(_,i)=><div key={i} className="title-card"><Skeleton className="w-full rounded-[10px]" style={{aspectRatio:0.7}}/><Skeleton className="mt-3 h-3 w-3/4"/></div>)}</div>:found.length>0?<>
    <div className={settings.layout==='list'?'library-list':'library-grid'}>{found.slice(0,limit).map(t=>{
     const mature=t.mature||sources.find(s=>s.id===t.siteId)?.adult;
     const latestChap=knownChapterLimit(t)??0;
