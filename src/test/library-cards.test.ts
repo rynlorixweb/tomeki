@@ -129,3 +129,33 @@ describe('only show titles from chosen sites', () => {
     await expect(setSourceFocus('nope', true, db)).rejects.toThrow('Source not found');
   });
 });
+
+describe('continue row and progress colours', () => {
+  const link = (chap: number) => ({ id: `l${chap}`, chap, url: `https://example.com/${chap}` });
+  it('lists the most recently read titles that have something to open', async () => {
+    const { resumeTitles } = await import('@/lib/reading-flow');
+    const list = [
+      title({ id: 'old', url: 'https://example.com/old', lastReadAt: 100 }),
+      title({ id: 'new', url: 'https://example.com/new', lastReadAt: 900 }),
+      title({ id: 'nolink', lastReadAt: 999 }),
+      title({ id: 'done', url: 'https://example.com/done', pubStatus: 'completed', progress: { chap: 10, ts: 0 }, latest: { chap: 10, ts: 0 }, lastReadAt: 950 }),
+      title({ id: 'chapters', chapterLinks: [link(1)], lastReadAt: 500 }),
+    ];
+    expect(resumeTitles(list).map(t => t.id)).toEqual(['new', 'chapters', 'old']);
+  });
+  it('caps the row', async () => {
+    const { resumeTitles } = await import('@/lib/reading-flow');
+    const many = Array.from({ length: 12 }, (_, i) => title({ id: `t${i}`, url: 'https://example.com/x', lastReadAt: i }));
+    expect(resumeTitles(many)).toHaveLength(8);
+    expect(resumeTitles(many, 3).map(t => t.id)).toEqual(['t11', 't10', 't9']);
+  });
+  it('colours the progress bar by status', () => {
+    const base = { progress: { chap: 5, ts: 0 }, latest: { chap: 50, ts: 0 } };
+    expect(readingProgress(title({ ...base, status: 'reading' })).tone).toBe('reading');
+    expect(readingProgress(title({ ...base, status: 'on_hold' })).tone).toBe('hold');
+    expect(readingProgress(title({ ...base, status: 'dropped' })).tone).toBe('dropped');
+    expect(readingProgress(title({ ...base, status: 'plan' })).tone).toBe('plan');
+    expect(readingProgress(title({ ...base, status: 'completed' })).tone).toBe('done');
+    expect(readingProgress(title({ status: 'reading', progress: { chap: 50, ts: 0 }, latest: { chap: 50, ts: 0 } })).tone).toBe('done');
+  });
+});

@@ -89,7 +89,10 @@ export function readingProgress(title: Title) {
  const read = Math.max(0, title.progress?.chap ?? 0);
  const total = knownChapterLimit(title) ?? 0;
  const ratio = total > 0 ? Math.min(1, read / total) : 0;
- return { read, total, ratio, caughtUp: total > 0 && read >= total };
+ const caughtUp = total > 0 && read >= total;
+ // The colour a progress bar gets: finished/caught up, paused, dropped, not started, or in progress.
+ const tone = title.status === 'dropped' ? 'dropped' : title.status === 'on_hold' ? 'hold' : title.status === 'completed' || caughtUp ? 'done' : title.status === 'plan' ? 'plan' : 'reading';
+ return { read, total, ratio, caughtUp, tone };
 }
 export const sortLabels: Record<string, string> = { name:'Title A–Z', createdAt:'Recently added', updatedAt:'Recently updated', lastReadAt:'Recently read', rating:'Rating', progress:'Reading progress', latest:'Latest chapter', releaseDate:'Release date' };
 export interface FilterChip { id: string; label: string; clear: (filters: Filters) => Filters }

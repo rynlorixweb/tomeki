@@ -6,11 +6,12 @@ import { Skeleton } from './ui/skeleton';
 import { useLibrary } from './library-provider';
 import { SourceLogo } from './source-logo';
 import { TitleCard } from './title-card';
+import { ContinueStrip } from './continue-strip';
 import { activeFilterChips,defaultFilters,filterTitles,scopeToSources,sortLabels, type Filters } from '@/lib/library-rules';
 import { saveTitle,setSourceFocus,snapshot } from '@/lib/library-db';
 import { needsBackupReminder,daysSinceBackup } from '@/lib/reading-stats';
 import { changeStatus } from '@/lib/library-rules';
-import { finishChapter,isFinalChapter,startReading } from '@/lib/reading-flow';
+import { finishChapter,isFinalChapter,resumeTitles,startReading } from '@/lib/reading-flow';
 import { offerUndo } from '@/lib/undo';
 import { safeUrl,statusLabels,types,type Title } from '@/lib/library-types';
 import { toast } from 'sonner';
@@ -24,6 +25,8 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
  const found=useMemo(()=>filterTitles(scoped,{...filters,query},settings.showMature,status,sources),[scoped,filters,query,settings.showMature,status,sources]);
  const shortcutOrder=['mangafire','asura','hivetoons','thunder','drake','toongod','toonily2','nhentai','rolia','stonescape'];
  const visibleSources=sources.filter(s=>s.enabled&&(settings.showMature||!s.adult)).sort((a,b)=>{const ai=shortcutOrder.indexOf(a.id),bi=shortcutOrder.indexOf(b.id);return (ai<0?99:ai)-(bi<0?99:bi);});
+ const resumable=useMemo(()=>resumeTitles(filterTitles(scoped,{...defaultFilters,query:''},settings.showMature,'reading',sources)),[scoped,settings.showMature,sources]);
+ const coverHiddenFor=useCallback((t:Title)=>!!(t.mature||sources.find(s=>s.id===t.siteId)?.adult)&&settings.hideMatureCovers,[sources,settings.hideMatureCovers]);
  const chips=useMemo(()=>activeFilterChips(filters,{baseline:baseFilters,sourceName:id=>sources.find(s=>s.id===id)?.name??id}),[filters,baseFilters,sources]);
  const filterCount=chips.filter(c=>c.id!=='sort').length;
  function update<K extends keyof Filters>(key:K,value:Filters[K]) {setFilters(f=>({...f,[key]:value}));setLimit(48);}
@@ -62,10 +65,11 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
  const backupDays=daysSinceBackup(settings.lastBackupAt);
  return <>
   {!status&&<section className="source-strip" aria-label="Sources"><span className="source-strip-label">Sources</span><div className="source-strip-list">{visibleSources.slice(0,10).map(s=><a className="source-chip" key={s.id} href={safeUrl(s.url)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${s.name}`}><SourceLogo id={s.id}/><span>{s.name}</span></a>)}</div><Link to="/sources" className="source-strip-all">All<ArrowUpRight size={13}/></Link></section>}
-  {!status&&!loading&&needsBackupReminder(settings.lastBackupAt,titles.length)&&<div className="backup-reminder" role="status"><ShieldAlert size={18}/><span>{backupDays===null?'You haven’t saved a backup yet.':`Last backup saved ${backupDays} days ago.`} Your library lives only on this device.</span><Button size="sm" asChild><Link to="/settings">Back up now</Link></Button></div>}
-  <div className="library-toolbar"><div className="flex items-center gap-4"><h1>{status?statusLabels[status]:'Library'}</h1><span className="entries-label"><ArrowDownWideNarrow size={14}/>{found.length} {found.length===1?'entry':'entries'}</span></div><div className="toolbar-group">
-   <Button variant="secondary" onClick={()=>setOpen(!open)} aria-expanded={open}><SlidersHorizontal/>Sort & filter{filterCount>0&&` (${filterCount})`}</Button>
-   <Button variant={selecting?'default':'secondary'} onClick={()=>selecting?stopSelecting():setSelecting(true)} aria-pressed={selecting}><CheckSquare/>{selecting?'Done':'Select'}</Button>
+  {!status&&!loading&&needsBackupReminder(settings.lastBackupAt,titles.length)&&<div className="backup-reminder" role="status"><ShieldAlert size={18}/><span>{backupDays===null?'You haven’t saved a backup yet.':`Last backup saved ${backupDays} days ago.`}<small className="banner-extra"> Your library lives only on this device.</small></span><Button size="sm" asChild><Link to="/settings">Back up now</Link></Button></div>}
+  {!status&&!query&&!selecting&&!loading&&chips.length===0&&<ContinueStrip titles={resumable} coverHidden={coverHiddenFor} onContinue={continueReading}/>}
+  <div className="library-toolbar"><div className="flex items-center gap-4"><h1>{status?statusLabels[status]:'Library'}</h1><span className="entries-label"><ArrowDownWideNarrow size={14}/>{found.length}<span className="entries-word"> {found.length===1?'entry':'entries'}</span></span></div><div className="toolbar-group">
+   <Button variant="secondary" onClick={()=>setOpen(!open)} aria-expanded={open}><SlidersHorizontal/><span className="btn-label">Sort & filter</span>{filterCount>0&&<span className="btn-count">{filterCount}</span>}</Button>
+   <Button variant={selecting?'default':'secondary'} onClick={()=>selecting?stopSelecting():setSelecting(true)} aria-pressed={selecting}><CheckSquare/><span className={selecting?undefined:'btn-label'}>{selecting?'Done':'Select'}</span></Button>
    <div className="view-switch"><Button aria-label="Grid view" variant={settings.layout==='grid'?'secondary':'ghost'} size="icon" onClick={()=>updateSettings({layout:'grid'})}><LayoutGrid/></Button><Button aria-label="List view" variant={settings.layout==='list'?'secondary':'ghost'} size="icon" onClick={()=>updateSettings({layout:'list'})}><List/></Button></div>
   </div></div>
   {(chips.length>0||onlySources.length>0)&&<div className="filter-chips" role="group" aria-label="Active filters">{onlySources.map(s=><button type="button" key={`only:${s.id}`} className="filter-chip" aria-label={`Show all sites again, not only ${s.name}`} onClick={()=>setSourceFocus(s.id,false).catch(e=>toast.error(String(e)))}><span>Only: {s.name}</span><X size={12} aria-hidden="true"/></button>)}{chips.map(c=><button type="button" key={c.id} className="filter-chip" aria-label={`Remove filter: ${c.label}`} onClick={()=>applyFilters(c.clear)}><span>{c.label}</span><X size={12} aria-hidden="true"/></button>)}{chips.length>1&&<button type="button" className="filter-chip-clear" onClick={()=>setFilters({...baseFilters})}>Clear all</button>}</div>}

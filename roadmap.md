@@ -36,3 +36,7 @@ Verified the supplied 17-title backup, 11 source relationships, and 17 identical
 - [x] `/` focuses the search box (Ctrl/⌘ K still opens quick search)
 - [x] Removed the duplicate "+" from the Library toolbar and the "Search sources" block from the Add title page (quick search still has it)
 - [x] Sources page: "Only show this site in Library" switch per website; Library (and every status page) then lists only titles saved with the switched-on sites, shown as removable "Only: <site>" chips
+- [x] Compact redesign: softer dark theme, tighter page frame, one-line phone header, 3 covers across on phones (8 on desktop), neutral card text, smaller badges/hearts (tap area kept at 44px), no per-card entrance animation
+- [x] "Continue" row on Home: up to 8 most recently read titles, tap to open the next chapter (same "Finished chapter?" prompt)
+- [x] Progress bar colour follows status: blue reading, green done/caught up, amber on hold, red dropped, grey not started
+- [x] Phone toolbar is one row (icon buttons with a filter count badge); Sources strip is hidden on phones (Sources page and Menu still list them)

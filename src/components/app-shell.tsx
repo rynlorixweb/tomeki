@@ -29,7 +29,7 @@ export function AppShell({children}:{children:ReactNode}) {
  return <div className="app-shell">
   <div className="app-top">
   <header className="app-header">
-   <Link to="/" className="brand no-underline"><img src="/tomeki-mark.png" alt="" width={28} height={35} className="brand-mark"/><span>Tomeki</span></Link>
+   <Link to="/" className="brand no-underline" aria-label="Tomeki home"><img src="/tomeki-mark.png" alt="" width={28} height={35} className="brand-mark"/><span>Tomeki</span></Link>
    <form className="search-field" onSubmit={e=>{e.preventDefault();clearTimeout(timer.current);navigate({to:'/',search:{q:query}});}}>
     <Globe size={20}/><input ref={searchInput} aria-label="Search library" aria-keyshortcuts="/" placeholder="Search your library" value={query} onChange={e=>{setQuery(e.target.value);go(e.target.value);}} onKeyDown={e=>{if(e.key==='Escape')e.currentTarget.blur();}}/>{!query&&<kbd className="search-kbd" aria-hidden="true">/</kbd>}
     {(query||search.q)&&<Button type="button" variant="ghost" size="icon" aria-label="Clear search" onClick={()=>{setQuery('');go('',true);}}><X/></Button>}

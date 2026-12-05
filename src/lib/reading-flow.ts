@@ -1,5 +1,5 @@
 import { safeUrl, type Title } from './library-types';
-import { changeProgress, changeStatus, knownChapterLimit } from './library-rules';
+import { changeProgress, changeStatus, knownChapterLimit, readingProgress } from './library-rules';
 
 export function isFinalChapter(title: Title, chap: number): boolean {
  const limit = knownChapterLimit(title);
@@ -28,4 +28,12 @@ export function startReading(title: Title, now = Date.now()): Title | undefined 
  if (title.status === 'completed') return undefined;
  if (title.status === 'reading' && title.startedAt) return undefined;
  return changeStatus(title, 'reading', now);
+}
+
+/** The "Continue reading" row: most recently read titles that still have a chapter link to open. */
+export function resumeTitles(titles: Title[], limit = 8): Title[] {
+  return titles
+    .filter(t => !!readingTarget(t).url && !(readingProgress(t).caughtUp && t.pubStatus === 'completed'))
+    .sort((a, b) => (b.lastReadAt ?? b.updatedAt) - (a.lastReadAt ?? a.updatedAt))
+    .slice(0, limit);
 }

@@ -24,7 +24,7 @@ interface TitleCardProps {
 }
 
 export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCard, selecting, picked, onTogglePick, onContinue }: TitleCardProps) {
-  const { read, total, ratio, caughtUp } = readingProgress(title);
+  const { read, total, ratio, caughtUp, tone } = readingProgress(title);
   const target = readingTarget(title);
   // Nothing left to read in a finished series, so there is nothing to continue.
   const canContinue = !!target.url && !(caughtUp && title.pubStatus === 'completed');
@@ -133,7 +133,7 @@ export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCar
           {total > 0 && (
             <>
               <span className="cover-progress" aria-hidden="true" title={`Ch. ${read} / ${total}`}>
-                <span data-done={caughtUp || undefined} style={{ width: `${Math.round(ratio * 100)}%` }} />
+                <span data-tone={tone} style={{ width: `${Math.round(ratio * 100)}%` }} />
               </span>
               <span className="sr-only">
                 Read {read} of {total} chapters
