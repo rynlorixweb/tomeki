@@ -1,4 +1,4 @@
-# Manga Management roadmap
+# Tomeki roadmap
 - [x] Global quick search with keyboard access and title prefill
 - [x] Source-search shortcuts in quick search and Add/Edit title
 - [x] Search rule tests and desktop/mobile end-to-end checks
@@ -19,8 +19,10 @@
 - [x] Chapter link editing in place and chapter-number ordering in form and detail list
 - [x] Remove the Expected release date field from the title form
 - [x] Brand logo: MM monogram in header/footer, full wordmark in menu, new browser-tab icon
+- [x] Rebrand to Tomeki: new T logo in header/footer, favicon and touch icons, name in titles, meta tags and backups (database name kept for compatibility)
 - [x] Reading flow: next-chapter Continue link and "Finished chapter?" prompt on return
-- [ ] Prevent phantom chapter progress, confirm final-chapter completion, remove card +1, and verify reading flow
+- [x] Prevent phantom chapter progress, confirm final-chapter completion, remove card +1, and verify reading flow (covered by reading-flow tests)
 - [x] Library organization: multi-select batch edit, streak/weekly/monthly stats + recently finished, backup reminder
 
 Verified the supplied 17-title backup, 11 source relationships, and 17 identical exported cover records. Seventeen automated tests pass. Browser checks cover import, duplicate skip, add/edit, decimal progress, reload persistence, export, combined filters, source creation, mature visibility, reset/snapshot recovery, every content page, and a 430px layout without overflow. No browser errors observed. The unprovided 86-title backup is not verified. Personal data is not bundled with the application; import it through Settings on the user's device. Source archive and local instructions are delivered separately.
+- [x] Load/click smoothness: memoized covers, async image decoding, lazy source logos

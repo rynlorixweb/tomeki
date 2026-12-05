@@ -4,7 +4,7 @@ This project was built with [Lovable](https://lovable.dev).
 
 ## Personal library
 
-Manga Management stores your library in IndexedDB on the current browser and device. There is no account, cloud database, scraping, or automatic chapter syncing. Changing browser, browser profile, device, or website origin creates a separate local library. Export backups to move between them.
+Tomeki stores your library in IndexedDB on the current browser and device. There is no account, cloud database, scraping, or automatic chapter syncing. Changing browser, browser profile, device, or website origin creates a separate local library. Export backups to move between them.
 
 ### Import and restore
 1. Open **Settings & Import**, choose Merge or Replace, and select a JSON backup.
@@ -22,28 +22,15 @@ Use a current Node.js version (22+) and Bun. Run `bun install`, then `bun run de
 
 Run focused protection tests with `bunx vitest run src/test/library-rules.test.ts`. Browser storage can be cleared by the browser or user; regular exports are essential. Backups are plain JSON and not encrypted. Unknown fields are preserved but not every third-party field has an editor. Chapter links are manually entered, and release dates are user-maintained.
 
-## Build with Lovable
+## Branding
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+The Tomeki logo files live in `public/`: `tomeki-mark.png` (T mark, used in the header and footer), `tomeki-logo.png` (full logo for dark backgrounds), `tomeki-logo-dark.png` (full logo for light backgrounds), plus `favicon.png`, `apple-touch-icon.png` and `icon-512.png`.
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
-```
+Existing libraries keep working after the rename: the IndexedDB database is still called `manga-management` on purpose, and backups from Tomeki, Manga Management and MangaShelf can all be imported.
 
 ## Built with
 
-- TanStack Start
-- TypeScript
-- React
+- TanStack Start, React and TypeScript
 - Tailwind CSS
+- Dexie (IndexedDB) for on-device storage
+- Built and hosted with [Lovable](https://lovable.dev); pushes to the connected branch sync back to the Lovable editor

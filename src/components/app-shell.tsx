@@ -1,6 +1,5 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { Compass, Menu, Globe, Plus, BarChart3, Settings, ArrowUpRight, ShieldCheck, X } from 'lucide-react';
-import monogramAsset from '@/assets/manga-monogram.png.asset.json';
 import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -13,7 +12,7 @@ export function AppShell({children}:{children:ReactNode}) {
  const visible=titles.filter(t=>settings.showMature||(!t.mature&&!sources.find(s=>s.id===t.siteId)?.adult));
  return <div className="app-shell">
   <header className="app-header">
-   <Link to="/" className="brand no-underline"><img src={monogramAsset.url} alt="" className="brand-mark"/><span>Manga Management</span></Link>
+   <Link to="/" className="brand no-underline"><img src="/tomeki-mark.png" alt="" width={28} height={35} className="brand-mark"/><span>Tomeki</span></Link>
    <form className="search-field" onSubmit={e=>{e.preventDefault();navigate({to:'/',search:{q:query}});}}>
     <Globe size={20}/><input aria-label="Search library" placeholder="Search your library" value={query} onChange={e=>{setQuery(e.target.value);navigate({to:'/',search:{q:e.target.value},replace:true});}}/>
     {(query||search.q)&&<Button type="button" variant="ghost" size="icon" aria-label="Clear search" onClick={()=>{setQuery('');navigate({to:'/',search:{q:''},replace:true});}}><X/></Button>}
@@ -25,8 +24,8 @@ export function AppShell({children}:{children:ReactNode}) {
   <nav aria-label="Library status" className="status-nav">{nav.map(n=><Link key={n.to} to={n.to} className={location.pathname===n.to?'active':''}>{n.label}<span className="nav-count">{n.status?visible.filter(t=>t.status===n.status).length:visible.length}</span></Link>)}</nav>
   {error&&<p role="alert" className="error-note">{error}</p>}
   <main className="page-content">{children}</main>
-  <footer className="app-footer"><span className="flex items-center gap-2"><img src={monogramAsset.url} alt="" className="footer-mark"/>Manga Management</span><span className="flex items-center gap-2"><ShieldCheck size={13}/>Your library. Your device.</span><Link to="/settings" className="flex items-center gap-1 no-underline">Backup & settings<ArrowUpRight size={12}/></Link></footer>
-  <Dialog open={menu} onOpenChange={setMenu}><DialogContent><DialogTitle>Manga Management</DialogTitle><DialogDescription>Your personal library</DialogDescription><nav className="menu-links" aria-label="Main menu">
+  <footer className="app-footer"><span className="flex items-center gap-2"><img src="/tomeki-mark.png" alt="" width={12} height={15} className="footer-mark"/>Tomeki</span><span className="flex items-center gap-2"><ShieldCheck size={13}/>Your library. Your device.</span><Link to="/settings" className="flex items-center gap-1 no-underline">Backup & settings<ArrowUpRight size={12}/></Link></footer>
+  <Dialog open={menu} onOpenChange={setMenu}><DialogContent><DialogTitle>Tomeki</DialogTitle><DialogDescription>Your personal library</DialogDescription><nav className="menu-links" aria-label="Main menu">
    {[{to:'/add',label:'Add title',icon:Plus},{to:'/statistics',label:'Statistics',icon:BarChart3},{to:'/browser',label:'Browser',icon:Compass},{to:'/sources',label:'Sources',icon:Globe},{to:'/settings',label:'Settings & Import',icon:Settings}] .map(n=><Link key={n.to} to={n.to} onClick={()=>setMenu(false)}><n.icon size={19}/>{n.label}</Link>)}
   </nav></DialogContent></Dialog>
  </div>;

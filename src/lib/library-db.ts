@@ -6,7 +6,7 @@ export interface Snapshot { id?: number; label: string; createdAt: number; backu
 export class LibraryDB extends Dexie {
  titles!: Table<Title,string>; sources!: Table<Source,string>; tags!: Table<Tag,string>;
  images!: Table<ImageRecord,string>; settings!: Table<Settings,string>; snapshots!: Table<Snapshot,number>; metadata!: Table<{id:string;value:Record<string,unknown>},string>;
- constructor(name='manga-management') {
+ constructor(name='manga-management') { // Keep this IndexedDB name: renaming it would hide every existing local library.
   super(name);
   this.version(1).stores({titles:'id,name,status,type,siteId,updatedAt,*tags,*tagIds',sources:'id,name,url',tags:'id,&name',images:'ref',settings:'id',snapshots:'++id,createdAt',metadata:'id'});
  }
@@ -24,7 +24,7 @@ export async function initialize(db=getDB()) {
 }
 export async function exportLibrary(db=getDB()): Promise<Backup> {
  const [titles,sources,images,settings,tags,metadata]=await Promise.all([db.titles.toArray(),db.sources.toArray(),db.images.toArray(),db.settings.get('preferences'),db.tags.toArray(),db.metadata.get('backup-extra')]);
- return {...metadata?.value,app:'manga-management',version:1,exportedAt:new Date().toISOString(),titles,sources,settings:{...settings},tags,imgs:Object.fromEntries(images.map(i=>[i.ref,i.data]))};
+ return {...metadata?.value,app:'tomeki',version:1,exportedAt:new Date().toISOString(),titles,sources,settings:{...settings},tags,imgs:Object.fromEntries(images.map(i=>[i.ref,i.data]))};
 }
 export async function snapshot(label:string,db=getDB()) { return db.snapshots.add({label,createdAt:Date.now(),backup:await exportLibrary(db)}); }
 export async function syncTags(titles:Title[],db=getDB()) {
@@ -94,5 +94,5 @@ export async function optimizeCovers(compress:(data:string)=>Promise<string>,db=
 export async function pruneSnapshots(keep=3,db=getDB()) { const ids=(await db.snapshots.orderBy('createdAt').reverse().primaryKeys()).slice(keep);await db.snapshots.bulkDelete(ids as number[]);return ids.length; }
 export function downloadBackup(backup:Backup) {
  const url=URL.createObjectURL(new Blob([JSON.stringify(backup)],{type:'application/json'}));
- const a=document.createElement('a');a.href=url;a.download=`Manga-Management-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const a=document.createElement('a');a.href=url;a.download=`Tomeki-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }

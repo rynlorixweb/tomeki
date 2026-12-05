@@ -38,3 +38,12 @@ describe('Library data protection',()=>{
   await deleteTitle('original',db);expect(await db.titles.count()).toBe(0);expect(await db.snapshots.count()).toBe(2);const snap=await db.snapshots.orderBy('createdAt').last();expect(snap?.backup.titles).toHaveLength(1);
  });
 });
+
+describe('backup app names', () => {
+  it('accepts Tomeki, Manga Management and MangaShelf backups', () => {
+    for (const app of ['tomeki', 'manga-management', 'mangashelf']) {
+      expect(() => parseBackup(JSON.stringify({ ...backup(), app }))).not.toThrow();
+    }
+    expect(() => parseBackup(JSON.stringify({ ...backup(), app: 'other' }))).toThrow(/Unsupported backup/);
+  });
+});

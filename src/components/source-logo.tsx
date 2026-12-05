@@ -8,4 +8,4 @@ import toonily from '@/assets/toonily2-logo.asset.json';
 import nhentai from '@/assets/nhentai-logo.asset.json';
 import { Globe } from 'lucide-react';
 const logos: Record<string,{url:string}>={mangafire,asura,hivetoons:hive,thunder,drake,toongod,toonily2:toonily,nhentai};
-export function SourceLogo({id}:{id:string}) { const image=logos[id]; return <span className="source-icon">{image?<img src={image.url} alt=""/>:<Globe size={25} className="text-brand-accent"/>}</span>; }
+export function SourceLogo({id}:{id:string}) { const image=logos[id]; return <span className="source-icon">{image?<img src={image.url} alt="" loading="lazy" decoding="async" width={40} height={40}/>:<Globe size={25} className="text-brand-accent"/>}</span>; }

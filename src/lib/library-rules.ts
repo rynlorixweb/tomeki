@@ -10,7 +10,7 @@ export function findDuplicate(title: Title, existing: Title[]) {
 export function parseBackup(text: string, existing: Title[] = []): ImportPreview {
  let value: unknown;
  try { value = JSON.parse(text); } catch { throw new Error('This file is not valid JSON. Your library has not been changed.'); }
- if (!record(value) || !['mangashelf','manga-management'].includes(String(value['app'])) || value['version'] !== 1 || !Array.isArray(value['titles'])) throw new Error('Unsupported backup. Choose a MangaShelf version 1 or Manga Management backup.');
+ if (!record(value) || !['mangashelf','manga-management','tomeki'].includes(String(value['app'])) || value['version'] !== 1 || !Array.isArray(value['titles'])) throw new Error('Unsupported backup. Choose a Tomeki, Manga Management, or MangaShelf version 1 backup.');
  const warnings: string[] = []; const titles: Title[] = []; const rejectedRecords: unknown[]=[]; let rejected = 0;
  for (const [index, item] of value['titles'].entries()) {
   if (!record(item) || typeof item['id'] !== 'string' || typeof item['name'] !== 'string' || !item['name'].trim()) { warnings.push(`Title ${index+1}: missing ID or title; excluded from library and retained in backup metadata.`); rejectedRecords.push(item);rejected++; continue; }
