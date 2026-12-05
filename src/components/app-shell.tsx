@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import { Compass, Menu, Globe, Plus, BarChart3, Settings, ArrowUpRight, ShieldCheck, X } from 'lucide-react';
+import { Compass, Menu, Globe, Plus, BarChart3, Settings, ArrowUpRight, ShieldCheck, X, Library, BookOpen } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -13,6 +13,7 @@ export function AppShell({children}:{children:ReactNode}) {
  function go(q:string,immediate=false){clearTimeout(timer.current);if(immediate){navigate({to:'/',search:{q},replace:true});return;}timer.current=setTimeout(()=>navigate({to:'/',search:{q},replace:true}),200);}
  const visible=titles.filter(t=>settings.showMature||(!t.mature&&!sources.find(s=>s.id===t.siteId)?.adult));
  return <div className="app-shell">
+  <div className="app-top">
   <header className="app-header">
    <Link to="/" className="brand no-underline"><img src="/tomeki-mark.png" alt="" width={28} height={35} className="brand-mark"/><span>Tomeki</span></Link>
    <form className="search-field" onSubmit={e=>{e.preventDefault();clearTimeout(timer.current);navigate({to:'/',search:{q:query}});}}>
@@ -21,12 +22,20 @@ export function AppShell({children}:{children:ReactNode}) {
     <QuickSearch/>
    </form>
    <span className="device-label"><span className="device-dot"/>Stored on this device</span>
-   <Button variant="ghost" size="icon" className="text-brand-accent" aria-label="Open menu" onClick={()=>setMenu(true)}><Menu/></Button>
+   <Button variant="ghost" size="icon" className="text-brand-accent header-menu" aria-label="Open menu" onClick={()=>setMenu(true)}><Menu/></Button>
   </header>
   <nav aria-label="Library status" className="status-nav">{nav.map(n=><Link key={n.to} to={n.to} className={location.pathname===n.to?'active':''}>{n.label}<span className="nav-count">{n.status?visible.filter(t=>t.status===n.status).length:visible.length}</span></Link>)}</nav>
+  </div>
   {error&&<p role="alert" className="error-note">{error}</p>}
   <main className="page-content">{children}</main>
   <footer className="app-footer"><span className="flex items-center gap-2"><img src="/tomeki-mark.png" alt="" width={12} height={15} className="footer-mark"/>Tomeki</span><span className="flex items-center gap-2"><ShieldCheck size={13}/>Your library. Your device.</span><Link to="/settings" className="flex items-center gap-1 no-underline">Backup & settings<ArrowUpRight size={12}/></Link></footer>
+  <nav className="bottom-bar" aria-label="Quick navigation">
+   <Link to="/" className={location.pathname==='/'?'active':''}><Library size={21}/><span>Library</span></Link>
+   <Link to="/reading" className={location.pathname==='/reading'?'active':''}><BookOpen size={21}/><span>Reading</span></Link>
+   <Link to="/add" className="bar-add" aria-label="Add title"><span className="bar-add-icon"><Plus size={22}/></span><span>Add</span></Link>
+   <Link to="/statistics" className={location.pathname==='/statistics'?'active':''}><BarChart3 size={21}/><span>Stats</span></Link>
+   <button type="button" onClick={()=>setMenu(true)} aria-label="Open menu"><Menu size={21}/><span>Menu</span></button>
+  </nav>
   <Dialog open={menu} onOpenChange={setMenu}><DialogContent><DialogTitle>Tomeki</DialogTitle><DialogDescription>Your personal library</DialogDescription><nav className="menu-links" aria-label="Main menu">
    {[{to:'/add',label:'Add title',icon:Plus},{to:'/statistics',label:'Statistics',icon:BarChart3},{to:'/browser',label:'Browser',icon:Compass},{to:'/sources',label:'Sources',icon:Globe},{to:'/settings',label:'Settings & Import',icon:Settings}] .map(n=><Link key={n.to} to={n.to} onClick={()=>setMenu(false)}><n.icon size={19}/>{n.label}</Link>)}
   </nav></DialogContent></Dialog>
