@@ -1,0 +1,92 @@
+From 67e4d986d43fb335d18f4d583917b3bab526667f Mon Sep 17 00:00:00 2001
+From: Claude <claude@anthropic.com>
+Date: Sat, 5 Dec 2026 10:42:57 +0000
+Subject: [PATCH] Smoother navigation: preload routes on intent, debounce
+ header search, loading skeleton
+
+---
+ roadmap.md                      |  1 +
+ src/components/app-shell.tsx    | 12 +++++++-----
+ src/components/library-page.tsx |  3 ++-
+ src/router.tsx                  |  2 ++
+ 4 files changed, 12 insertions(+), 6 deletions(-)
+
+diff --git a/roadmap.md b/roadmap.md
+index ca6d9c6..6a58536 100644
+--- a/roadmap.md
++++ b/roadmap.md
+@@ -26,3 +26,4 @@
+ 
+ Verified the supplied 17-title backup, 11 source relationships, and 17 identical exported cover records. Seventeen automated tests pass. Browser checks cover import, duplicate skip, add/edit, decimal progress, reload persistence, export, combined filters, source creation, mature visibility, reset/snapshot recovery, every content page, and a 430px layout without overflow. No browser errors observed. The unprovided 86-title backup is not verified. Personal data is not bundled with the application; import it through Settings on the user's device. Source archive and local instructions are delivered separately.
+ - [x] Load/click smoothness: memoized covers, async image decoding, lazy source logos
++- [x] Smoother clicks: routes preload on hover/tap, search navigates after a short pause, skeleton cards while the library opens
+diff --git a/src/components/app-shell.tsx b/src/components/app-shell.tsx
+index 53f3c4d..1cc50c9 100644
+--- a/src/components/app-shell.tsx
++++ b/src/components/app-shell.tsx
+@@ -1,6 +1,6 @@
+ import { Link, useLocation, useNavigate } from '@tanstack/react-router';
+ import { Compass, Menu, Globe, Plus, BarChart3, Settings, ArrowUpRight, ShieldCheck, X } from 'lucide-react';
+-import { useState, type ReactNode } from 'react';
++import { useEffect, useRef, useState, type ReactNode } from 'react';
+ import { Button } from '@/components/ui/button';
+ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+ import { useLibrary } from './library-provider';
+@@ -8,14 +8,16 @@ import { QuickSearch } from './quick-search';
+ const nav=[{to:'/',label:'Home',status:''},{to:'/reading',label:'Reading',status:'reading'},{to:'/plan-to-read',label:'Plan to read',status:'plan'},{to:'/completed',label:'Completed',status:'completed'},{to:'/on-hold',label:'On hold',status:'on_hold'},{to:'/dropped',label:'Dropped',status:'dropped'}] as const;
+ export function AppShell({children}:{children:ReactNode}) {
+  const [menu,setMenu]=useState(false);const location=useLocation();const navigate=useNavigate();
+- const {titles,sources,settings,error}=useLibrary();const search=location.search as {q?:string};const [query,setQuery]=useState('');
++ const {titles,sources,settings,error}=useLibrary();const search=location.search as {q?:string};const [query,setQuery]=useState('');const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
++ useEffect(()=>()=>clearTimeout(timer.current),[]);
++ function go(q:string,immediate=false){clearTimeout(timer.current);if(immediate){navigate({to:'/',search:{q},replace:true});return;}timer.current=setTimeout(()=>navigate({to:'/',search:{q},replace:true}),200);}
+  const visible=titles.filter(t=>settings.showMature||(!t.mature&&!sources.find(s=>s.id===t.siteId)?.adult));
+  return <div className="app-shell">
+   <header className="app-header">
+    <Link to="/" className="brand no-underline"><img src="/tomeki-mark.png" alt="" width={28} height={35} className="brand-mark"/><span>Tomeki</span></Link>
+-   <form className="search-field" onSubmit={e=>{e.preventDefault();navigate({to:'/',search:{q:query}});}}>
+-    <Globe size={20}/><input aria-label="Search library" placeholder="Search your library" value={query} onChange={e=>{setQuery(e.target.value);navigate({to:'/',search:{q:e.target.value},replace:true});}}/>
+-    {(query||search.q)&&<Button type="button" variant="ghost" size="icon" aria-label="Clear search" onClick={()=>{setQuery('');navigate({to:'/',search:{q:''},replace:true});}}><X/></Button>}
++   <form className="search-field" onSubmit={e=>{e.preventDefault();clearTimeout(timer.current);navigate({to:'/',search:{q:query}});}}>
++    <Globe size={20}/><input aria-label="Search library" placeholder="Search your library" value={query} onChange={e=>{setQuery(e.target.value);go(e.target.value);}}/>
++    {(query||search.q)&&<Button type="button" variant="ghost" size="icon" aria-label="Clear search" onClick={()=>{setQuery('');go('',true);}}><X/></Button>}
+     <QuickSearch/>
+    </form>
+    <span className="device-label"><span className="device-dot"/>Stored on this device</span>
+diff --git a/src/components/library-page.tsx b/src/components/library-page.tsx
+index e7b029f..eb9e351 100644
+--- a/src/components/library-page.tsx
++++ b/src/components/library-page.tsx
+@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
+ import { useMemo, useState } from 'react';
+ import { ArrowUpRight, ArrowDownWideNarrow, SlidersHorizontal, LayoutGrid, List, Plus, Upload, BookOpen, Heart, RotateCcw, X, CheckSquare, Check, ShieldAlert, ChevronDown, EyeOff } from 'lucide-react';
+ import { Button } from './ui/button';
++import { Skeleton } from './ui/skeleton';
+ import { useLibrary } from './library-provider';
+ import { SourceLogo } from './source-logo';
+ import { Cover } from './cover';
+@@ -57,7 +58,7 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
+    <select aria-label="Move selected to status" disabled={!picked.length} value="" onChange={e=>{const v=e.target.value;if(v)batch(`Moved to ${statusLabels[v]}`,t=>changeStatus(t,v));}}><option value="">Move to…</option>{Object.entries(statusLabels).filter(([v])=>v!=='upcoming').map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
+    <select aria-label="Add tag to selected" disabled={!picked.length} value="" onChange={e=>{const v=e.target.value;if(v)batch(`Tagged “${v}”`,t=>t.tags.includes(v)?t:{...t,tags:[...t.tags,v],updatedAt:Date.now()});}}><option value="">Add tag…</option>{tags.map(t=><option key={t.id} value={t.name}>{t.name}</option>)}</select>
+    <Button size="sm" variant="ghost" disabled={!picked.length} onClick={()=>batch('Added to favorites',t=>({...t,favorite:true,updatedAt:Date.now()}))}><Heart/>Favorite</Button></div>}
+-  {loading?<p className="section-note">Opening your local library…</p>:found.length>0?<>
++  {loading?<div className="library-grid" role="status" aria-label="Opening your local library">{Array.from({length:12},(_,i)=><div key={i} className="title-card"><Skeleton className="w-full rounded-[10px]" style={{aspectRatio:0.7}}/><Skeleton className="mt-3 h-3 w-3/4"/></div>)}</div>:found.length>0?<>
+    <div className={settings.layout==='list'?'library-list':'library-grid'}>{found.slice(0,limit).map(t=>{
+     const mature=t.mature||sources.find(s=>s.id===t.siteId)?.adult;
+     const latestChap=knownChapterLimit(t)??0;
+diff --git a/src/router.tsx b/src/router.tsx
+index de90041..02e6b67 100644
+--- a/src/router.tsx
++++ b/src/router.tsx
+@@ -10,6 +10,8 @@ export const getRouter = () => {
+     routeTree,
+     context: { queryClient },
+     scrollRestoration: true,
++    // Load a page's code as soon as the pointer or finger is on its link.
++    defaultPreload: "intent",
+     // Lets Query own freshness; set caching defaults on the QueryClient, not the router.
+     defaultPreloadStaleTime: 0,
+   });
+-- 
+2.43.0
+
