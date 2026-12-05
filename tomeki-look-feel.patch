@@ -1,0 +1,176 @@
+From 308bee23f776b55016e5ef15a64df8b1bd0fe966 Mon Sep 17 00:00:00 2001
+From: Claude <claude@anthropic.com>
+Date: Sat, 5 Dec 2026 11:00:55 +0000
+Subject: [PATCH] Look and feel: light/dark theme toggle, soft motion, branded
+ empty state
+
+---
+ roadmap.md                      |  1 +
+ src/components/app-shell.tsx    | 11 ++++++++---
+ src/components/library-page.tsx |  2 +-
+ src/lib/theme.ts                | 15 +++++++++++++++
+ src/routes/__root.tsx           |  4 +++-
+ src/styles.css                  | 30 ++++++++++++++++++++++++++++++
+ 6 files changed, 58 insertions(+), 5 deletions(-)
+ create mode 100644 src/lib/theme.ts
+
+diff --git a/roadmap.md b/roadmap.md
+index 856b70c..1c6aec2 100644
+--- a/roadmap.md
++++ b/roadmap.md
+@@ -28,3 +28,4 @@ Verified the supplied 17-title backup, 11 source relationships, and 17 identical
+ - [x] Load/click smoothness: memoized covers, async image decoding, lazy source logos
+ - [x] Smoother clicks: routes preload on hover/tap, search navigates after a short pause, skeleton cards while the library opens
+ - [x] Layout: sticky top bar, compact one-line Sources strip, mobile bottom tab bar (Library, Reading, Add, Stats, Menu)
++- [x] Look and feel: light/dark theme toggle (remembered, no flash), soft page and card fade-ins, hover lift on covers, Tomeki mark in the empty state
+diff --git a/src/components/app-shell.tsx b/src/components/app-shell.tsx
+index 93cd182..eb81b2a 100644
+--- a/src/components/app-shell.tsx
++++ b/src/components/app-shell.tsx
+@@ -1,5 +1,6 @@
+ import { Link, useLocation, useNavigate } from '@tanstack/react-router';
+-import { Compass, Menu, Globe, Plus, BarChart3, Settings, ArrowUpRight, ShieldCheck, X, Library, BookOpen } from 'lucide-react';
++import { Compass, Menu, Globe, Plus, BarChart3, Settings, ArrowUpRight, ShieldCheck, X, Library, BookOpen, Sun, Moon } from 'lucide-react';
++import { applyTheme, getTheme, type Theme } from '@/lib/theme';
+ import { useEffect, useRef, useState, type ReactNode } from 'react';
+ import { Button } from '@/components/ui/button';
+ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+@@ -8,7 +9,9 @@ import { QuickSearch } from './quick-search';
+ const nav=[{to:'/',label:'Home',status:''},{to:'/reading',label:'Reading',status:'reading'},{to:'/plan-to-read',label:'Plan to read',status:'plan'},{to:'/completed',label:'Completed',status:'completed'},{to:'/on-hold',label:'On hold',status:'on_hold'},{to:'/dropped',label:'Dropped',status:'dropped'}] as const;
+ export function AppShell({children}:{children:ReactNode}) {
+  const [menu,setMenu]=useState(false);const location=useLocation();const navigate=useNavigate();
+- const {titles,sources,settings,error}=useLibrary();const search=location.search as {q?:string};const [query,setQuery]=useState('');const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
++ const {titles,sources,settings,error}=useLibrary();const search=location.search as {q?:string};const [theme,setTheme]=useState<Theme>('dark');useEffect(()=>setTheme(getTheme()),[]);
++ function toggleTheme(){const next:Theme=theme==='dark'?'light':'dark';applyTheme(next);setTheme(next);}
++ const [query,setQuery]=useState('');const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+  useEffect(()=>()=>clearTimeout(timer.current),[]);
+  function go(q:string,immediate=false){clearTimeout(timer.current);if(immediate){navigate({to:'/',search:{q},replace:true});return;}timer.current=setTimeout(()=>navigate({to:'/',search:{q},replace:true}),200);}
+  const visible=titles.filter(t=>settings.showMature||(!t.mature&&!sources.find(s=>s.id===t.siteId)?.adult));
+@@ -22,12 +25,13 @@ export function AppShell({children}:{children:ReactNode}) {
+     <QuickSearch/>
+    </form>
+    <span className="device-label"><span className="device-dot"/>Stored on this device</span>
++   <Button variant="ghost" size="icon" className="text-brand-accent header-theme" aria-label={theme==='dark'?'Switch to light theme':'Switch to dark theme'} onClick={toggleTheme}>{theme==='dark'?<Sun/>:<Moon/>}</Button>
+    <Button variant="ghost" size="icon" className="text-brand-accent header-menu" aria-label="Open menu" onClick={()=>setMenu(true)}><Menu/></Button>
+   </header>
+   <nav aria-label="Library status" className="status-nav">{nav.map(n=><Link key={n.to} to={n.to} className={location.pathname===n.to?'active':''}>{n.label}<span className="nav-count">{n.status?visible.filter(t=>t.status===n.status).length:visible.length}</span></Link>)}</nav>
+   </div>
+   {error&&<p role="alert" className="error-note">{error}</p>}
+-  <main className="page-content">{children}</main>
++  <main className="page-content"><div key={location.pathname} className="page-enter">{children}</div></main>
+   <footer className="app-footer"><span className="flex items-center gap-2"><img src="/tomeki-mark.png" alt="" width={12} height={15} className="footer-mark"/>Tomeki</span><span className="flex items-center gap-2"><ShieldCheck size={13}/>Your library. Your device.</span><Link to="/settings" className="flex items-center gap-1 no-underline">Backup & settings<ArrowUpRight size={12}/></Link></footer>
+   <nav className="bottom-bar" aria-label="Quick navigation">
+    <Link to="/" className={location.pathname==='/'?'active':''}><Library size={21}/><span>Library</span></Link>
+@@ -38,6 +42,7 @@ export function AppShell({children}:{children:ReactNode}) {
+   </nav>
+   <Dialog open={menu} onOpenChange={setMenu}><DialogContent><DialogTitle>Tomeki</DialogTitle><DialogDescription>Your personal library</DialogDescription><nav className="menu-links" aria-label="Main menu">
+    {[{to:'/add',label:'Add title',icon:Plus},{to:'/statistics',label:'Statistics',icon:BarChart3},{to:'/browser',label:'Browser',icon:Compass},{to:'/sources',label:'Sources',icon:Globe},{to:'/settings',label:'Settings & Import',icon:Settings}] .map(n=><Link key={n.to} to={n.to} onClick={()=>setMenu(false)}><n.icon size={19}/>{n.label}</Link>)}
++   <button type="button" onClick={toggleTheme}>{theme==='dark'?<Sun size={19}/>:<Moon size={19}/>}{theme==='dark'?'Light theme':'Dark theme'}</button>
+   </nav></DialogContent></Dialog>
+  </div>;
+ }
+\ No newline at end of file
+diff --git a/src/components/library-page.tsx b/src/components/library-page.tsx
+index 2b00800..0c06832 100644
+--- a/src/components/library-page.tsx
++++ b/src/components/library-page.tsx
+@@ -76,6 +76,6 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
+     </article>;
+    })}</div>
+    {found.length>limit&&<div className="flex justify-center mt-8"><Button variant="secondary" onClick={()=>setLimit(l=>l+48)}>Show more<ChevronDown/></Button></div>}
+-  </>:<div className="empty-library"><div className="empty-symbol">{titles.length?<BookOpen size={32}/>:<BookOpen size={34}/>}</div><h2>{titles.length?'No matching titles':'A new chapter starts here'}</h2><p>{titles.length?'No titles match this view. Try another status or clear your filters.':'Your personal collection is ready for its first title.'}</p><div className="empty-actions"><Button asChild><Link to="/add"><Plus/>Add a title</Link></Button><Button variant="outline" asChild><Link to="/settings"><Upload/>Import library</Link></Button></div>{!settings.showMature&&hidden>0&&<p className="mt-5 flex items-center gap-2"><EyeOff size={14}/>{hidden} mature titles hidden</p>}</div>}
++  </>:<div className="empty-library"><div className="empty-symbol">{titles.length?<BookOpen size={32}/>:<img src="/tomeki-mark.png" alt="" width={30} height={37}/>}</div><h2>{titles.length?'No matching titles':'A new chapter starts here'}</h2><p>{titles.length?'No titles match this view. Try another status or clear your filters.':'Your personal collection is ready for its first title.'}</p><div className="empty-actions"><Button asChild><Link to="/add"><Plus/>Add a title</Link></Button><Button variant="outline" asChild><Link to="/settings"><Upload/>Import library</Link></Button></div>{!settings.showMature&&hidden>0&&<p className="mt-5 flex items-center gap-2"><EyeOff size={14}/>{hidden} mature titles hidden</p>}</div>}
+  </>;
+ }
+\ No newline at end of file
+diff --git a/src/lib/theme.ts b/src/lib/theme.ts
+new file mode 100644
+index 0000000..120b3ef
+--- /dev/null
++++ b/src/lib/theme.ts
+@@ -0,0 +1,15 @@
++export type Theme = 'dark' | 'light';
++const KEY = 'tomeki-theme';
++
++/** Runs in <head> before first paint so a saved light theme never flashes dark. */
++export const themeScript = `try{var t=localStorage.getItem('${KEY}');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}`;
++
++export function getTheme(): Theme {
++  if (typeof document === 'undefined') return 'dark';
++  return document.documentElement.dataset['theme'] === 'light' ? 'light' : 'dark';
++}
++
++export function applyTheme(theme: Theme) {
++  document.documentElement.dataset['theme'] = theme;
++  try { localStorage.setItem(KEY, theme); } catch { /* storage can be unavailable; the choice then lasts for this visit only */ }
++}
+diff --git a/src/routes/__root.tsx b/src/routes/__root.tsx
+index 378f886..285ed23 100644
+--- a/src/routes/__root.tsx
++++ b/src/routes/__root.tsx
+@@ -15,6 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
+ import { LibraryProvider } from '@/components/library-provider';
+ import { AppShell } from '@/components/app-shell';
+ import { Toaster } from '@/components/ui/sonner';
++import { themeScript } from '@/lib/theme';
+ 
+ function NotFoundComponent() {
+   return (
+@@ -90,6 +91,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
+       { property: "og:type", content: "website" },
+       { name: "twitter:card", content: "summary_large_image" },
+     ],
++    scripts: [{ children: themeScript }],
+     links: [
+       {
+         rel: "stylesheet",
+@@ -107,7 +109,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
+ 
+ function RootShell({ children }: { children: ReactNode }) {
+   return (
+-    <html lang="en">
++    <html lang="en" suppressHydrationWarning>
+       <head>
+         <HeadContent />
+       </head>
+diff --git a/src/styles.css b/src/styles.css
+index 9b38027..99d870d 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -365,3 +365,33 @@
+   .bottom-bar a.active { color:var(--brand-accent); }
+   .bottom-bar .bar-add-icon { display:grid; place-items:center; width:46px; height:46px; margin-top:-22px; border-radius:50%; background:var(--primary); color:var(--primary-foreground,#fff); box-shadow:0 0 0 4px var(--background); }
+ }
++
++/* Look and feel: light theme, soft motion */
++:root { color-scheme: dark; }
++:root[data-theme="light"] {
++  color-scheme: light;
++  --background: oklch(0.985 0.003 255);
++  --foreground: oklch(0.22 0.03 260);
++  --card: oklch(1 0 0);
++  --secondary: oklch(0.955 0.015 255);
++  --muted: oklch(0.965 0.01 255);
++  --muted-foreground: oklch(0.5 0.035 258);
++  --accent: oklch(0.94 0.03 257);
++  --brand-accent: oklch(0.52 0.21 262);
++  --destructive: oklch(0.55 0.2 25);
++  --border: oklch(0.9 0.015 256);
++  --overlay: oklch(0.99 0.005 255 / 0.88);
++  --success: oklch(0.55 0.14 165);
++  --rating: oklch(0.68 0.16 80);
++  --tag-idle: oklch(0.93 0.025 258);
++}
++:root[data-theme="light"] input, :root[data-theme="light"] select, :root[data-theme="light"] textarea { color-scheme: light; }
++.menu-links button { display:flex; gap:12px; padding:12px; border-radius:6px; background:none; border:0; color:inherit; font:inherit; text-align:left; cursor:pointer; }
++.menu-links button:hover { background:var(--accent); }
++@keyframes fade-up { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
++.page-enter { animation:fade-up .22s ease both; }
++.title-card { animation:fade-up .28s ease both; }
++.cover-wrap { transition:transform .18s ease; }
++@media(hover:hover){ .cover-wrap:hover { transform:translateY(-3px); } }
++.bottom-bar a:active, .bottom-bar button:active { transform:scale(.95); }
++@media(max-width:760px){ .header-theme { display:none; } }
+-- 
+2.43.0
+
