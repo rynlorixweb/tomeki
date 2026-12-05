@@ -38,3 +38,5 @@ use the editor.
 - Pass quick-add names through ephemeral library context, not URLs or server loaders, to keep personal drafts on-device.
 - Compress covers in the browser (max 600px wide, WebP) on upload and via Settings → Shrink covers; why: embedded base64 originals made backups ~1 MB per title.
 - Resolve reading targets and final-chapter confirmation in browser-safe pure helpers; why: returning from a fallback or final chapter must never save an invented next chapter or complete an ongoing series.
+- Offer Undo through `offerUndo` / `restoreTitles` with copies of the titles taken before the change; why: covers stay in IndexedDB after a delete or edit, so restoring the old record brings its cover and tags back without rebuilding anything.
+- Keep card and filter display logic (`readingProgress`, `activeFilterChips`) as typed pure functions with tests, so the cards, chips and chapter limits cannot drift apart.

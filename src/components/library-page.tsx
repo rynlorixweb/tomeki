@@ -1,34 +1,62 @@
 import { Link } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
-import { ArrowUpRight, ArrowDownWideNarrow, SlidersHorizontal, LayoutGrid, List, Plus, Upload, BookOpen, Heart, RotateCcw, X, CheckSquare, Check, ShieldAlert, ChevronDown, EyeOff } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpRight, ArrowDownWideNarrow, SlidersHorizontal, LayoutGrid, List, Plus, Upload, BookOpen, Heart, RotateCcw, X, CheckSquare, ShieldAlert, ChevronDown, EyeOff } from 'lucide-react';
 import { Button } from './ui/button';
 import { Skeleton } from './ui/skeleton';
 import { useLibrary } from './library-provider';
 import { SourceLogo } from './source-logo';
-import { Cover } from './cover';
-import { defaultFilters,filterTitles,knownChapterLimit, type Filters } from '@/lib/library-rules';
+import { TitleCard } from './title-card';
+import { activeFilterChips,defaultFilters,filterTitles,sortLabels, type Filters } from '@/lib/library-rules';
 import { saveTitle,snapshot } from '@/lib/library-db';
 import { needsBackupReminder,daysSinceBackup } from '@/lib/reading-stats';
 import { changeStatus } from '@/lib/library-rules';
-import { safeUrl,statusLabels,types,langFlags } from '@/lib/library-types';
+import { finishChapter,isFinalChapter,startReading } from '@/lib/reading-flow';
+import { offerUndo } from '@/lib/undo';
+import { safeUrl,statusLabels,types,type Title } from '@/lib/library-types';
 import { toast } from 'sonner';
 export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
  const {titles,sources,settings,updateSettings,tags,loading}=useLibrary();
- const [filters,setFilters]=useState<Filters>({...defaultFilters,...(status==='upcoming'?{sort:'releaseDate',descending:false}:{})});
+ const baseFilters=useMemo<Filters>(()=>({...defaultFilters,...(status==='upcoming'?{sort:'releaseDate',descending:false}:{})}),[status]);
+ const [filters,setFilters]=useState<Filters>(baseFilters);
  const [open,setOpen]=useState(false);const [limit,setLimit]=useState(48);
  const found=useMemo(()=>filterTitles(titles,{...filters,query},settings.showMature,status,sources),[titles,filters,query,settings.showMature,status,sources]);
  const shortcutOrder=['mangafire','asura','hivetoons','thunder','drake','toongod','toonily2','nhentai','rolia','stonescape'];
  const visibleSources=sources.filter(s=>s.enabled&&(settings.showMature||!s.adult)).sort((a,b)=>{const ai=shortcutOrder.indexOf(a.id),bi=shortcutOrder.indexOf(b.id);return (ai<0?99:ai)-(bi<0?99:bi);});
- const filterCount=Object.entries(filters).filter(([key,value])=>!['sort','descending','query'].includes(key)&&(Array.isArray(value)?value.length:!!value)).length;
+ const chips=useMemo(()=>activeFilterChips(filters,{baseline:baseFilters,sourceName:id=>sources.find(s=>s.id===id)?.name??id}),[filters,baseFilters,sources]);
+ const filterCount=chips.filter(c=>c.id!=='sort').length;
  function update<K extends keyof Filters>(key:K,value:Filters[K]) {setFilters(f=>({...f,[key]:value}));setLimit(48);}
+ function applyFilters(change:(f:Filters)=>Filters){setFilters(change);setLimit(48);}
  const hidden=titles.filter(t=>t.mature).length;
  const [selecting,setSelecting]=useState(false);const [picked,setPicked]=useState<string[]>([]);
- function togglePick(id:string){setPicked(p=>p.includes(id)?p.filter(x=>x!==id):[...p,id]);}
+ const togglePick=useCallback((id:string)=>setPicked(p=>p.includes(id)?p.filter(x=>x!==id):[...p,id]),[]);
  function stopSelecting(){setSelecting(false);setPicked([]);}
  async function batch(label:string,change:(t:typeof titles[number])=>typeof titles[number]){
   const chosen=titles.filter(t=>picked.includes(t.id));if(!chosen.length)return;
-  try{await snapshot(`Before batch edit: ${label}`);for(const t of chosen)await saveTitle(change(t));toast.success(`${label} · ${chosen.length} ${chosen.length===1?'title':'titles'}`);stopSelecting();}catch(e){toast.error(String(e));}
+  const before=chosen.map(t=>structuredClone(t));
+  try{await snapshot(`Before batch edit: ${label}`);for(const t of chosen)await saveTitle(change(t));offerUndo(`${label} · ${chosen.length} ${chosen.length===1?'title':'titles'}`,before);stopSelecting();}catch(e){toast.error(String(e));}
  }
+ const titlesRef=useRef(titles);useEffect(()=>{titlesRef.current=titles;},[titles]);
+ const pendingRead=useRef<{id:string;chap:number}|null>(null);
+ const continueReading=useCallback((t:Title,chap:number|null)=>{
+  pendingRead.current=chap===null?null:{id:t.id,chap};
+  const started=startReading(t);if(started)saveTitle(started).catch(e=>toast.error(String(e)));
+ },[]);
+ useEffect(()=>{
+  async function markFinished(id:string,chap:number){
+   const current=titlesRef.current.find(t=>t.id===id);if(!current)return;
+   const before=structuredClone(current);
+   try{await saveTitle(finishChapter(current,chap));offerUndo(`Progress saved · Ch. ${chap}`,before);}catch(e){toast.error(e instanceof Error?e.message:String(e));}
+  }
+  function back(){
+   if(document.visibilityState!=='visible'||!pendingRead.current)return;
+   const {id,chap}=pendingRead.current;pendingRead.current=null;
+   const current=titlesRef.current.find(t=>t.id===id);if(!current)return;
+   const final=isFinalChapter(current,chap);
+   toast(final?`Finished final chapter ${chap}?`:`Finished chapter ${chap}?`,{duration:15000,action:{label:final?'Mark as Completed':'Mark read',onClick:()=>{void markFinished(id,chap);}}});
+  }
+  document.addEventListener('visibilitychange',back);window.addEventListener('focus',back);
+  return()=>{document.removeEventListener('visibilitychange',back);window.removeEventListener('focus',back);};
+ },[]);
  const backupDays=daysSinceBackup(settings.lastBackupAt);
  return <>
   {!status&&<section className="source-strip" aria-label="Sources"><span className="source-strip-label">Sources</span><div className="source-strip-list">{visibleSources.slice(0,10).map(s=><a className="source-chip" key={s.id} href={safeUrl(s.url)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${s.name}`}><SourceLogo id={s.id}/><span>{s.name}</span></a>)}</div><Link to="/sources" className="source-strip-all">All<ArrowUpRight size={13}/></Link></section>}
@@ -39,8 +67,9 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
    <div className="view-switch"><Button aria-label="Grid view" variant={settings.layout==='grid'?'secondary':'ghost'} size="icon" onClick={()=>updateSettings({layout:'grid'})}><LayoutGrid/></Button><Button aria-label="List view" variant={settings.layout==='list'?'secondary':'ghost'} size="icon" onClick={()=>updateSettings({layout:'list'})}><List/></Button></div>
    <Button asChild size="icon" aria-label="Add title"><Link to="/add"><Plus/></Link></Button>
   </div></div>
+  {chips.length>0&&<div className="filter-chips" role="group" aria-label="Active filters">{chips.map(c=><button type="button" key={c.id} className="filter-chip" aria-label={`Remove filter: ${c.label}`} onClick={()=>applyFilters(c.clear)}><span>{c.label}</span><X size={12} aria-hidden="true"/></button>)}{chips.length>1&&<button type="button" className="filter-chip-clear" onClick={()=>setFilters({...baseFilters})}>Clear all</button>}</div>}
   {open&&<section className="filter-panel" aria-label="Sort and filter">
-   <label className="field">Sort by<select value={filters.sort} onChange={e=>update('sort',e.target.value)}>{[['name','Title A–Z'],['createdAt','Recently added'],['updatedAt','Recently updated'],['lastReadAt','Recently read'],['rating','Rating'],['progress','Reading progress'],['latest','Latest chapter'],['releaseDate','Release date']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+   <label className="field">Sort by<select value={filters.sort} onChange={e=>update('sort',e.target.value)}>{Object.entries(sortLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
    <label className="field">Order<select value={String(filters.descending)} onChange={e=>update('descending',e.target.value==='true')}><option value="false">Ascending</option><option value="true">Descending</option></select></label>
    <label className="field">Type<select value={filters.type} onChange={e=>update('type',e.target.value)}><option value="">All types</option>{types.map(t=><option key={t} value={t}>{t}</option>)}</select></label>
    <label className="field">Source<select value={filters.source} onChange={e=>update('source',e.target.value)}><option value="">All sources</option>{sources.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
@@ -51,8 +80,7 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
    <label className="field">Category<select value={filters.category} onChange={e=>update('category',e.target.value)}><option value="">All categories</option>{[...new Set(titles.flatMap(t=>t.categories))].map(c=><option key={c}>{c}</option>)}</select></label>
    <label className="field">Add tag filter<select value="" onChange={e=>{if(e.target.value&&!filters.tags.includes(e.target.value))update('tags',[...filters.tags,e.target.value]);}}><option value="">All tags</option>{tags.map(t=><option key={t.id}>{t.name}</option>)}</select></label>
    <label className="toggle"><input type="checkbox" checked={filters.favorite} onChange={e=>update('favorite',e.target.checked)}/>Favorites only</label>
-   <Button variant="ghost" onClick={()=>setFilters({...defaultFilters})}><RotateCcw/>Reset filters</Button>
-   {filters.tags.length>0&&<div className="tags-row field-wide">{filters.tags.map(t=><Button key={t} size="sm" variant="secondary" onClick={()=>update('tags',filters.tags.filter(x=>x!==t))}>{t}<X size={12}/></Button>)}</div>}
+   <Button variant="ghost" onClick={()=>setFilters({...baseFilters})}><RotateCcw/>Reset filters</Button>
   </section>}
   {selecting&&<div className="batch-bar" role="toolbar" aria-label="Batch edit"><span>{picked.length} selected</span><Button size="sm" variant="ghost" onClick={()=>setPicked(picked.length===found.length?[]:found.map(t=>t.id))}>{picked.length===found.length?'Clear':'Select all'}</Button>
    <select aria-label="Move selected to status" disabled={!picked.length} value="" onChange={e=>{const v=e.target.value;if(v)batch(`Moved to ${statusLabels[v]}`,t=>changeStatus(t,v));}}><option value="">Move to…</option>{Object.entries(statusLabels).filter(([v])=>v!=='upcoming').map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
@@ -61,19 +89,7 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
   {loading?<div className="library-grid" role="status" aria-label="Opening your local library">{Array.from({length:12},(_,i)=><div key={i} className="title-card"><Skeleton className="w-full rounded-[10px]" style={{aspectRatio:0.7}}/><Skeleton className="mt-3 h-3 w-3/4"/></div>)}</div>:found.length>0?<>
    <div className={settings.layout==='list'?'library-list':'library-grid'}>{found.slice(0,limit).map(t=>{
     const mature=t.mature||sources.find(s=>s.id===t.siteId)?.adult;
-    const latestChap=knownChapterLimit(t)??0;
-    const readChap=t.progress?.chap??0;
-    const caughtUp=latestChap>0&&readChap>=latestChap;
-    const statusCard=!!status&&status!=='upcoming';
-    const cardFlags=[...new Set([t.lang??'en',...(t.chapterLinks??[]).map(l=>l.lang??'en')])].slice(0,2).map(l=>langFlags[l]).join('');
-    const isPicked=picked.includes(t.id);
-    return <article className={isPicked?'title-card is-picked':'title-card'} key={t.id}>
-     {selecting&&<button type="button" className="card-select" aria-pressed={isPicked} aria-label={`Select ${t.name}`} onClick={()=>togglePick(t.id)}><span className="card-select-box">{isPicked&&<Check size={14}/>}</span></button>}
-     <Link to="/title/$id" params={{id:t.id}} className="cover-wrap"><Cover refId={t.coverRef} name={t.name} hidden={!!mature&&settings.hideMatureCovers}/><span className="type-badge" data-type={(t.type??'').trim().toLowerCase()}><span className="type-dot"/>{t.type}</span></Link>
-     <div><div className="title-meta"><span className="meta-left">{statusCard?<span className={caughtUp?'card-chapter is-latest':'card-chapter is-next'}>{cardFlags} Ch. {caughtUp?latestChap:readChap+1}</span>:<span>{cardFlags} Ch. {readChap} / {t.latest?.chap??'—'}</span>}</span><span>{t.updatedAt?new Date(t.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'—'}</span></div><Link to="/title/$id" params={{id:t.id}} className="title-name">{t.name}</Link>
-     </div>
-     <div className="card-actions"><Button variant="ghost" size="icon" aria-label={`${t.favorite?'Remove':'Add'} favorite ${t.name}`} onClick={()=>saveTitle({...t,favorite:!t.favorite}).catch(e=>toast.error(String(e)))}><Heart className={t.favorite?'fill-brand-accent text-brand-accent':''}/></Button></div>
-    </article>;
+    return <TitleCard key={t.id} title={t} coverHidden={!!mature&&settings.hideMatureCovers} statusCard={!!status&&status!=='upcoming'} selecting={selecting} picked={picked.includes(t.id)} onTogglePick={togglePick} onContinue={continueReading}/>;
    })}</div>
    {found.length>limit&&<div className="flex justify-center mt-8"><Button variant="secondary" onClick={()=>setLimit(l=>l+48)}>Show more<ChevronDown/></Button></div>}
   </>:<div className="empty-library"><div className="empty-symbol">{titles.length?<BookOpen size={32}/>:<img src="/tomeki-mark.png" alt="" width={30} height={37}/>}</div><h2>{titles.length?'No matching titles':'A new chapter starts here'}</h2><p>{titles.length?'No titles match this view. Try another status or clear your filters.':'Your personal collection is ready for its first title.'}</p><div className="empty-actions"><Button asChild><Link to="/add"><Plus/>Add a title</Link></Button><Button variant="outline" asChild><Link to="/settings"><Upload/>Import library</Link></Button></div>{!settings.showMature&&hidden>0&&<p className="mt-5 flex items-center gap-2"><EyeOff size={14}/>{hidden} mature titles hidden</p>}</div>}

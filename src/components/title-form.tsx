@@ -10,6 +10,7 @@ import { emptyTitle, safeUrl, statusLabels, types, langFlags, langNames, chapter
 import { changeProgress, changeStatus } from '@/lib/library-rules';
 import { saveTitle } from '@/lib/library-db';
 import { compressCover } from '@/lib/image-tools';
+import { offerUndo } from '@/lib/undo';
 export function TitleForm({existing}:{existing?:Title}) {
  const {sources,tags,draftName,setDraftName}=useLibrary();const navigate=useNavigate();
  const [title,setTitle]=useState<Title>(()=>existing?structuredClone(existing):{...emptyTitle(),name:draftName});
@@ -45,7 +46,7 @@ export function TitleForm({existing}:{existing?:Title}) {
    if(existing&&existing.progress?.chap!==title.progress?.chap)next=changeProgress({...next,progress:existing.progress},title.progress?.chap??0);
    if(existing&&existing.status!==next.status)next=changeStatus(next,next.status);
    if(!existing&&next.status==='completed')next=changeStatus(next,'completed');
-   await saveTitle(next,image);toast.success(existing?'Title updated':'Title added');navigate({to:'/title/$id',params:{id:next.id}});
+   await saveTitle(next,image);if(existing)offerUndo('Title updated',existing);else toast.success('Title added');navigate({to:'/title/$id',params:{id:next.id}});
   }catch(e){setError(String(e));}finally{setSaving(false);}
  }
  function addTag(){const value=tagInput.trim();if(value&&!title.tags.includes(value))patch({tags:[...title.tags,value]});setTagInput('');}

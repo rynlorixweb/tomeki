@@ -1,0 +1,179 @@
+import { Link } from '@tanstack/react-router';
+import { memo, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { Check, Heart, Play } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from './ui/button';
+import { Cover } from './cover';
+import { saveTitle } from '@/lib/library-db';
+import { readingProgress } from '@/lib/library-rules';
+import { readingTarget } from '@/lib/reading-flow';
+import { langFlags, type Title } from '@/lib/library-types';
+
+const LONG_PRESS_MS = 450;
+const MOVE_TOLERANCE = 10;
+
+interface TitleCardProps {
+  title: Title;
+  coverHidden: boolean;
+  /** On a status page the meta row shows the next chapter instead of "read / latest". */
+  statusCard: boolean;
+  selecting: boolean;
+  picked: boolean;
+  onTogglePick: (id: string) => void;
+  onContinue: (title: Title, chap: number | null) => void;
+}
+
+export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCard, selecting, picked, onTogglePick, onContinue }: TitleCardProps) {
+  const { read, total, ratio, caughtUp } = readingProgress(title);
+  const target = readingTarget(title);
+  // Nothing left to read in a finished series, so there is nothing to continue.
+  const canContinue = !!target.url && !(caughtUp && title.pubStatus === 'completed');
+  const hasRead = read > 0;
+  const flags = [...new Set([title.lang ?? 'en', ...(title.chapterLinks ?? []).map(l => l.lang ?? 'en')])]
+    .slice(0, 2)
+    .map(l => langFlags[l])
+    .join('');
+
+  // Touch devices have no hover: a long-press on the cover reveals the quick action.
+  const [active, setActive] = useState(false);
+  const card = useRef<HTMLElement>(null);
+  const press = useRef<{ timer: number; x: number; y: number } | undefined>(undefined);
+  const suppressClick = useRef(false);
+
+  function cancelPress() {
+    if (press.current) window.clearTimeout(press.current.timer);
+    press.current = undefined;
+  }
+  function pressStart(e: PointerEvent) {
+    suppressClick.current = false;
+    if (e.pointerType !== 'touch' || !canContinue || selecting) return;
+    cancelPress();
+    press.current = {
+      x: e.clientX,
+      y: e.clientY,
+      timer: window.setTimeout(() => {
+        suppressClick.current = true;
+        setActive(true);
+        navigator.vibrate?.(10);
+      }, LONG_PRESS_MS),
+    };
+  }
+  function pressMove(e: PointerEvent) {
+    const p = press.current;
+    if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > MOVE_TOLERANCE) cancelPress();
+  }
+
+  useEffect(() => cancelPress, []);
+  useEffect(() => {
+    if (!active) return;
+    const outside = (e: Event) => {
+      if (!(e.target instanceof Node) || !card.current?.contains(e.target)) setActive(false);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActive(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [active]);
+
+  const continueLabel = target.chap !== null ? `Ch. ${target.chap}` : hasRead ? 'Continue' : 'Start';
+  const continueButton = (className: string) => (
+    <Button asChild size="sm" variant="secondary" className={className}>
+      <a
+        href={target.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`${hasRead ? 'Continue' : 'Start'} reading ${title.name}${target.chap !== null ? ` from chapter ${target.chap}` : ''}`}
+        onClick={() => {
+          setActive(false);
+          onContinue(title, target.chap);
+        }}
+      >
+        <Play />
+        <span className="continue-text">{hasRead ? 'Continue' : 'Start'}</span>
+        <span className="continue-chap">{continueLabel}</span>
+      </a>
+    </Button>
+  );
+
+  return (
+    <article ref={card} className={['title-card', picked && 'is-picked', active && 'is-active'].filter(Boolean).join(' ')}>
+      {selecting && (
+        <button type="button" className="card-select" aria-pressed={picked} aria-label={`Select ${title.name}`} onClick={() => onTogglePick(title.id)}>
+          <span className="card-select-box">{picked && <Check size={14} />}</span>
+        </button>
+      )}
+      <div
+        className="cover-frame"
+        onPointerDown={pressStart}
+        onPointerMove={pressMove}
+        onPointerUp={cancelPress}
+        onPointerCancel={cancelPress}
+        onContextMenu={e => {
+          if (press.current || suppressClick.current) e.preventDefault();
+        }}
+        onClickCapture={e => {
+          if (suppressClick.current) {
+            e.preventDefault();
+            e.stopPropagation();
+            suppressClick.current = false;
+          }
+        }}
+      >
+        <Link to="/title/$id" params={{ id: title.id }} className="cover-wrap">
+          <Cover refId={title.coverRef} name={title.name} hidden={coverHidden} />
+          <span className="type-badge" data-type={(title.type ?? '').trim().toLowerCase()}>
+            <span className="type-dot" />
+            {title.type}
+          </span>
+          {total > 0 && (
+            <>
+              <span className="cover-progress" aria-hidden="true" title={`Ch. ${read} / ${total}`}>
+                <span data-done={caughtUp || undefined} style={{ width: `${Math.round(ratio * 100)}%` }} />
+              </span>
+              <span className="sr-only">
+                Read {read} of {total} chapters
+              </span>
+            </>
+          )}
+        </Link>
+        {canContinue && !selecting && <div className="card-quick">{continueButton('continue-btn')}</div>}
+      </div>
+      <div>
+        <div className="title-meta">
+          <span className="meta-left">
+            {statusCard ? (
+              <span className={caughtUp ? 'card-chapter is-latest' : 'card-chapter is-next'}>
+                {flags} Ch. {caughtUp ? total : read + 1}
+              </span>
+            ) : (
+              <span>
+                {flags} Ch. {read} / {title.latest?.chap ?? '—'}
+              </span>
+            )}
+          </span>
+          <span>{title.updatedAt ? new Date(title.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '—'}</span>
+        </div>
+        <Link to="/title/$id" params={{ id: title.id }} className="title-name">
+          {title.name}
+        </Link>
+      </div>
+      <div className="card-actions">
+        {/* List view has no cover overlay, so the same action sits beside the heart. */}
+        {canContinue && !selecting && continueButton('continue-inline')}
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`${title.favorite ? 'Remove' : 'Add'} favorite ${title.name}`}
+          onClick={() => saveTitle({ ...title, favorite: !title.favorite }).catch(e => toast.error(String(e)))}
+        >
+          <Heart className={title.favorite ? 'fill-brand-accent text-brand-accent' : ''} />
+        </Button>
+      </div>
+    </article>
+  );
+});

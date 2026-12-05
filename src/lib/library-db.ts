@@ -67,6 +67,11 @@ export async function saveTitle(title:Title, image?: string, db=getDB()) {
 export async function deleteTitle(id:string,db=getDB()) {
  await db.transaction('rw',[db.titles,db.images,db.sources,db.tags,db.settings,db.snapshots,db.metadata],async()=>{await snapshot('Before deleting title',db);await db.titles.delete(id);});
 }
+/** Puts previously saved versions of titles back exactly as they were (used by Undo). Covers are kept in the images table, so they come back too. */
+export async function restoreTitles(titles:Title[],db=getDB()) {
+ const copies=titles.map(t=>structuredClone(t));
+ await db.transaction('rw',[db.titles,db.tags],async()=>{await syncTags(copies,db);await db.titles.bulkPut(copies);});
+}
 export async function resetLibrary(db=getDB()) {
  await db.transaction('rw',[db.titles,db.images,db.sources,db.tags,db.settings,db.snapshots,db.metadata],async()=>{await snapshot('Before library reset',db);await db.titles.clear();await db.images.clear();});
 }

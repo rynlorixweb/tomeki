@@ -22,3 +22,10 @@ export function finishChapter(title: Title, chap: number, now = Date.now()): Tit
  const changed = changeProgress(title, chap, now);
  return isFinalChapter(title, chap) ? changeStatus(changed, 'completed', now) : changed;
 }
+
+/** The title with status moved to Reading when opening a chapter should start it; undefined when nothing needs to change. */
+export function startReading(title: Title, now = Date.now()): Title | undefined {
+ if (title.status === 'completed') return undefined;
+ if (title.status === 'reading' && title.startedAt) return undefined;
+ return changeStatus(title, 'reading', now);
+}

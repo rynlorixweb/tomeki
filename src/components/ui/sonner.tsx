@@ -6,6 +6,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       className="toaster group"
+      // Keep toasts (and their Undo button) above the fixed mobile bottom bar.
+      mobileOffset={{ bottom: "calc(84px + env(safe-area-inset-bottom, 0px))" }}
       toastOptions={{
         classNames: {
           toast:

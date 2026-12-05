@@ -29,3 +29,8 @@ Verified the supplied 17-title backup, 11 source relationships, and 17 identical
 - [x] Smoother clicks: routes preload on hover/tap, search navigates after a short pause, skeleton cards while the library opens
 - [x] Layout: sticky top bar, compact one-line Sources strip, mobile bottom tab bar (Library, Reading, Add, Stats, Menu)
 - [x] Look and feel: light/dark theme toggle (remembered, no flash), soft page and card fade-ins, hover lift on covers, Tomeki mark in the empty state
+- [x] Library cards: thin reading-progress bar on every cover (green when caught up), Continue/Start quick action on hover, keyboard focus or long-press, with the "Finished chapter?" prompt on return
+- [x] Active sort/filter chips under the toolbar (tap to remove one, "Clear all"), count kept on the Sort & filter button
+- [x] Undo toast after deleting, editing, changing status or progress, finishing a chapter, and batch edits
+- [x] Bigger (44px) tap targets on touch screens; undo toasts sit above the mobile bottom bar
+- [x] `/` focuses the search box (Ctrl/⌘ K still opens quick search)

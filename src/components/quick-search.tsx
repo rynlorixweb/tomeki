@@ -17,9 +17,7 @@ export function QuickSearch() {
  const navigate = useNavigate();
  useEffect(() => {
   function keydown(event: KeyboardEvent) {
-   const element = event.target instanceof HTMLElement ? event.target : null;
-   const typing = element?.closest('input, textarea, select, [contenteditable="true"], [role="combobox"]');
-   if ((event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey)) || (event.key === '/' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey)) {
+   if (event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey)) {
     event.preventDefault(); setOpen(true);
    }
   }

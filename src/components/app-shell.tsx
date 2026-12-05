@@ -12,6 +12,17 @@ export function AppShell({children}:{children:ReactNode}) {
  const {titles,sources,settings,error}=useLibrary();const search=location.search as {q?:string};const [theme,setTheme]=useState<Theme>('dark');useEffect(()=>setTheme(getTheme()),[]);
  function toggleTheme(){const next:Theme=theme==='dark'?'light':'dark';applyTheme(next);setTheme(next);}
  const [query,setQuery]=useState('');const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ const searchInput=useRef<HTMLInputElement>(null);
+ // "/" jumps to the search box, unless the person is already typing somewhere or a dialog is open.
+ useEffect(()=>{
+  function key(e:KeyboardEvent){
+   if(e.key!=='/'||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.defaultPrevented)return;
+   const el=e.target instanceof HTMLElement?e.target:null;
+   if(el?.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="combobox"], [role="dialog"]'))return;
+   e.preventDefault();searchInput.current?.focus();searchInput.current?.select();
+  }
+  window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
+ },[]);
  useEffect(()=>()=>clearTimeout(timer.current),[]);
  function go(q:string,immediate=false){clearTimeout(timer.current);if(immediate){navigate({to:'/',search:{q},replace:true});return;}timer.current=setTimeout(()=>navigate({to:'/',search:{q},replace:true}),200);}
  const visible=titles.filter(t=>settings.showMature||(!t.mature&&!sources.find(s=>s.id===t.siteId)?.adult));
@@ -20,7 +31,7 @@ export function AppShell({children}:{children:ReactNode}) {
   <header className="app-header">
    <Link to="/" className="brand no-underline"><img src="/tomeki-mark.png" alt="" width={28} height={35} className="brand-mark"/><span>Tomeki</span></Link>
    <form className="search-field" onSubmit={e=>{e.preventDefault();clearTimeout(timer.current);navigate({to:'/',search:{q:query}});}}>
-    <Globe size={20}/><input aria-label="Search library" placeholder="Search your library" value={query} onChange={e=>{setQuery(e.target.value);go(e.target.value);}}/>
+    <Globe size={20}/><input ref={searchInput} aria-label="Search library" aria-keyshortcuts="/" placeholder="Search your library" value={query} onChange={e=>{setQuery(e.target.value);go(e.target.value);}} onKeyDown={e=>{if(e.key==='Escape')e.currentTarget.blur();}}/>{!query&&<kbd className="search-kbd" aria-hidden="true">/</kbd>}
     {(query||search.q)&&<Button type="button" variant="ghost" size="icon" aria-label="Clear search" onClick={()=>{setQuery('');go('',true);}}><X/></Button>}
     <QuickSearch/>
    </form>

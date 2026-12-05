@@ -1,4 +1,4 @@
-import { normalizeUrl, type Backup, type Title, type Source } from './library-types';
+import { normalizeUrl, statusLabels, type Backup, type Title, type Source } from './library-types';
 export type DuplicatePolicy = 'skip' | 'update' | 'separate';
 export interface ImportPreview { backup: Backup; warnings: string[]; duplicates: number; detected: number; rejected: number }
 function record(value: unknown): value is Record<string, unknown> { return !!value && typeof value === 'object' && !Array.isArray(value); }
@@ -82,4 +82,31 @@ export function filterTitles(titles: Title[], filters: Filters, showMature: bool
   else delta=Number(a[filters.sort]??0)-Number(b[filters.sort]??0);
   return filters.descending?-delta:delta;
  });
+}
+
+/** How far through a title the reader is. `total` is the highest chapter we know exists (0 when unknown). */
+export function readingProgress(title: Title) {
+ const read = Math.max(0, title.progress?.chap ?? 0);
+ const total = knownChapterLimit(title) ?? 0;
+ const ratio = total > 0 ? Math.min(1, read / total) : 0;
+ return { read, total, ratio, caughtUp: total > 0 && read >= total };
+}
+export const sortLabels: Record<string, string> = { name:'Title A–Z', createdAt:'Recently added', updatedAt:'Recently updated', lastReadAt:'Recently read', rating:'Rating', progress:'Reading progress', latest:'Latest chapter', releaseDate:'Release date' };
+export interface FilterChip { id: string; label: string; clear: (filters: Filters) => Filters }
+/** One removable chip per active filter, plus one for a non-default sort order. */
+export function activeFilterChips(filters: Filters, options: { baseline?: Filters; sourceName?: (id: string) => string } = {}): FilterChip[] {
+ const base = options.baseline ?? defaultFilters;
+ const chips: FilterChip[] = [];
+ const add = (id: string, label: string, clear: (f: Filters) => Filters) => chips.push({ id, label, clear });
+ if (filters.type) add('type', `Type: ${filters.type}`, f => ({ ...f, type: '' }));
+ if (filters.source) add('source', `Source: ${options.sourceName?.(filters.source) ?? filters.source}`, f => ({ ...f, source: '' }));
+ if (filters.status) add('status', `Status: ${statusLabels[filters.status] ?? filters.status}`, f => ({ ...f, status: '' }));
+ if (filters.publication) add('publication', `Publication: ${filters.publication}`, f => ({ ...f, publication: '' }));
+ if (filters.category) add('category', `Category: ${filters.category}`, f => ({ ...f, category: '' }));
+ for (const tag of filters.tags) add(`tag:${tag}`, `Tag: ${tag}`, f => ({ ...f, tags: f.tags.filter(t => t !== tag) }));
+ if (filters.rating > 0) add('rating', `Rating ≥ ${filters.rating}`, f => ({ ...f, rating: 0 }));
+ if (filters.favorite) add('favorite', 'Favorites only', f => ({ ...f, favorite: false }));
+ if (filters.mature) add('mature', filters.mature === 'mature' ? 'Mature' : 'General', f => ({ ...f, mature: '' }));
+ if (filters.sort !== base.sort || filters.descending !== base.descending) add('sort', `Sort: ${sortLabels[filters.sort] ?? filters.sort} ${filters.descending ? '↓' : '↑'}`, f => ({ ...f, sort: base.sort, descending: base.descending }));
+ return chips;
 }
