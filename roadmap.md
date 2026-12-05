@@ -28,3 +28,4 @@ Verified the supplied 17-title backup, 11 source relationships, and 17 identical
 - [x] Load/click smoothness: memoized covers, async image decoding, lazy source logos
 - [x] Smoother clicks: routes preload on hover/tap, search navigates after a short pause, skeleton cards while the library opens
 - [x] Layout: sticky top bar, compact one-line Sources strip, mobile bottom tab bar (Library, Reading, Add, Stats, Menu)
+- [x] Look and feel: light/dark theme toggle (remembered, no flash), soft page and card fade-ins, hover lift on covers, Tomeki mark in the empty state
