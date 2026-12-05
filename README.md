@@ -13,8 +13,6 @@ Tomeki stores your library in IndexedDB on the current browser and device. There
 4. A complete local recovery snapshot is saved before import, title deletion, or reset. Restore or download snapshots in Settings.
 5. **Export library** downloads all records, covers, history, sources, tags, preferences, and additional supported metadata. Keep this file outside browser storage.
 
-The supplied November 13 reference contains 17 titles, 11 sources, and 17 images—not the 86-title November 14 file described in the brief. Personal backups are not bundled or published. Select your backup in the application to import it on your own device.
-
 Mature covers are hidden initially. Metadata and cover visibility are controlled separately in Settings. The app does not download or host reading content.
 
 ### Local development
