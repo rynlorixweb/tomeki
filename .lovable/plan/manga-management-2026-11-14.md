@@ -1,4 +1,4 @@
-# Manga Management
+# Tomeki
 
 ## Reference findings
 - Inspected the actual graphics trees for all 12 Adobe XD artboards, their text, typography, dimensions, and interaction definitions—not just the preview.
