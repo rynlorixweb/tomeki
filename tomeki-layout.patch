@@ -1,0 +1,134 @@
+From 416a8bca1d923ddff79fb74417c0bcdd8223afdb Mon Sep 17 00:00:00 2001
+From: Claude <claude@anthropic.com>
+Date: Sat, 5 Dec 2026 10:54:19 +0000
+Subject: [PATCH] Layout: sticky top bar, compact sources strip, mobile bottom
+ tab bar
+
+---
+ roadmap.md                      |  1 +
+ src/components/app-shell.tsx    | 13 +++++++++++--
+ src/components/library-page.tsx |  2 +-
+ src/routes/__root.tsx           |  2 +-
+ src/styles.css                  | 33 +++++++++++++++++++++++++++++++++
+ 5 files changed, 47 insertions(+), 4 deletions(-)
+
+diff --git a/roadmap.md b/roadmap.md
+index 6a58536..856b70c 100644
+--- a/roadmap.md
++++ b/roadmap.md
+@@ -27,3 +27,4 @@
+ Verified the supplied 17-title backup, 11 source relationships, and 17 identical exported cover records. Seventeen automated tests pass. Browser checks cover import, duplicate skip, add/edit, decimal progress, reload persistence, export, combined filters, source creation, mature visibility, reset/snapshot recovery, every content page, and a 430px layout without overflow. No browser errors observed. The unprovided 86-title backup is not verified. Personal data is not bundled with the application; import it through Settings on the user's device. Source archive and local instructions are delivered separately.
+ - [x] Load/click smoothness: memoized covers, async image decoding, lazy source logos
+ - [x] Smoother clicks: routes preload on hover/tap, search navigates after a short pause, skeleton cards while the library opens
++- [x] Layout: sticky top bar, compact one-line Sources strip, mobile bottom tab bar (Library, Reading, Add, Stats, Menu)
+diff --git a/src/components/app-shell.tsx b/src/components/app-shell.tsx
+index 1cc50c9..93cd182 100644
+--- a/src/components/app-shell.tsx
++++ b/src/components/app-shell.tsx
+@@ -1,5 +1,5 @@
+ import { Link, useLocation, useNavigate } from '@tanstack/react-router';
+-import { Compass, Menu, Globe, Plus, BarChart3, Settings, ArrowUpRight, ShieldCheck, X } from 'lucide-react';
++import { Compass, Menu, Globe, Plus, BarChart3, Settings, ArrowUpRight, ShieldCheck, X, Library, BookOpen } from 'lucide-react';
+ import { useEffect, useRef, useState, type ReactNode } from 'react';
+ import { Button } from '@/components/ui/button';
+ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+@@ -13,6 +13,7 @@ export function AppShell({children}:{children:ReactNode}) {
+  function go(q:string,immediate=false){clearTimeout(timer.current);if(immediate){navigate({to:'/',search:{q},replace:true});return;}timer.current=setTimeout(()=>navigate({to:'/',search:{q},replace:true}),200);}
+  const visible=titles.filter(t=>settings.showMature||(!t.mature&&!sources.find(s=>s.id===t.siteId)?.adult));
+  return <div className="app-shell">
++  <div className="app-top">
+   <header className="app-header">
+    <Link to="/" className="brand no-underline"><img src="/tomeki-mark.png" alt="" width={28} height={35} className="brand-mark"/><span>Tomeki</span></Link>
+    <form className="search-field" onSubmit={e=>{e.preventDefault();clearTimeout(timer.current);navigate({to:'/',search:{q:query}});}}>
+@@ -21,12 +22,20 @@ export function AppShell({children}:{children:ReactNode}) {
+     <QuickSearch/>
+    </form>
+    <span className="device-label"><span className="device-dot"/>Stored on this device</span>
+-   <Button variant="ghost" size="icon" className="text-brand-accent" aria-label="Open menu" onClick={()=>setMenu(true)}><Menu/></Button>
++   <Button variant="ghost" size="icon" className="text-brand-accent header-menu" aria-label="Open menu" onClick={()=>setMenu(true)}><Menu/></Button>
+   </header>
+   <nav aria-label="Library status" className="status-nav">{nav.map(n=><Link key={n.to} to={n.to} className={location.pathname===n.to?'active':''}>{n.label}<span className="nav-count">{n.status?visible.filter(t=>t.status===n.status).length:visible.length}</span></Link>)}</nav>
++  </div>
+   {error&&<p role="alert" className="error-note">{error}</p>}
+   <main className="page-content">{children}</main>
+   <footer className="app-footer"><span className="flex items-center gap-2"><img src="/tomeki-mark.png" alt="" width={12} height={15} className="footer-mark"/>Tomeki</span><span className="flex items-center gap-2"><ShieldCheck size={13}/>Your library. Your device.</span><Link to="/settings" className="flex items-center gap-1 no-underline">Backup & settings<ArrowUpRight size={12}/></Link></footer>
++  <nav className="bottom-bar" aria-label="Quick navigation">
++   <Link to="/" className={location.pathname==='/'?'active':''}><Library size={21}/><span>Library</span></Link>
++   <Link to="/reading" className={location.pathname==='/reading'?'active':''}><BookOpen size={21}/><span>Reading</span></Link>
++   <Link to="/add" className="bar-add" aria-label="Add title"><span className="bar-add-icon"><Plus size={22}/></span><span>Add</span></Link>
++   <Link to="/statistics" className={location.pathname==='/statistics'?'active':''}><BarChart3 size={21}/><span>Stats</span></Link>
++   <button type="button" onClick={()=>setMenu(true)} aria-label="Open menu"><Menu size={21}/><span>Menu</span></button>
++  </nav>
+   <Dialog open={menu} onOpenChange={setMenu}><DialogContent><DialogTitle>Tomeki</DialogTitle><DialogDescription>Your personal library</DialogDescription><nav className="menu-links" aria-label="Main menu">
+    {[{to:'/add',label:'Add title',icon:Plus},{to:'/statistics',label:'Statistics',icon:BarChart3},{to:'/browser',label:'Browser',icon:Compass},{to:'/sources',label:'Sources',icon:Globe},{to:'/settings',label:'Settings & Import',icon:Settings}] .map(n=><Link key={n.to} to={n.to} onClick={()=>setMenu(false)}><n.icon size={19}/>{n.label}</Link>)}
+   </nav></DialogContent></Dialog>
+diff --git a/src/components/library-page.tsx b/src/components/library-page.tsx
+index eb9e351..2b00800 100644
+--- a/src/components/library-page.tsx
++++ b/src/components/library-page.tsx
+@@ -31,7 +31,7 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
+  }
+  const backupDays=daysSinceBackup(settings.lastBackupAt);
+  return <>
+-  {!status&&<section className="source-section"><div className="section-label"><span>Source</span><Link to="/sources">All sources<ArrowUpRight size={13}/></Link></div><div className="source-shortcuts">{visibleSources.slice(0,10).map(s=><a className="source-shortcut" key={s.id} href={safeUrl(s.url)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${s.name}`}><SourceLogo id={s.id}/><span>{s.name}</span></a>)}</div></section>}
++  {!status&&<section className="source-strip" aria-label="Sources"><span className="source-strip-label">Sources</span><div className="source-strip-list">{visibleSources.slice(0,10).map(s=><a className="source-chip" key={s.id} href={safeUrl(s.url)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${s.name}`}><SourceLogo id={s.id}/><span>{s.name}</span></a>)}</div><Link to="/sources" className="source-strip-all">All<ArrowUpRight size={13}/></Link></section>}
+   {!status&&!loading&&needsBackupReminder(settings.lastBackupAt,titles.length)&&<div className="backup-reminder" role="status"><ShieldAlert size={18}/><span>{backupDays===null?'You haven’t saved a backup yet.':`Last backup saved ${backupDays} days ago.`} Your library lives only on this device.</span><Button size="sm" asChild><Link to="/settings">Back up now</Link></Button></div>}
+   <div className="library-toolbar"><div className="flex items-center gap-4"><h1>{status?statusLabels[status]:'Library'}</h1><span className="entries-label"><ArrowDownWideNarrow size={14}/>{found.length} {found.length===1?'entry':'entries'}</span></div><div className="toolbar-group">
+    <Button variant="secondary" onClick={()=>setOpen(!open)} aria-expanded={open}><SlidersHorizontal/>Sort & filter{filterCount>0&&` (${filterCount})`}</Button>
+diff --git a/src/routes/__root.tsx b/src/routes/__root.tsx
+index bfcfb29..378f886 100644
+--- a/src/routes/__root.tsx
++++ b/src/routes/__root.tsx
+@@ -82,7 +82,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
+     // twitter:image here: every page without its own would inherit the root's preview image.
+     meta: [
+       { charSet: "utf-8" },
+-      { name: "viewport", content: "width=device-width, initial-scale=1" },
++      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+       { title: "Tomeki" },
+       { name: "description", content: "Your private, local-first manga library." },
+       { property: "og:title", content: "Tomeki" },
+diff --git a/src/styles.css b/src/styles.css
+index c5e0d50..9b38027 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -332,3 +332,36 @@
+ .card-select-box { position:absolute; top:8px; left:8px; width:24px; height:24px; display:grid; place-items:center; border-radius:8px; border:2px solid var(--foreground); background:var(--overlay); color:#fff; }
+ .title-card.is-picked .card-select-box { background:var(--primary); border-color:var(--primary); }
+ .title-card.is-picked { outline:2px solid var(--primary); outline-offset:3px; border-radius:16px; }
++
++/* Layout: sticky top bar, compact sources strip, mobile bottom bar */
++.app-shell { --pad:48px; padding-top:0; }
++.app-top { position:sticky; top:0; z-index:30; background:var(--background); margin-inline:calc(var(--pad) * -1); padding:22px var(--pad) 0; }
++.app-top .status-nav { margin-top:16px; }
++.app-top .status-nav a { padding-bottom:13px; }
++.source-strip { display:flex; align-items:center; gap:12px; margin:0 0 22px; min-width:0; }
++.source-strip-label { flex:none; color:var(--muted-foreground); font-size:12px; }
++.source-strip-list { display:flex; flex:1; gap:8px; min-width:0; overflow-x:auto; padding:2px; scrollbar-width:none; }
++.source-strip-list::-webkit-scrollbar { display:none; }
++.source-chip { display:flex; flex:none; align-items:center; gap:8px; padding:5px 13px 5px 6px; border:1px solid var(--border); border-radius:999px; color:var(--muted-foreground); font-size:11px; text-decoration:none; transition:background .15s,border-color .15s,color .15s; }
++.source-chip:hover, .source-chip:focus-visible { background:var(--accent); border-color:var(--primary); color:var(--foreground); }
++.source-chip .source-icon { width:26px; height:26px; border:0; border-radius:50%; background:transparent; }
++.source-chip .source-icon img { width:20px; height:20px; }
++.source-strip-all { flex:none; display:flex; align-items:center; gap:4px; color:var(--brand-accent); font-size:11px; text-decoration:none; }
++.bottom-bar { display:none; }
++@media(min-width:1500px){ .app-top { padding-top:30px; } }
++@media(max-width:1000px){ .app-shell { --pad:28px; } .app-top { padding-top:18px; } }
++@media(max-width:760px){
++  .app-shell { --pad:22px; padding-bottom:calc(84px + env(safe-area-inset-bottom,0px)); }
++  .app-top { display:contents; }
++  .app-header { padding-top:25px; }
++  .header-menu { display:none; }
++  .brand { width:100%; }
++  .app-top .status-nav { position:sticky; top:0; z-index:30; background:var(--background); margin:10px calc(var(--pad) * -1) 0; padding:12px var(--pad) 0; }
++  .app-top .status-nav a { padding-bottom:13px; }
++  .source-strip-label { display:none; }
++  .library-toolbar, .toolbar-group { flex-wrap:wrap; }
++  .bottom-bar { position:fixed; left:0; right:0; bottom:0; z-index:40; display:flex; align-items:flex-end; justify-content:space-around; padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px)); background:var(--background); border-top:1px solid var(--border); }
++  .bottom-bar a, .bottom-bar button { flex:1; min-height:48px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; background:none; border:0; color:var(--muted-foreground); font:inherit; font-size:10px; text-decoration:none; cursor:pointer; }
++  .bottom-bar a.active { color:var(--brand-accent); }
++  .bottom-bar .bar-add-icon { display:grid; place-items:center; width:46px; height:46px; margin-top:-22px; border-radius:50%; background:var(--primary); color:var(--primary-foreground,#fff); box-shadow:0 0 0 4px var(--background); }
++}
+-- 
+2.43.0
+
