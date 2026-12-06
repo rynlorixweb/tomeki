@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent } from 'react';
 import { useNavigate, Link } from '@tanstack/react-router';
 import { ArrowLeft, ChevronDown, ImagePlus, Save, Plus, X, Clipboard, Pencil, Link2, ClipboardPaste } from 'lucide-react';
 import { toast } from 'sonner';
@@ -10,7 +10,8 @@ import { changeProgress, changeStatus } from '@/lib/library-rules';
 import { saveTitle } from '@/lib/library-db';
 import { compressCover } from '@/lib/image-tools';
 import { offerUndo } from '@/lib/undo';
-import { applyGuess, cleanTitleText, extractUrl, findDuplicate, parseLink } from '@/lib/link-import';
+import { applyGuess, cleanTitleText, extractUrl, parseLink } from '@/lib/link-import';
+import { findDuplicates } from '@/lib/duplicates';
 import { parseScriptMessage, READY_MESSAGE, type ScriptPayload } from '@/lib/script-bridge';
 /** Optional details worth showing open when editing a title that already has some. */
 function hasDetails(t:Title){return t.altNames.some(Boolean)||!!t.author||t.rating!==undefined||t.categories.some(Boolean)||!!t.notes||t.favorite||t.mature||t.pubStatus!=='ongoing'||(t.lang??'en')!=='en';}
@@ -26,8 +27,9 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
   const [open,setOpen]=useState(()=>({details:!!existing&&hasDetails(existing),tags:!!existing&&existing.tags.length>0,links:!!existing&&(existing.chapterLinks?.length??0)>0}));
   const toggleSection=(key:'details'|'tags'|'links')=>setOpen(o=>({...o,[key]:!o[key]}));
  function patch(p:Partial<Title>){setTitle(t=>({...t,...p}));}
+ const dupes=useMemo(()=>findDuplicates(titles,{name:title.name,altNames:title.altNames,urls:[title.url,...(title.chapterLinks??[]).map(l=>l.url)],excludeId:existing?.id}),[titles,title.name,title.altNames,title.url,title.chapterLinks,existing?.id]);
  const autoName=useRef('');const live=useRef({sources,titles});live.current={sources,titles};
- const [linkText,setLinkText]=useState('');const [linkNote,setLinkNote]=useState<{ok:boolean;text:string;dupe?:Title}>();
+ const [linkText,setLinkText]=useState('');const [linkNote,setLinkNote]=useState<{ok:boolean;text:string}>();
  function fillFromLink(raw:string,pageTitle?:string) {
   const guess=parseLink(raw,sources,pageTitle);
   if(!guess){setLinkNote({ok:false,text:'That does not look like a web link. Paste the full address, starting with https://'});return;}
@@ -36,9 +38,8 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
   if(guess.chap!==undefined)setOpen(o=>({...o,links:true}));
   if(guess.author)setOpen(o=>({...o,details:true}));
   const parts=[guess.sourceName??guess.host,guess.name||'no title found in the link',guess.chap!==undefined?`Chapter ${guess.chap}`:''].filter(Boolean);
-  const dupe=findDuplicate(titles,guess);
   const noTitle=!guess.name&&!title.name.trim();
-  setLinkNote({ok:true,text:noTitle?`Link saved from ${guess.sourceName??guess.host}. The address has only a number, so the title can't be read from it. On the page, long-press the title, tap Copy, then tap Paste title below (or just type it).`:`Filled from link: ${parts.join(' · ')}. Check the details, then save.`,...(dupe?{dupe}:{})});
+  setLinkNote({ok:true,text:noTitle?`Link saved from ${guess.sourceName??guess.host}. The address has only a number, so the title can't be read from it. On the page, long-press the title, tap Copy, then tap Paste title below (or just type it).`:`Filled from link: ${parts.join(' · ')}. Check the details, then save.`});
   setLinkText('');
   if(noTitle)setTimeout(()=>{const el=document.querySelector<HTMLInputElement>('input[aria-label="Title"]');el?.scrollIntoView({block:'center'});el?.focus({preventScroll:true});},60);
  }
@@ -51,7 +52,7 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
 function receiveScript(p:ScriptPayload) {
-  const {sources:src,titles:all}=live.current;
+  const {sources:src}=live.current;
   const cleaned=p.name?cleanTitleText(p.name):undefined;
   const guess=p.url?parseLink(p.url,src):undefined;
   setTitle(t=>{
@@ -65,8 +66,7 @@ function receiveScript(p:ScriptPayload) {
   if(cleaned?.name)autoName.current=cleaned.name;
   if(p.author||cleaned?.author)setOpen(o=>({...o,details:true}));
   if(p.cover){const cover=p.cover;compressCover(cover).then(setImage).catch(()=>setImage(cover));}
-  const dupe=guess?findDuplicate(all,{...guess,name:cleaned?.name??guess.name}):undefined;
-  setLinkNote({ok:true,text:`Received from the Tomeki userscript: ${[cleaned?.name,p.cover?'cover':''].filter(Boolean).join(' · ')||'link'}. Check the details, then save.`,...(dupe?{dupe}:{})});
+  setLinkNote({ok:true,text:`Received from the Tomeki userscript: ${[cleaned?.name,p.cover?'cover':''].filter(Boolean).join(' · ')||'link'}. Check the details, then save.`});
  }
  useEffect(()=>{
   if(existing)return;
@@ -143,7 +143,6 @@ function receiveScript(p:ScriptPayload) {
    <p className="section-note">On Firefox, Kiwi or desktop? <a className="underline" href="/tomeki.user.js">Install the userscript</a> to add a title with its cover in one tap from the manga page.</p>
    {linkNote&&<p role="status" className={linkNote.ok?'success-note':'error-note'}>{linkNote.text}</p>}
    {linkNote?.ok&&!title.name.trim()&&<Button type="button" variant="secondary" onClick={pasteTitle}><ClipboardPaste/>Paste title</Button>}
-   {linkNote?.dupe&&<p className="section-note">Already in your library: <Link to="/title/$id" params={{id:linkNote.dupe.id}} className="underline">{linkNote.dupe.name}</Link>. You can still add this one.</p>}
   </section>}
   <form onSubmit={submit} onPaste={pasteImage}>
    <div className="form-card">
@@ -197,6 +196,6 @@ function receiveScript(p:ScriptPayload) {
      {sortLinks(title.chapterLinks).map(link=><div className="distribution-row" key={link.id}><span>{langFlags[link.lang??'en']} Chapter {chapterName(link)}</span><a href={safeUrl(link.url)} target="_blank" rel="noopener noreferrer" className="truncate max-w-80">{link.url}</a><Button type="button" size="icon" variant="ghost" aria-label={`Edit chapter ${chapterName(link)} link`} onClick={()=>editLink(link.id)}><Pencil/></Button><Button type="button" size="icon" variant="ghost" aria-label={`Remove chapter ${chapterName(link)} link`} onClick={()=>{if(editingLinkId===link.id)cancelEditLink();patch({chapterLinks:title.chapterLinks?.filter(l=>l.id!==link.id)});}}><X/></Button></div>)}
     </FormSection>
    </div>
-   <div className="form-actions">{error&&<p role="alert" className="error-note">{error}</p>}<div className="form-actions-row"><Button variant="ghost" type="button" onClick={()=>navigate({to:'/'})}>Cancel</Button><Button type="submit" disabled={saving}><Save/>{saving?'Saving…':'Save title'}</Button></div></div>
+   <div className="form-actions">{dupes.length>0&&<p role="status" className="duplicate-note"><span>Already in your library:</span> {dupes.map((d,i)=><span key={d.id}>{i>0&&', '}<Link to="/title/$id" params={{id:d.id}} className="underline">{d.name}</Link></span>)}. Saving will {existing?'keep':'add'} {existing?'both':'another copy'}.</p>}{error&&<p role="alert" className="error-note">{error}</p>}<div className="form-actions-row"><Button variant="ghost" type="button" onClick={()=>navigate({to:'/'})}>Cancel</Button><Button type="submit" disabled={saving}><Save/>{saving?'Saving…':dupes.length>0?'Save anyway':'Save title'}</Button></div></div>
   </form></div>;
 }

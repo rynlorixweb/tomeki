@@ -582,3 +582,33 @@
 .link-box-row input { flex:1; min-width:0; border:1px solid var(--border); background:var(--background); border-radius:6px; padding:10px 12px; color:var(--foreground); font:inherit; }
 .link-box .error-note, .link-box .success-note { padding:0; }
 @media(max-width:600px){ .link-box-row { flex-wrap:wrap; } .link-box-row input { flex-basis:100%; } .link-box-row button { flex:1; } }
+
+/* Duplicate warning */
+.duplicate-note { margin:0 0 10px; padding:9px 12px; border:1px solid var(--rating); border-radius:8px; background:color-mix(in oklab, var(--rating) 12%, transparent); color:var(--foreground); font-size:12px; }
+.duplicate-note > span:first-child { font-weight:600; }
+
+/* Weekly chart and goal */
+.weekly-panel { margin:24px 0; padding:1.5rem; background:var(--card); border:1px solid var(--border); border-radius:12px; display:flex; flex-direction:column; gap:14px; }
+.weekly-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
+.weekly-head h2 { font-size:16px; font-weight:500; margin:0; }
+.weekly-head > span { color:var(--muted-foreground); font-size:12px; }
+.weekly-plot { position:relative; height:150px; margin-top:20px; display:flex; gap:8px; border-bottom:1px solid var(--border); }
+.weekly-col { position:relative; flex:1; min-width:0; }
+.weekly-fill { position:absolute; left:18%; right:18%; bottom:0; min-height:2px; border-radius:5px 5px 0 0; background:color-mix(in oklab, var(--brand-accent) 38%, var(--card)); }
+.weekly-col.is-current .weekly-fill { background:var(--brand-accent); }
+.weekly-value { position:absolute; left:0; right:0; text-align:center; font-size:11px; color:var(--muted-foreground); }
+.weekly-col.is-current .weekly-value { color:var(--foreground); font-weight:600; }
+.weekly-goal-line { position:absolute; left:0; right:0; border-top:1px dashed var(--rating); pointer-events:none; }
+.weekly-goal-line > span { position:absolute; right:0; bottom:2px; font-size:10px; color:var(--rating); background:var(--card); padding:0 4px; }
+.weekly-labels { display:flex; gap:8px; margin-top:-6px; }
+.weekly-labels span { flex:1; min-width:0; text-align:center; font-size:10px; color:var(--muted-foreground); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.goal-box { display:flex; flex-direction:column; gap:10px; padding-top:14px; border-top:1px solid var(--border); }
+.goal-box h3 { font-size:13px; font-weight:500; margin:0; color:var(--muted-foreground); }
+.goal-text { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
+.goal-text strong { font-size:18px; font-weight:500; }
+.goal-text span { color:var(--muted-foreground); font-size:12px; }
+.goal-track { height:8px; border-radius:999px; background:var(--secondary); overflow:hidden; }
+.goal-track > div { height:100%; border-radius:999px; background:var(--brand-accent); transition:width .3s ease; }
+.goal-track > div.is-done { background:var(--success); }
+.goal-actions, .goal-edit { display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; }
+.goal-edit .field { width:170px; }

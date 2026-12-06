@@ -30,3 +30,34 @@ export const BACKUP_REMINDER_DAYS = 7;
 // null = never backed up.
 export function daysSinceBackup(lastBackupAt: number | undefined, now = Date.now()) { return lastBackupAt ? Math.floor((now - lastBackupAt) / DAY) : null; }
 export function needsBackupReminder(lastBackupAt: number | undefined, titleCount: number, now = Date.now()) { const d = daysSinceBackup(lastBackupAt, now); return titleCount > 0 && (d === null || d >= BACKUP_REMINDER_DAYS); }
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+export interface WeekBar { start: number; chapters: number }
+// Chapters read in each of the last `weeks` weeks (Monday to Sunday), oldest first, the current week last.
+export function weeklyChapters(events: ReadEvent[], weeks = 8, now = Date.now()): WeekBar[] {
+ const thisWeek = new Date(startOfWeek(now));
+ const out: WeekBar[] = [];
+ for (let i = weeks - 1; i >= 0; i--) {
+  const from = new Date(thisWeek); from.setDate(from.getDate() - 7 * i);
+  const to = new Date(from); to.setDate(to.getDate() + 7);
+  out.push({ start: from.getTime(), chapters: round1(events.filter(e => e.ts >= from.getTime() && e.ts < to.getTime()).reduce((sum, e) => sum + e.chapters, 0)) });
+ }
+ return out;
+}
+// Longest run of consecutive reading days ever recorded.
+export function longestStreak(events: ReadEvent[]) {
+ const days = [...new Set(events.map(e => { const d = new Date(e.ts); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }))].sort((a, b) => a - b);
+ let best = 0, run = 0, prev: number | undefined;
+ for (const d of days) { run = prev !== undefined && d - prev === DAY ? run + 1 : 1; best = Math.max(best, run); prev = d; }
+ return best;
+}
+export interface GoalProgress { goal: number; done: number; left: number; pct: number; reached: boolean }
+// null when no goal is set.
+export function goalProgress(done: number, goal: number | undefined): GoalProgress | null {
+ if (!goal || !Number.isFinite(goal) || goal <= 0) return null;
+ return { goal, done, left: Math.max(0, round1(goal - done)), pct: Math.min(100, Math.round((done / goal) * 100)), reached: done >= goal };
+}
+export function weeklyGoalOf(settings: Record<string, unknown>): number {
+ const g = settings['weeklyGoal'];
+ return typeof g === 'number' && Number.isFinite(g) && g > 0 ? Math.min(1000, Math.round(g)) : 0;
+}

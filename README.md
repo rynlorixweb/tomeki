@@ -36,6 +36,16 @@ A website cannot read another website, so Tomeki cannot fetch a title or cover f
 
 The script asks once to download covers from the site; allow it. Nothing is saved until you press Save, and nothing is sent anywhere except to your own Tomeki tab. To use another site, add an `// @match` line to the script. If you host Tomeki on another address, change `TOMEKI` at the top of the script.
 
+## Install and offline
+
+Tomeki is an installable web app. In Chrome on Android use the menu, then **Install app**; on iPhone use Share, then **Add to Home Screen**. Settings has an **Install & offline** section with an install button where the browser allows it.
+
+On the published site a small service worker (`public/sw.js`) saves the app's pages and files after the first visit, so the whole app opens without a connection. Your library lives in the browser's own database, so it is never part of that cache. Pages try the network first, so a new publish shows up as soon as you are online. Offline use can be switched off in Settings. It does nothing in the editor preview or the dev server.
+
+## Duplicates and reading goals
+
+The Add and Edit forms warn when the title (or an alternative title, or the link) matches something already in your library, and the button changes to **Save anyway**. Statistics shows chapters per week for the last 8 weeks, your reading streak with your best streak, and an optional weekly goal.
+
 ## Branding
 
 The Tomeki logo files live in `public/`: `tomeki-mark.png` (T mark, used in the header and footer), `tomeki-logo.png` (full logo for dark backgrounds), `tomeki-logo-dark.png` (full logo for light backgrounds), plus `favicon.png`, `apple-touch-icon.png` and `icon-512.png`.

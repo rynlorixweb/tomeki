@@ -16,6 +16,7 @@ import { LibraryProvider } from '@/components/library-provider';
 import { AppShell } from '@/components/app-shell';
 import { Toaster } from '@/components/ui/sonner';
 import { themeScript } from '@/lib/theme';
+import { registerServiceWorker } from '@/lib/pwa';
 
 function NotFoundComponent() {
   return (
@@ -85,6 +86,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { name: "theme-color", content: "#080e18" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "Tomeki" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { title: "Tomeki" },
       { name: "description", content: "Your private, local-first manga library." },
       { property: "og:title", content: "Tomeki" },
@@ -125,6 +130,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => { registerServiceWorker(); }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

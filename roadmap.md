@@ -45,3 +45,6 @@ Verified the supplied 17-title backup, 11 source relationships, and 17 identical
 - [x] Search bar websites list: focusing the search bar drops down your enabled websites (logo, name, domain, ↗); typing puts matching sites first and turns the rest into "Search “text”" on each site; arrow keys + Enter, Esc, tap-outside; list is kept short while typing so library results stay visible
 - [x] Add from a link: paste a chapter or series URL (or Share it from the phone into the installed app); source, title and chapter are read from the link text only, no scraping
 - [x] One-tap add from the manga page: Tomeki userscript sends title, author, cover and link to the Add form
+- [x] Duplicate warning on Add/Edit (name, alternative titles, links)
+- [x] Statistics: chapters-per-week chart, best streak, weekly goal
+- [x] Install as an app: install button in Settings, offline use via service worker, iPhone home-screen tags
