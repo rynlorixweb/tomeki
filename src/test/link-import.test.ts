@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyGuess, extractUrl, findDuplicate, matchSource, parseLink } from '@/lib/link-import';
+import { applyGuess, cleanTitleText, extractUrl, findDuplicate, matchSource, parseLink } from '@/lib/link-import';
 import { emptyTitle, initialSources } from '@/lib/library-types';
 
 const p = (url: string, hint?: string) => parseLink(url, initialSources, hint)!;
@@ -97,5 +97,23 @@ describe('findDuplicate', () => {
     expect(findDuplicate([{ ...emptyTitle(), name: 'solo  leveling' }], g)).toBeDefined();
     expect(findDuplicate([{ ...emptyTitle(), name: 'Other', url: g.url }], g)).toBeDefined();
     expect(findDuplicate([{ ...emptyTitle(), name: 'Other' }], g)).toBeUndefined();
+  });
+});
+
+describe('doujin titles and gallery links', () => {
+  it('keeps the title and offers the artist as author', () => {
+    expect(cleanTitleText('[Mama-san Ballet (Chiyoda Ao)] Rental Okaa-san [English] [asdhll]')).toEqual({ name: 'Rental Okaa-san', author: 'Chiyoda Ao' });
+    expect(cleanTitleText('(C99) [Circle] Some Title [Digital]')).toEqual({ name: 'Some Title', author: 'Circle' });
+    expect(cleanTitleText('Plain Title')).toEqual({ name: 'Plain Title' });
+    expect(cleanTitleText('[Only Tag]')).toEqual({ name: '[Only Tag]' });
+  });
+  it('uses a shared page title for a gallery link, with the artist as author', () => {
+    const g = p('https://nhentai.net/g/571168/1/', '[Mama-san Ballet (Chiyoda Ao)] Rental Okaa-san [English] [asdhll] » nhentai: hentai doujinshi and manga');
+    expect(g).toMatchObject({ siteId: 'nhentai', name: 'Rental Okaa-san', author: 'Chiyoda Ao', url: 'https://nhentai.net/g/571168/' });
+    expect(applyGuess(emptyTitle(), g)).toMatchObject({ name: 'Rental Okaa-san', author: 'Chiyoda Ao' });
+  });
+  it('saves a reader page as the gallery page', () => {
+    expect(p('https://nhentai.net/g/571168/1/').url).toBe('https://nhentai.net/g/571168/');
+    expect(p('https://nhentai.net/g/571168/').url).toBe('https://nhentai.net/g/571168/');
   });
 });

@@ -12,6 +12,7 @@ export interface LinkGuess {
   sourceName?: string;
   name: string;
   chap?: number;
+  author?: string;
   kind: 'chapter' | 'series' | 'unknown';
 }
 
@@ -73,22 +74,46 @@ function humanize(segment: string): string {
   return result.length >= 2 ? result : '';
 }
 
+/**
+ * Doujin-style titles carry tags: "(C99) [Circle (Artist)] Title [English] [Group]".
+ * Keep the title, and offer the artist as author.
+ */
+export function cleanTitleText(raw: string): { name: string; author?: string } {
+  let text = raw.replace(/\s+/g, ' ').trim();
+  let author: string | undefined;
+  const lead = text.match(/^(?:\([^)]{1,40}\)\s*)?\[([^\]]{1,80})\]\s*/);
+  if (lead?.[1]) {
+    author = lead[1].match(/\(([^)]+)\)\s*$/)?.[1]?.trim() ?? lead[1].trim();
+    text = text.slice(lead[0].length);
+  }
+  text = text.replace(/(?:\s*\[[^\]]*\])+\s*$/, '').trim();
+  if (text.length < 2) return { name: raw.trim() };
+  return author ? { name: text, author } : { name: text };
+}
+
 /** Page titles such as "Read Solo Leveling Chapter 45 - Asura Scans" → "Solo Leveling". */
-function titleFromHint(hint: string | undefined, sourceName: string | undefined, fromUrl: string): string {
-  if (!hint) return '';
+function titleFromHint(hint: string | undefined, sourceName: string | undefined, fromUrl: string): { name: string; author?: string } {
+  const none = { name: '' };
+  if (!hint) return none;
   let text = hint.trim();
-  if (!text || BAD_PAGE_TITLE.test(text)) return '';
+  if (!text || BAD_PAGE_TITLE.test(text)) return none;
   const parts = text.split(/\s+[-–—|·»•]\s+/).map(p => p.trim()).filter(Boolean);
   const source = sourceName ? slug(sourceName) : '';
   const pick = parts.find(p => !source || !slug(p).includes(source)) ?? parts[0] ?? '';
   text = pick.replace(/^(?:read|watch)\s+/i, '').replace(/\s*(?:chapter|chap\.?|ch\.?|episode|ep\.?)\s*\d+(?:\.\d+)?.*$/i, '').replace(/\s+(?:online|raw|manga|manhwa)$/i, '').trim();
-  if (text.length < 2 || text.length > 120) return '';
+  const cleaned = cleanTitleText(text);
+  if (cleaned.name.length < 2 || cleaned.name.length > 120) return none;
   if (fromUrl) {
     const known = fromUrl.toLowerCase().split(/\s+/).filter(w => w.length >= 3);
-    const hit = known.some(w => text.toLowerCase().includes(w));
-    if (!hit) return '';
+    if (!known.some(w => cleaned.name.toLowerCase().includes(w))) return none;
   }
-  return text;
+  return cleaned;
+}
+
+/** nhentai reader pages (/g/123/4/) are saved as the gallery page (/g/123/). */
+function canonicalUrl(url: URL): string {
+  const gallery = url.hostname.replace(/^www\./, '') === 'nhentai.net' ? url.pathname.match(/^\/g\/(\d+)(?:\/\d+)?\/?$/) : null;
+  return gallery ? `${url.origin}/g/${gallery[1]}/` : url.href;
 }
 
 export function parseLink(raw: string, sources: Source[], pageTitle?: string): LinkGuess | undefined {
@@ -143,10 +168,12 @@ export function parseLink(raw: string, sources: Source[], pageTitle?: string): L
     for (let i = upto - 1; i >= 0; i--) { if (usable(segments[i] ?? '', i)) { slugText = segments[i] ?? ''; break; } }
   }
   const fromUrl = slugText ? humanize(slugText) : '';
-  const name = titleFromHint(pageTitle, source?.name, fromUrl) || fromUrl;
+  const hinted = titleFromHint(pageTitle, source?.name, fromUrl);
+  const name = hinted.name || fromUrl;
 
   const kind: LinkGuess['kind'] = chap !== undefined || sawChapterWord ? 'chapter' : name ? 'series' : 'unknown';
-  const guess: LinkGuess = { url: safe, host, name, kind };
+  const guess: LinkGuess = { url: canonicalUrl(url), host, name, kind };
+  if (hinted.name && hinted.author) guess.author = hinted.author;
   if (source) { guess.siteId = source.id; guess.sourceName = source.name; }
   if (chap !== undefined && Number.isFinite(chap)) guess.chap = chap;
   return guess;
@@ -164,6 +191,7 @@ export function applyGuess(base: Title, guess: LinkGuess, now = Date.now()): Tit
   let t: Title = { ...base };
   if (guess.name && !t.name.trim()) t.name = guess.name;
   if (guess.siteId && !t.siteId) t.siteId = guess.siteId;
+  if (guess.author && !t.author) t.author = guess.author;
   if (guess.kind === 'chapter' && guess.chap !== undefined) {
     const links = t.chapterLinks ?? [];
     if (!links.some(l => l.url === guess.url)) t.chapterLinks = [...links, { id: crypto.randomUUID(), chap: guess.chap, url: guess.url, lang: 'en' }];

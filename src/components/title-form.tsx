@@ -10,7 +10,7 @@ import { changeProgress, changeStatus } from '@/lib/library-rules';
 import { saveTitle } from '@/lib/library-db';
 import { compressCover } from '@/lib/image-tools';
 import { offerUndo } from '@/lib/undo';
-import { applyGuess, extractUrl, findDuplicate, parseLink } from '@/lib/link-import';
+import { applyGuess, cleanTitleText, extractUrl, findDuplicate, parseLink } from '@/lib/link-import';
 /** Optional details worth showing open when editing a title that already has some. */
 function hasDetails(t:Title){return t.altNames.some(Boolean)||!!t.author||t.rating!==undefined||t.categories.some(Boolean)||!!t.notes||t.favorite||t.mature||t.pubStatus!=='ongoing'||(t.lang??'en')!=='en';}
 function FormSection({id,title,hint,open,onToggle,children}:{id:string;title:string;hint?:string;open:boolean;onToggle:()=>void;children:React.ReactNode}) {
@@ -31,10 +31,11 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
   if(!guess){setLinkNote({ok:false,text:'That does not look like a web link. Paste the full address, starting with https://'});return;}
   setTitle(t=>applyGuess(t,guess));
   if(guess.chap!==undefined)setOpen(o=>({...o,links:true}));
+  if(guess.author)setOpen(o=>({...o,details:true}));
   const parts=[guess.sourceName??guess.host,guess.name||'no title found in the link',guess.chap!==undefined?`Chapter ${guess.chap}`:''].filter(Boolean);
   const dupe=findDuplicate(titles,guess);
   const noTitle=!guess.name&&!title.name.trim();
-  setLinkNote({ok:true,text:noTitle?`Link saved from ${guess.sourceName??guess.host}. This address has no title in it (only a number), so type the title below. To skip typing: share the page from your browser to the installed Tomeki app, or paste the title and the link together.`:`Filled from link: ${parts.join(' · ')}. Check the details, then save.`,...(dupe?{dupe}:{})});
+  setLinkNote({ok:true,text:noTitle?`Link saved from ${guess.sourceName??guess.host}. The address has only a number, so the title can't be read from it. On the page, long-press the title, tap Copy, then tap Paste title below (or just type it).`:`Filled from link: ${parts.join(' · ')}. Check the details, then save.`,...(dupe?{dupe}:{})});
   setLinkText('');
   if(noTitle)setTimeout(()=>{const el=document.querySelector<HTMLInputElement>('input[aria-label="Title"]');el?.scrollIntoView({block:'center'});el?.focus({preventScroll:true});},60);
  }
@@ -46,6 +47,17 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
   navigate({to:'/add',search:{},replace:true});
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
+async function pasteTitle() {
+  try{
+   const text=(await navigator.clipboard.readText()).trim().split('\n')[0]??'';
+   if(!text){setLinkNote({ok:false,text:'The clipboard is empty. Copy the title from the page first, then try again.'});return;}
+   if(extractUrl(text)){setLinkNote({ok:false,text:'That is a link, not a title. Copy the title text from the page instead.'});return;}
+   const c=cleanTitleText(text);
+   patch({name:c.name,...(c.author&&!title.author?{author:c.author}:{})});
+   if(c.author&&!title.author)setOpen(o=>({...o,details:true}));
+   setLinkNote({ok:true,text:`Title set to “${c.name}”${c.author&&!title.author?` · author ${c.author}`:''}. Check the details, then save.`});
+  }catch{setLinkNote({ok:false,text:'Clipboard access was blocked. Type the title in the Title field instead.'});}
+ }
  async function pasteLink() {
   try{const text=await navigator.clipboard.readText();if(text.trim())fillFromLink(text);else setLinkNote({ok:false,text:'The clipboard is empty. Copy a link first, then try again.'});}
   catch{setLinkNote({ok:false,text:'Clipboard access was blocked. Long-press the box below and choose Paste instead.'});}
@@ -99,6 +111,7 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
    <div className="link-box-head"><Link2 size={18}/><div><strong>Add from a link</strong><span className="section-note">Paste a chapter or series link. Tomeki only reads the text of the link; nothing is fetched from the site.</span></div></div>
    <div className="link-box-row"><input inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-label="Chapter or series link" placeholder="https://…" value={linkText} onChange={e=>setLinkText(e.target.value)} onPaste={e=>{const text=e.clipboardData.getData('text');if(!text)return;e.preventDefault();fillFromLink(text);}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(linkText.trim())fillFromLink(linkText);}}}/><Button type="button" variant="secondary" onClick={pasteLink}><ClipboardPaste/>Paste</Button><Button type="button" disabled={!linkText.trim()} onClick={()=>fillFromLink(linkText)}>Fill</Button></div>
    {linkNote&&<p role="status" className={linkNote.ok?'success-note':'error-note'}>{linkNote.text}</p>}
+   {linkNote?.ok&&!title.name.trim()&&<Button type="button" variant="secondary" onClick={pasteTitle}><ClipboardPaste/>Paste title</Button>}
    {linkNote?.dupe&&<p className="section-note">Already in your library: <Link to="/title/$id" params={{id:linkNote.dupe.id}} className="underline">{linkNote.dupe.name}</Link>. You can still add this one.</p>}
   </section>}
   <form onSubmit={submit} onPaste={pasteImage}>
