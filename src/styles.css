@@ -573,3 +573,12 @@
   .suggest-panel { max-height:calc(100dvh - 170px); }
   .suggest-panel.is-typing { max-height:176px; }
 }
+
+/* Add from a link */
+.link-box { border:1px solid var(--border); border-radius:10px; background:var(--card); padding:16px; margin:0 0 22px; display:flex; flex-direction:column; gap:12px; }
+.link-box-head { display:flex; gap:12px; align-items:flex-start; color:var(--brand-accent); }
+.link-box-head > div { display:flex; flex-direction:column; gap:3px; color:var(--foreground); font-size:14px; }
+.link-box-row { display:flex; gap:8px; }
+.link-box-row input { flex:1; min-width:0; border:1px solid var(--border); background:var(--background); border-radius:6px; padding:10px 12px; color:var(--foreground); font:inherit; }
+.link-box .error-note, .link-box .success-note { padding:0; }
+@media(max-width:600px){ .link-box-row { flex-wrap:wrap; } .link-box-row input { flex-basis:100%; } .link-box-row button { flex:1; } }

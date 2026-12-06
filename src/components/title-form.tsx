@@ -1,6 +1,6 @@
 import { useEffect, useState, type ClipboardEvent, type FormEvent } from 'react';
 import { useNavigate, Link } from '@tanstack/react-router';
-import { ArrowLeft, ChevronDown, ImagePlus, Save, Plus, X, Clipboard, Pencil } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ImagePlus, Save, Plus, X, Clipboard, Pencil, Link2, ClipboardPaste } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { useLibrary } from './library-provider';
@@ -10,13 +10,14 @@ import { changeProgress, changeStatus } from '@/lib/library-rules';
 import { saveTitle } from '@/lib/library-db';
 import { compressCover } from '@/lib/image-tools';
 import { offerUndo } from '@/lib/undo';
+import { applyGuess, extractUrl, findDuplicate, parseLink } from '@/lib/link-import';
 /** Optional details worth showing open when editing a title that already has some. */
 function hasDetails(t:Title){return t.altNames.some(Boolean)||!!t.author||t.rating!==undefined||t.categories.some(Boolean)||!!t.notes||t.favorite||t.mature||t.pubStatus!=='ongoing'||(t.lang??'en')!=='en';}
 function FormSection({id,title,hint,open,onToggle,children}:{id:string;title:string;hint?:string;open:boolean;onToggle:()=>void;children:React.ReactNode}) {
  return <section className="form-collapse"><button type="button" className="form-collapse-head" aria-expanded={open} aria-controls={id} onClick={onToggle}><span><strong>{title}</strong>{hint&&<small>{hint}</small>}</span><ChevronDown size={18} className={open?'is-open':''}/></button>{open&&<div id={id} className="form-collapse-body">{children}</div>}</section>;
 }
-export function TitleForm({existing}:{existing?:Title}) {
- const {sources,tags,draftName,setDraftName}=useLibrary();const navigate=useNavigate();
+export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:string;text?:string;title?:string}}) {
+ const {titles,sources,tags,draftName,setDraftName}=useLibrary();const navigate=useNavigate();
  const [title,setTitle]=useState<Title>(()=>existing?structuredClone(existing):{...emptyTitle(),name:draftName});
  useEffect(()=>{if(!existing)setDraftName('');},[existing,setDraftName]);
  const [image,setImage]=useState<string>();const [tagInput,setTagInput]=useState('');
@@ -24,6 +25,29 @@ export function TitleForm({existing}:{existing?:Title}) {
   const [open,setOpen]=useState(()=>({details:!!existing&&hasDetails(existing),tags:!!existing&&existing.tags.length>0,links:!!existing&&(existing.chapterLinks?.length??0)>0}));
   const toggleSection=(key:'details'|'tags'|'links')=>setOpen(o=>({...o,[key]:!o[key]}));
  function patch(p:Partial<Title>){setTitle(t=>({...t,...p}));}
+ const [linkText,setLinkText]=useState('');const [linkNote,setLinkNote]=useState<{ok:boolean;text:string;dupe?:Title}>();
+ function fillFromLink(raw:string,pageTitle?:string) {
+  const guess=parseLink(raw,sources,pageTitle);
+  if(!guess){setLinkNote({ok:false,text:'That does not look like a web link. Paste the full address, starting with https://'});return;}
+  setTitle(t=>applyGuess(t,guess));
+  if(guess.chap!==undefined)setOpen(o=>({...o,links:true}));
+  const parts=[guess.sourceName??guess.host,guess.name||'no title found in the link',guess.chap!==undefined?`Chapter ${guess.chap}`:''].filter(Boolean);
+  const dupe=findDuplicate(titles,guess);
+  setLinkNote({ok:true,text:`Filled from link: ${parts.join(' · ')}. Check the details, then save.`,...(dupe?{dupe}:{})});
+  setLinkText('');
+ }
+ useEffect(()=>{
+  if(existing||!shared)return;
+  const raw=extractUrl(shared.url,shared.text,shared.title);
+  if(!raw)return;
+  fillFromLink(raw,shared.title??shared.text?.replace(/https?:\/\/\S+/g,'').trim());
+  navigate({to:'/add',search:{},replace:true});
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[]);
+ async function pasteLink() {
+  try{const text=await navigator.clipboard.readText();if(text.trim())fillFromLink(text);else setLinkNote({ok:false,text:'The clipboard is empty. Copy a link first, then try again.'});}
+  catch{setLinkNote({ok:false,text:'Clipboard access was blocked. Long-press the box below and choose Paste instead.'});}
+ }
  async function upload(file?:File) {
   if(!file)return;if(!file.type.startsWith('image/')){setError('Choose an image file.');return;}if(file.size>15*1024*1024){setError('Choose a cover smaller than 15 MB.');return;}
   setError('');const reader=new FileReader();reader.onload=async()=>{if(typeof reader.result!=='string')return;try{setImage(await compressCover(reader.result));}catch{setImage(reader.result);}};reader.onerror=()=>setError('Could not read that image. Try another file.');reader.readAsDataURL(file);
@@ -69,6 +93,12 @@ export function TitleForm({existing}:{existing?:Title}) {
  const hasCover=!!image||!!title.coverRef;
  const linkCount=title.chapterLinks?.length??0;
  return <div className="title-form"><div className="page-heading"><h1>{existing?'Edit title':'Add title'}</h1><Button variant="ghost" asChild><Link to="/"><ArrowLeft/>Back</Link></Button></div>
+  {!existing&&<section className="link-box" aria-label="Add from a link">
+   <div className="link-box-head"><Link2 size={18}/><div><strong>Add from a link</strong><span className="section-note">Paste a chapter or series link. Tomeki only reads the text of the link; nothing is fetched from the site.</span></div></div>
+   <div className="link-box-row"><input inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-label="Chapter or series link" placeholder="https://…" value={linkText} onChange={e=>setLinkText(e.target.value)} onPaste={e=>{const text=e.clipboardData.getData('text');if(!text)return;e.preventDefault();fillFromLink(text);}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(linkText.trim())fillFromLink(linkText);}}}/><Button type="button" variant="secondary" onClick={pasteLink}><ClipboardPaste/>Paste</Button><Button type="button" disabled={!linkText.trim()} onClick={()=>fillFromLink(linkText)}>Fill</Button></div>
+   {linkNote&&<p role="status" className={linkNote.ok?'success-note':'error-note'}>{linkNote.text}</p>}
+   {linkNote?.dupe&&<p className="section-note">Already in your library: <Link to="/title/$id" params={{id:linkNote.dupe.id}} className="underline">{linkNote.dupe.name}</Link>. You can still add this one.</p>}
+  </section>}
   <form onSubmit={submit} onPaste={pasteImage}>
    <div className="form-card">
     <div className="form-hero">

@@ -20,6 +20,12 @@ Use a current Node.js version (22+) and Bun. Run `bun install`, then `bun run de
 
 Run focused protection tests with `bunx vitest run src/test/library-rules.test.ts`. Browser storage can be cleared by the browser or user; regular exports are essential. Backups are plain JSON and not encrypted. Unknown fields are preserved but not every third-party field has an editor. Chapter links are manually entered, and release dates are user-maintained.
 
+## Add from a link
+
+On the Add page, paste a chapter or series link (or tap **Paste**). Tomeki picks the source from the domain, guesses the title from the address, reads the chapter number, and fills the form for you to check. It only reads the text of the link; nothing is fetched from the website.
+
+To share links straight from your phone, install Tomeki as an app (Chrome on Android: menu, then **Install app**). It then appears in the Share sheet. iPhone Safari does not support sharing into web apps, so use **Paste** there.
+
 ## Branding
 
 The Tomeki logo files live in `public/`: `tomeki-mark.png` (T mark, used in the header and footer), `tomeki-logo.png` (full logo for dark backgrounds), `tomeki-logo-dark.png` (full logo for light backgrounds), plus `favicon.png`, `apple-touch-icon.png` and `icon-512.png`.
