@@ -1,4 +1,4 @@
-import { useEffect, useState, type ClipboardEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react';
 import { useNavigate, Link } from '@tanstack/react-router';
 import { ArrowLeft, ChevronDown, ImagePlus, Save, Plus, X, Clipboard, Pencil, Link2, ClipboardPaste } from 'lucide-react';
 import { toast } from 'sonner';
@@ -11,6 +11,7 @@ import { saveTitle } from '@/lib/library-db';
 import { compressCover } from '@/lib/image-tools';
 import { offerUndo } from '@/lib/undo';
 import { applyGuess, cleanTitleText, extractUrl, findDuplicate, parseLink } from '@/lib/link-import';
+import { parseScriptMessage, READY_MESSAGE, type ScriptPayload } from '@/lib/script-bridge';
 /** Optional details worth showing open when editing a title that already has some. */
 function hasDetails(t:Title){return t.altNames.some(Boolean)||!!t.author||t.rating!==undefined||t.categories.some(Boolean)||!!t.notes||t.favorite||t.mature||t.pubStatus!=='ongoing'||(t.lang??'en')!=='en';}
 function FormSection({id,title,hint,open,onToggle,children}:{id:string;title:string;hint?:string;open:boolean;onToggle:()=>void;children:React.ReactNode}) {
@@ -25,10 +26,12 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
   const [open,setOpen]=useState(()=>({details:!!existing&&hasDetails(existing),tags:!!existing&&existing.tags.length>0,links:!!existing&&(existing.chapterLinks?.length??0)>0}));
   const toggleSection=(key:'details'|'tags'|'links')=>setOpen(o=>({...o,[key]:!o[key]}));
  function patch(p:Partial<Title>){setTitle(t=>({...t,...p}));}
+ const autoName=useRef('');const live=useRef({sources,titles});live.current={sources,titles};
  const [linkText,setLinkText]=useState('');const [linkNote,setLinkNote]=useState<{ok:boolean;text:string;dupe?:Title}>();
  function fillFromLink(raw:string,pageTitle?:string) {
   const guess=parseLink(raw,sources,pageTitle);
   if(!guess){setLinkNote({ok:false,text:'That does not look like a web link. Paste the full address, starting with https://'});return;}
+  autoName.current=guess.name||autoName.current;
   setTitle(t=>applyGuess(t,guess));
   if(guess.chap!==undefined)setOpen(o=>({...o,links:true}));
   if(guess.author)setOpen(o=>({...o,details:true}));
@@ -47,7 +50,34 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
   navigate({to:'/add',search:{},replace:true});
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
-async function pasteTitle() {
+function receiveScript(p:ScriptPayload) {
+  const {sources:src,titles:all}=live.current;
+  const cleaned=p.name?cleanTitleText(p.name):undefined;
+  const guess=p.url?parseLink(p.url,src):undefined;
+  setTitle(t=>{
+   let n=guess?applyGuess(t,guess):t;
+   if(cleaned?.name&&(!n.name.trim()||n.name===autoName.current))n={...n,name:cleaned.name};
+   const author=p.author??cleaned?.author;
+   if(author&&!n.author)n={...n,author};
+   if(p.mature)n={...n,mature:true};
+   return n;
+  });
+  if(cleaned?.name)autoName.current=cleaned.name;
+  if(p.author||cleaned?.author)setOpen(o=>({...o,details:true}));
+  if(p.cover){const cover=p.cover;compressCover(cover).then(setImage).catch(()=>setImage(cover));}
+  const dupe=guess?findDuplicate(all,{...guess,name:cleaned?.name??guess.name}):undefined;
+  setLinkNote({ok:true,text:`Received from the Tomeki userscript: ${[cleaned?.name,p.cover?'cover':''].filter(Boolean).join(' · ')||'link'}. Check the details, then save.`,...(dupe?{dupe}:{})});
+ }
+ useEffect(()=>{
+  if(existing)return;
+  const onMessage=(e:MessageEvent)=>{const p=parseScriptMessage(e.data);if(p)receiveScript(p);};
+  window.addEventListener('message',onMessage);
+  // Tell the page that opened this tab (the userscript) that the form is ready for its data.
+  try{window.opener?.postMessage({type:READY_MESSAGE,v:1},'*');}catch{/* no opener */}
+  return()=>window.removeEventListener('message',onMessage);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[]);
+ async function pasteTitle() {
   try{
    const text=(await navigator.clipboard.readText()).trim().split('\n')[0]??'';
    if(!text){setLinkNote({ok:false,text:'The clipboard is empty. Copy the title from the page first, then try again.'});return;}
@@ -110,6 +140,7 @@ async function pasteTitle() {
   {!existing&&<section className="link-box" aria-label="Add from a link">
    <div className="link-box-head"><Link2 size={18}/><div><strong>Add from a link</strong><span className="section-note">Paste a chapter or series link. Tomeki only reads the text of the link; nothing is fetched from the site.</span></div></div>
    <div className="link-box-row"><input inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-label="Chapter or series link" placeholder="https://…" value={linkText} onChange={e=>setLinkText(e.target.value)} onPaste={e=>{const text=e.clipboardData.getData('text');if(!text)return;e.preventDefault();fillFromLink(text);}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(linkText.trim())fillFromLink(linkText);}}}/><Button type="button" variant="secondary" onClick={pasteLink}><ClipboardPaste/>Paste</Button><Button type="button" disabled={!linkText.trim()} onClick={()=>fillFromLink(linkText)}>Fill</Button></div>
+   <p className="section-note">On Firefox, Kiwi or desktop? <a className="underline" href="/tomeki.user.js">Install the userscript</a> to add a title with its cover in one tap from the manga page.</p>
    {linkNote&&<p role="status" className={linkNote.ok?'success-note':'error-note'}>{linkNote.text}</p>}
    {linkNote?.ok&&!title.name.trim()&&<Button type="button" variant="secondary" onClick={pasteTitle}><ClipboardPaste/>Paste title</Button>}
    {linkNote?.dupe&&<p className="section-note">Already in your library: <Link to="/title/$id" params={{id:linkNote.dupe.id}} className="underline">{linkNote.dupe.name}</Link>. You can still add this one.</p>}
