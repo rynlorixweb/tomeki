@@ -1,0 +1,405 @@
+diff --git a/roadmap.md b/roadmap.md
+index c1b45da..bb9284a 100644
+--- a/roadmap.md
++++ b/roadmap.md
+@@ -40,3 +40,5 @@ Verified the supplied 17-title backup, 11 source relationships, and 17 identical
+ - [x] "Continue" row on Home: up to 8 most recently read titles, tap to open the next chapter (same "Finished chapter?" prompt)
+ - [x] Progress bar colour follows status: blue reading, green done/caught up, amber on hold, red dropped, grey not started
+ - [x] Phone toolbar is one row (icon buttons with a filter count badge); Sources strip is hidden on phones (Sources page and Menu still list them)
++- [x] Add/Edit title redesign: one cover tile + Paste button (paste box appears only if the clipboard can't be read), essentials always visible (title, type, source, status, chapters), and More details / Tags / Chapter links in collapsible sections that open by themselves when editing a title that has data; Save bar stays in reach
++- [x] Removed the built-in Browser page and its menu entry (use your normal browser; Sources still open each site)
+diff --git a/src/components/app-shell.tsx b/src/components/app-shell.tsx
+index 20184e3..16ab34f 100644
+--- a/src/components/app-shell.tsx
++++ b/src/components/app-shell.tsx
+@@ -1,5 +1,5 @@
+ import { Link, useLocation, useNavigate } from '@tanstack/react-router';
+-import { Compass, Menu, Globe, Plus, BarChart3, Settings, ArrowUpRight, ShieldCheck, X, Library, BookOpen, Sun, Moon } from 'lucide-react';
++import { Menu, Globe, Plus, BarChart3, Settings, ArrowUpRight, ShieldCheck, X, Library, BookOpen, Sun, Moon } from 'lucide-react';
+ import { applyTheme, getTheme, type Theme } from '@/lib/theme';
+ import { useEffect, useRef, useState, type ReactNode } from 'react';
+ import { Button } from '@/components/ui/button';
+@@ -52,7 +52,7 @@ export function AppShell({children}:{children:ReactNode}) {
+    <button type="button" onClick={()=>setMenu(true)} aria-label="Open menu"><Menu size={21}/><span>Menu</span></button>
+   </nav>
+   <Dialog open={menu} onOpenChange={setMenu}><DialogContent><DialogTitle>Tomeki</DialogTitle><DialogDescription>Your personal library</DialogDescription><nav className="menu-links" aria-label="Main menu">
+-   {[{to:'/add',label:'Add title',icon:Plus},{to:'/statistics',label:'Statistics',icon:BarChart3},{to:'/browser',label:'Browser',icon:Compass},{to:'/sources',label:'Sources',icon:Globe},{to:'/settings',label:'Settings & Import',icon:Settings}] .map(n=><Link key={n.to} to={n.to} onClick={()=>setMenu(false)}><n.icon size={19}/>{n.label}</Link>)}
++   {[{to:'/add',label:'Add title',icon:Plus},{to:'/statistics',label:'Statistics',icon:BarChart3},{to:'/sources',label:'Sources',icon:Globe},{to:'/settings',label:'Settings & Import',icon:Settings}] .map(n=><Link key={n.to} to={n.to} onClick={()=>setMenu(false)}><n.icon size={19}/>{n.label}</Link>)}
+    <button type="button" onClick={toggleTheme}>{theme==='dark'?<Sun size={19}/>:<Moon size={19}/>}{theme==='dark'?'Light theme':'Dark theme'}</button>
+   </nav></DialogContent></Dialog>
+  </div>;
+diff --git a/src/components/browser-page.tsx b/src/components/browser-page.tsx
+deleted file mode 100644
+index 1d2236c..0000000
+--- a/src/components/browser-page.tsx
++++ /dev/null
+@@ -1,31 +0,0 @@
+-import { useState } from 'react';
+-import { ArrowLeft, ArrowRight, RotateCw, ArrowUpRight, Globe } from 'lucide-react';
+-import { useLibrary } from './library-provider';
+-import { Button } from './ui/button';
+-import { SourceLogo } from './source-logo';
+-import { safeUrl } from '@/lib/library-types';
+-
+-function toUrl(input:string){const v=input.trim();if(!v)return '';if(/^https?:\/\//i.test(v))return safeUrl(v)??'';if(/^[\w-]+(\.[\w-]+)+(\/.*)?$/.test(v))return safeUrl('https://'+v)??'';return 'https://www.google.com/search?igu=1&q='+encodeURIComponent(v+' manga');}
+-
+-export function BrowserPage(){
+- const {sources,settings}=useLibrary();
+- const shown=sources.filter(s=>s.enabled&&(settings.showMature||!s.adult));
+- const [history,setHistory]=useState<string[]>([]);const [pos,setPos]=useState(-1);const [address,setAddress]=useState('');const [reload,setReload]=useState(0);
+- const current=history[pos]??'';
+- function go(input:string){const url=toUrl(input);if(!url)return;const next=[...history.slice(0,pos+1),url];setHistory(next);setPos(next.length-1);setAddress(url);}
+- function step(d:number){const p=pos+d;if(p<0||p>=history.length)return;setPos(p);setAddress(history[p]??'');}
+- return <div className="browser-page">
+-  <div className="browser-bar">
+-   <Button variant="ghost" size="icon" aria-label="Back" disabled={pos<=0} onClick={()=>step(-1)}><ArrowLeft/></Button>
+-   <Button variant="ghost" size="icon" aria-label="Forward" disabled={pos>=history.length-1} onClick={()=>step(1)}><ArrowRight/></Button>
+-   <Button variant="ghost" size="icon" aria-label="Reload" disabled={!current} onClick={()=>setReload(r=>r+1)}><RotateCw/></Button>
+-   <form className="browser-address" onSubmit={e=>{e.preventDefault();go(address);}}><Globe size={18}/><input aria-label="Address" placeholder="Type a website or search" value={address} onChange={e=>setAddress(e.target.value)}/></form>
+-   <Button variant="secondary" asChild={!!current} disabled={!current}>{current?<a href={current} target="_blank" rel="noopener noreferrer">Open<ArrowUpRight/></a>:<span>Open<ArrowUpRight/></span>}</Button>
+-  </div>
+-  <div className="browser-sources">{shown.map(s=><button key={s.id} type="button" className={'browser-source'+(current.startsWith(safeUrl(s.url)??'#')?' is-on':'')} onClick={()=>go(s.url)}><SourceLogo id={s.id}/>{s.name}</button>)}</div>
+-  {current?<div className="browser-view">
+-   <p className="browser-note">Page blank or "refused to connect"? That site blocks being shown inside apps — <a href={current} target="_blank" rel="noopener noreferrer">open it in a new tab</a>.</p>
+-   <iframe key={current+reload} src={current} title="Browser" referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"/>
+-  </div>:<div className="browser-empty"><Globe size={40}/><h1>Browser</h1><p>Pick a source above or type a website to start browsing.</p></div>}
+- </div>;
+-}
+diff --git a/src/components/title-form.tsx b/src/components/title-form.tsx
+index e09b8d7..f49863f 100644
+--- a/src/components/title-form.tsx
++++ b/src/components/title-form.tsx
+@@ -1,6 +1,6 @@
+ import { useEffect, useState, type ClipboardEvent, type FormEvent } from 'react';
+ import { useNavigate, Link } from '@tanstack/react-router';
+-import { ArrowLeft, ImagePlus, Save, Plus, X, Clipboard, Pencil } from 'lucide-react';
++import { ArrowLeft, ChevronDown, ImagePlus, Save, Plus, X, Clipboard, Pencil } from 'lucide-react';
+ import { toast } from 'sonner';
+ import { Button } from './ui/button';
+ import { useLibrary } from './library-provider';
+@@ -10,12 +10,19 @@ import { changeProgress, changeStatus } from '@/lib/library-rules';
+ import { saveTitle } from '@/lib/library-db';
+ import { compressCover } from '@/lib/image-tools';
+ import { offerUndo } from '@/lib/undo';
++/** Optional details worth showing open when editing a title that already has some. */
++function hasDetails(t:Title){return t.altNames.some(Boolean)||!!t.author||t.rating!==undefined||t.categories.some(Boolean)||!!t.notes||t.favorite||t.mature||t.pubStatus!=='ongoing'||(t.lang??'en')!=='en';}
++function FormSection({id,title,hint,open,onToggle,children}:{id:string;title:string;hint?:string;open:boolean;onToggle:()=>void;children:React.ReactNode}) {
++ return <section className="form-collapse"><button type="button" className="form-collapse-head" aria-expanded={open} aria-controls={id} onClick={onToggle}><span><strong>{title}</strong>{hint&&<small>{hint}</small>}</span><ChevronDown size={18} className={open?'is-open':''}/></button>{open&&<div id={id} className="form-collapse-body">{children}</div>}</section>;
++}
+ export function TitleForm({existing}:{existing?:Title}) {
+  const {sources,tags,draftName,setDraftName}=useLibrary();const navigate=useNavigate();
+  const [title,setTitle]=useState<Title>(()=>existing?structuredClone(existing):{...emptyTitle(),name:draftName});
+  useEffect(()=>{if(!existing)setDraftName('');},[existing,setDraftName]);
+  const [image,setImage]=useState<string>();const [tagInput,setTagInput]=useState('');
+-  const [chapter,setChapter]=useState('');const [chapterUrl,setChapterUrl]=useState('');const [chapterLang,setChapterLang]=useState('en');const [editingLinkId,setEditingLinkId]=useState<string>();const [error,setError]=useState('');const [saving,setSaving]=useState(false);const [readingClipboard,setReadingClipboard]=useState(false);
++  const [chapter,setChapter]=useState('');const [chapterUrl,setChapterUrl]=useState('');const [chapterLang,setChapterLang]=useState('en');const [editingLinkId,setEditingLinkId]=useState<string>();const [error,setError]=useState('');const [saving,setSaving]=useState(false);const [readingClipboard,setReadingClipboard]=useState(false);const [showPasteBox,setShowPasteBox]=useState(false);
++  const [open,setOpen]=useState(()=>({details:!!existing&&hasDetails(existing),tags:!!existing&&existing.tags.length>0,links:!!existing&&(existing.chapterLinks?.length??0)>0}));
++  const toggleSection=(key:'details'|'tags'|'links')=>setOpen(o=>({...o,[key]:!o[key]}));
+  function patch(p:Partial<Title>){setTitle(t=>({...t,...p}));}
+  async function upload(file?:File) {
+   if(!file)return;if(!file.type.startsWith('image/')){setError('Choose an image file.');return;}if(file.size>15*1024*1024){setError('Choose a cover smaller than 15 MB.');return;}
+@@ -25,20 +32,20 @@ export function TitleForm({existing}:{existing?:Title}) {
+  async function pasteImage(e:ClipboardEvent<HTMLElement>) {const file=clipboardImage(e.clipboardData);if(!file)return;e.preventDefault();await upload(file);}
+  async function pasteArea(e:ClipboardEvent<HTMLDivElement>) {e.preventDefault();e.stopPropagation();const file=clipboardImage(e.clipboardData);if(file)await upload(file);else setError('The clipboard does not contain an image. Copy an image, then try again.');}
+  async function pasteFromClipboard() {
+-  setError('');if(!navigator.clipboard?.read){setError('Direct clipboard access is unavailable here. Long-press the paste box and choose Paste, or use the cover file picker.');return;}
++  setError('');if(!navigator.clipboard?.read){setShowPasteBox(true);setError('Direct clipboard access is unavailable here. Long-press the paste box and choose Paste, or tap the cover to pick a file.');return;}
+   setReadingClipboard(true);
+   try {
+    const items=await navigator.clipboard.read();let pasted=false;
+    for(const item of items){const type=item.types.find(value=>value.startsWith('image/'));if(!type)continue;const blob=await item.getType(type);await upload(new File([blob],`pasted-cover.${type.split('/')[1]??'png'}`,{type}));pasted=true;break;}
+-   if(!pasted)setError('The clipboard does not contain an image. Copy an image, then try again.');
+-  } catch {setError('Clipboard access was blocked. Allow clipboard access, or long-press the paste box and choose Paste.');} finally {setReadingClipboard(false);}
++   if(!pasted){setShowPasteBox(true);setError('The clipboard does not contain an image. Copy an image, then try again.');}
++  } catch {setShowPasteBox(true);setError('Clipboard access was blocked. Allow clipboard access, or long-press the paste box and choose Paste.');} finally {setReadingClipboard(false);}
+  }
+  async function submit(e:FormEvent) {
+   e.preventDefault();setError('');
+   if(!title.name.trim()){setError('A title is required.');return;}
+   if(title.url&&!safeUrl(title.url)){setError('The original URL must start with https:// or http://.');return;}
+   if(!Number.isFinite(title.progress?.chap??0)||(title.progress?.chap??0)<0||(title.latest?.chap??0)<0){setError('Chapter numbers must be zero or greater.');return;}
+-  if(title.rating!==undefined&&(title.rating<0||title.rating>10)){setError('Rating must be between 0 and 10.');return;}
++  if(title.rating!==undefined&&(title.rating<0||title.rating>10)){setOpen(o=>({...o,details:true}));setError('Rating must be between 0 and 10.');return;}
+   setSaving(true);
+   try {
+    let next={...title,name:title.name.trim(),categories:title.categories.filter(Boolean),altNames:title.altNames.filter(Boolean),updatedAt:Date.now()};
+@@ -59,29 +66,61 @@ export function TitleForm({existing}:{existing?:Title}) {
+   }
+   function editLink(id:string){const link=title.chapterLinks?.find(l=>l.id===id);if(!link)return;setChapter(chapterName(link));setChapterUrl(link.url);setChapterLang(link.lang??'en');setEditingLinkId(id);setError('');}
+   function cancelEditLink(){setChapter('');setChapterUrl('');setChapterLang('en');setEditingLinkId(undefined);}
+- return <div className="title-form"><div className="page-heading"><div><div className="eyebrow">Your collection</div><h1>{existing?'Edit title':'Add title'}</h1></div><Button variant="ghost" asChild><Link to="/"><ArrowLeft/>Back</Link></Button></div>
++ const hasCover=!!image||!!title.coverRef;
++ const linkCount=title.chapterLinks?.length??0;
++ return <div className="title-form"><div className="page-heading"><h1>{existing?'Edit title':'Add title'}</h1><Button variant="ghost" asChild><Link to="/"><ArrowLeft/>Back</Link></Button></div>
+   <form onSubmit={submit} onPaste={pasteImage}>
+-   <div className="form-cover"><div className="w-24 h-36 shrink-0 overflow-hidden rounded-lg">{image?<img src={image} alt="New cover" className="w-full h-full object-cover"/>:<Cover refId={title.coverRef} name={title.name} hidden={title.mature}/>}</div><div className="cover-inputs"><label className="field"><span className="flex items-center gap-2"><ImagePlus size={17}/>{existing?'Replace cover':'Upload cover'}</span><input type="file" accept="image/*" aria-label="Cover image" onChange={e=>upload(e.target.files?.[0])}/><span className="section-note">JPG, PNG or WebP · up to 15 MB</span></label><Button type="button" variant="secondary" onClick={pasteFromClipboard} disabled={readingClipboard}><Clipboard/>{readingClipboard?'Reading clipboard…':'Paste image'}</Button><div className="cover-paste" contentEditable suppressContentEditableWarning role="textbox" aria-label="Paste cover image area" onPaste={pasteArea} onKeyDown={e=>{if(e.key.length===1||e.key==='Backspace'||e.key==='Delete')e.preventDefault();}}><span>Or paste into this box</span><small>Mobile: long-press here, then Paste · PC: Ctrl/⌘ + V</small></div>{image&&<span className="success-note">Cover ready — save the title to keep it.</span>}</div></div>
+-   <div className="form-grid">
+-    <label className="field field-wide">Title *<input required aria-label="Title" value={title.name} onChange={e=>patch({name:e.target.value})}/></label>
+-    <label className="field field-wide">Alternative titles<textarea value={title.altNames.join('\n')} onChange={e=>patch({altNames:e.target.value.split('\n')})}/></label>
+-    <label className="field">Author / Artist<input value={title.author??''} onChange={e=>patch({author:e.target.value})}/></label>
+-    <label className="field">Type<select value={title.type} onChange={e=>patch({type:e.target.value})}>{[...new Set([...types,title.type])].map(t=><option key={t} value={t}>{t}</option>)}</select></label>
++   <div className="form-card">
++    <div className="form-hero">
++     <div className="cover-col">
++      <label className={hasCover?'cover-tile has-cover':'cover-tile'}>
++       <input type="file" accept="image/*" aria-label="Cover image" className="sr-only" onChange={e=>upload(e.target.files?.[0])}/>
++       {image?<img src={image} alt="New cover"/>:title.coverRef?<Cover refId={title.coverRef} name={title.name} hidden={title.mature}/>:<span className="cover-tile-empty"><ImagePlus size={22}/>Add cover</span>}
++       {hasCover&&<span className="cover-tile-badge">{existing?'Replace':'Change'}</span>}
++      </label>
++      <Button type="button" variant="ghost" size="sm" onClick={pasteFromClipboard} disabled={readingClipboard}><Clipboard/>{readingClipboard?'Reading…':'Paste image'}</Button>
++     </div>
++     <div className="hero-fields">
++      <label className="field field-title">Title *<input required aria-label="Title" value={title.name} onChange={e=>patch({name:e.target.value})}/></label>
++      <label className="field">Type<select value={title.type} onChange={e=>patch({type:e.target.value})}>{[...new Set([...types,title.type])].map(t=><option key={t} value={t}>{t}</option>)}</select></label>
++     </div>
++    </div>
++    {image&&<span className="success-note">Cover ready — save the title to keep it.</span>}
++    {showPasteBox&&<div className="cover-paste" contentEditable suppressContentEditableWarning role="textbox" aria-label="Paste cover image area" onPaste={pasteArea} onKeyDown={e=>{if(e.key.length===1||e.key==='Backspace'||e.key==='Delete')e.preventDefault();}}><span>Paste into this box</span><small>Mobile: long-press here, then Paste · PC: Ctrl/⌘ + V</small></div>}
++    <div className="form-basics">
+      <label className="field">Source<select value={title.siteId??''} onChange={e=>{const source=sources.find(s=>s.id===e.target.value);const previous=sources.find(s=>s.id===title.siteId)?.url;const p:Partial<Title>={siteId:e.target.value};if(source&&(!title.url||title.url===previous))p.url=source.url;patch(p);}}><option value="">No source</option>{sources.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+-    <label className="field">Publication status<select value={title.pubStatus} onChange={e=>patch({pubStatus:e.target.value})}>{[...new Set(['ongoing','completed','hiatus','cancelled','upcoming','unknown',title.pubStatus])].map(t=><option key={t}>{t}</option>)}</select></label>
+-    <label className="field">Translation<select value={title.lang??'en'} onChange={e=>patch({lang:e.target.value})}>{Object.entries(langNames).map(([v,l])=><option key={v} value={v}>{langFlags[v]} {l}</option>)}</select></label>
+-    <label className="field">Reading status<select value={title.status} onChange={e=>patch({status:e.target.value})}>{Object.entries(statusLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+-    <label className="field">Current chapter<input type="number" min="0" step="any" value={title.progress?.chap??0} onChange={e=>patch({progress:{...title.progress,chap:Number(e.target.value),ts:title.progress?.ts??Date.now()}})}/></label>
+-    <label className="field">Latest chapter<input type="number" min="0" step="any" value={title.latest?.chap??0} onChange={e=>patch({latest:{...title.latest,chap:Number(e.target.value),ts:Date.now()}})}/></label>
+-    <label className="field">Rating / 10<input type="number" min="0" max="10" step="0.5" value={title.rating??''} onChange={e=>patch({rating:e.target.value===''?undefined:Number(e.target.value)})}/></label>
+-    <label className="toggle"><input type="checkbox" checked={title.favorite} onChange={e=>patch({favorite:e.target.checked})}/>Favorite</label>
+-    <label className="toggle"><input type="checkbox" checked={title.mature} onChange={e=>patch({mature:e.target.checked})}/>Mature content</label>
+-    <label className="field field-wide">Categories (comma separated)<input value={title.categories.join(', ')} onChange={e=>patch({categories:e.target.value.split(',').map(s=>s.trim())})}/></label>
+-    <div className="field field-wide"><span>Tags</span><div className="tags-row">{tags.map(t=>{const on=title.tags.includes(t.name);return <button type="button" key={t.id} className={on?'tag-pill is-on':'tag-pill'} aria-pressed={on} onClick={()=>patch({tags:on?title.tags.filter(x=>x!==t.name):[...title.tags,t.name]})}>{t.name}</button>;})}{title.tags.filter(t=>!tags.some(k=>k.name===t)).map(t=><button type="button" key={t} className="tag-pill is-on" aria-pressed="true" onClick={()=>patch({tags:title.tags.filter(x=>x!==t)})}>{t}</button>)}</div><div className="flex gap-2"><input aria-label="Add custom tag" placeholder="Add a custom tag…" value={tagInput} onChange={e=>setTagInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addTag();}}}/><Button type="button" variant="secondary" aria-label="Add custom tag" onClick={addTag}><Plus/></Button></div></div>
+-    <label className="field field-wide">Notes<textarea value={title.notes} onChange={e=>patch({notes:e.target.value})}/></label>
++     <label className="field">Reading status<select value={title.status} onChange={e=>patch({status:e.target.value})}>{Object.entries(statusLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
++     <label className="field">Current chapter<input type="number" min="0" step="any" inputMode="decimal" value={title.progress?.chap??0} onChange={e=>patch({progress:{...title.progress,chap:Number(e.target.value),ts:title.progress?.ts??Date.now()}})}/></label>
++     <label className="field">Latest chapter<input type="number" min="0" step="any" inputMode="decimal" value={title.latest?.chap??0} onChange={e=>patch({latest:{...title.latest,chap:Number(e.target.value),ts:Date.now()}})}/></label>
++    </div>
+    </div>
+-   <section className="form-section"><h2>Chapter links</h2><div className="form-grid"><label className="field">Chapter<input type="text" placeholder="12 or Special Edition" value={chapter} onChange={e=>setChapter(e.target.value)}/></label><label className="field">Chapter URL<input type="url" value={chapterUrl} onChange={e=>setChapterUrl(e.target.value)} placeholder="https://…"/></label><label className="field">Translation<select value={chapterLang} onChange={e=>setChapterLang(e.target.value)}>{Object.entries(langNames).map(([v,l])=><option key={v} value={v}>{langFlags[v]} {l}</option>)}</select></label></div><div className="flex gap-2 mt-4"><Button type="button" variant="secondary" onClick={saveLink}><Plus/>{editingLinkId?'Update link':'Save link'}</Button>{editingLinkId&&<Button type="button" variant="ghost" onClick={cancelEditLink}>Cancel</Button>}</div>{sortLinks(title.chapterLinks).map(link=><div className="distribution-row" key={link.id}><span>{langFlags[link.lang??'en']} Chapter {chapterName(link)}</span><a href={safeUrl(link.url)} target="_blank" rel="noopener noreferrer" className="truncate max-w-80">{link.url}</a><Button type="button" size="icon" variant="ghost" aria-label={`Edit chapter ${chapterName(link)} link`} onClick={()=>editLink(link.id)}><Pencil/></Button><Button type="button" size="icon" variant="ghost" aria-label={`Remove chapter ${chapterName(link)} link`} onClick={()=>{if(editingLinkId===link.id)cancelEditLink();patch({chapterLinks:title.chapterLinks?.filter(l=>l.id!==link.id)});}}><X/></Button></div>)}</section>
+-   {error&&<p role="alert" className="error-note">{error}</p>}
+-   <div className="flex justify-end gap-3 mt-8"><Button variant="ghost" type="button" onClick={()=>navigate({to:'/'})}>Cancel</Button><Button type="submit" disabled={saving}><Save/>{saving?'Saving…':'Save title'}</Button></div>
++   <div className="form-collapses">
++    <FormSection id="form-details" title="More details" hint="Alternative titles, author, rating, notes…" open={open.details} onToggle={()=>toggleSection('details')}>
++     <div className="form-fields">
++      <label className="field field-wide">Alternative titles (one per line)<textarea rows={3} value={title.altNames.join('\n')} onChange={e=>patch({altNames:e.target.value.split('\n')})}/></label>
++      <label className="field">Author / Artist<input value={title.author??''} onChange={e=>patch({author:e.target.value})}/></label>
++      <label className="field">Rating / 10<input type="number" min="0" max="10" step="0.5" inputMode="decimal" value={title.rating??''} onChange={e=>patch({rating:e.target.value===''?undefined:Number(e.target.value)})}/></label>
++      <label className="field">Publication status<select value={title.pubStatus} onChange={e=>patch({pubStatus:e.target.value})}>{[...new Set(['ongoing','completed','hiatus','cancelled','upcoming','unknown',title.pubStatus])].map(t=><option key={t}>{t}</option>)}</select></label>
++      <label className="field">Translation<select value={title.lang??'en'} onChange={e=>patch({lang:e.target.value})}>{Object.entries(langNames).map(([v,l])=><option key={v} value={v}>{langFlags[v]} {l}</option>)}</select></label>
++      <label className="field field-wide">Categories (comma separated)<input value={title.categories.join(', ')} onChange={e=>patch({categories:e.target.value.split(',').map(s=>s.trim())})}/></label>
++      <label className="field field-wide">Notes<textarea rows={3} value={title.notes} onChange={e=>patch({notes:e.target.value})}/></label>
++      <div className="form-toggles field-wide"><label className="toggle"><input type="checkbox" checked={title.favorite} onChange={e=>patch({favorite:e.target.checked})}/>Favorite</label><label className="toggle"><input type="checkbox" checked={title.mature} onChange={e=>patch({mature:e.target.checked})}/>Mature content</label></div>
++     </div>
++    </FormSection>
++    <FormSection id="form-tags" title="Tags" hint={title.tags.length?`${title.tags.length} selected`:'None selected'} open={open.tags} onToggle={()=>toggleSection('tags')}>
++     <div className="tags-row">{tags.map(t=>{const on=title.tags.includes(t.name);return <button type="button" key={t.id} className={on?'tag-pill is-on':'tag-pill'} aria-pressed={on} onClick={()=>patch({tags:on?title.tags.filter(x=>x!==t.name):[...title.tags,t.name]})}>{t.name}</button>;})}{title.tags.filter(t=>!tags.some(k=>k.name===t)).map(t=><button type="button" key={t} className="tag-pill is-on" aria-pressed="true" onClick={()=>patch({tags:title.tags.filter(x=>x!==t)})}>{t}</button>)}</div>
++     <div className="flex gap-2"><input className="tag-input" aria-label="Add custom tag" placeholder="Add a custom tag…" value={tagInput} onChange={e=>setTagInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addTag();}}}/><Button type="button" variant="secondary" aria-label="Add custom tag" onClick={addTag}><Plus/></Button></div>
++    </FormSection>
++    <FormSection id="form-links" title="Chapter links" hint={linkCount?`${linkCount} saved`:'Open a specific chapter straight from Tomeki'} open={open.links} onToggle={()=>toggleSection('links')}>
++     <div className="form-fields">
++      <label className="field">Chapter<input type="text" placeholder="12 or Special Edition" value={chapter} onChange={e=>setChapter(e.target.value)}/></label>
++      <label className="field">Translation<select value={chapterLang} onChange={e=>setChapterLang(e.target.value)}>{Object.entries(langNames).map(([v,l])=><option key={v} value={v}>{langFlags[v]} {l}</option>)}</select></label>
++      <label className="field field-wide">Chapter URL<input type="url" value={chapterUrl} onChange={e=>setChapterUrl(e.target.value)} placeholder="https://…"/></label>
++     </div>
++     <div className="flex gap-2"><Button type="button" variant="secondary" onClick={saveLink}><Plus/>{editingLinkId?'Update link':'Save link'}</Button>{editingLinkId&&<Button type="button" variant="ghost" onClick={cancelEditLink}>Cancel</Button>}</div>
++     {sortLinks(title.chapterLinks).map(link=><div className="distribution-row" key={link.id}><span>{langFlags[link.lang??'en']} Chapter {chapterName(link)}</span><a href={safeUrl(link.url)} target="_blank" rel="noopener noreferrer" className="truncate max-w-80">{link.url}</a><Button type="button" size="icon" variant="ghost" aria-label={`Edit chapter ${chapterName(link)} link`} onClick={()=>editLink(link.id)}><Pencil/></Button><Button type="button" size="icon" variant="ghost" aria-label={`Remove chapter ${chapterName(link)} link`} onClick={()=>{if(editingLinkId===link.id)cancelEditLink();patch({chapterLinks:title.chapterLinks?.filter(l=>l.id!==link.id)});}}><X/></Button></div>)}
++    </FormSection>
++   </div>
++   <div className="form-actions">{error&&<p role="alert" className="error-note">{error}</p>}<div className="form-actions-row"><Button variant="ghost" type="button" onClick={()=>navigate({to:'/'})}>Cancel</Button><Button type="submit" disabled={saving}><Save/>{saving?'Saving…':'Save title'}</Button></div></div>
+   </form></div>;
+-}
+\ No newline at end of file
++}
+diff --git a/src/routeTree.gen.ts b/src/routeTree.gen.ts
+index f575511..bef28fc 100644
+--- a/src/routeTree.gen.ts
++++ b/src/routeTree.gen.ts
+@@ -11,7 +11,6 @@
+ import { Route as rootRouteImport } from './routes/__root'
+ import { Route as IndexRouteImport } from './routes/index'
+ import { Route as AddRouteImport } from './routes/add'
+-import { Route as BrowserRouteImport } from './routes/browser'
+ import { Route as CompletedRouteImport } from './routes/completed'
+ import { Route as DroppedRouteImport } from './routes/dropped'
+ import { Route as OnHoldRouteImport } from './routes/on-hold'
+@@ -33,11 +32,6 @@ const AddRoute = AddRouteImport.update({
+   path: '/add',
+   getParentRoute: () => rootRouteImport,
+ } as any)
+-const BrowserRoute = BrowserRouteImport.update({
+-  id: '/browser',
+-  path: '/browser',
+-  getParentRoute: () => rootRouteImport,
+-} as any)
+ const CompletedRoute = CompletedRouteImport.update({
+   id: '/completed',
+   path: '/completed',
+@@ -92,7 +86,6 @@ const TitleIdEditRoute = TitleIdEditRouteImport.update({
+ export interface FileRoutesByFullPath {
+   '/': typeof IndexRoute
+   '/add': typeof AddRoute
+-  '/browser': typeof BrowserRoute
+   '/completed': typeof CompletedRoute
+   '/dropped': typeof DroppedRoute
+   '/on-hold': typeof OnHoldRoute
+@@ -107,7 +100,6 @@ export interface FileRoutesByFullPath {
+ export interface FileRoutesByTo {
+   '/': typeof IndexRoute
+   '/add': typeof AddRoute
+-  '/browser': typeof BrowserRoute
+   '/completed': typeof CompletedRoute
+   '/dropped': typeof DroppedRoute
+   '/on-hold': typeof OnHoldRoute
+@@ -123,7 +115,6 @@ export interface FileRoutesById {
+   __root__: typeof rootRouteImport
+   '/': typeof IndexRoute
+   '/add': typeof AddRoute
+-  '/browser': typeof BrowserRoute
+   '/completed': typeof CompletedRoute
+   '/dropped': typeof DroppedRoute
+   '/on-hold': typeof OnHoldRoute
+@@ -140,7 +131,6 @@ export interface FileRouteTypes {
+   fullPaths:
+     | '/'
+     | '/add'
+-    | '/browser'
+     | '/completed'
+     | '/dropped'
+     | '/on-hold'
+@@ -155,7 +145,6 @@ export interface FileRouteTypes {
+   to:
+     | '/'
+     | '/add'
+-    | '/browser'
+     | '/completed'
+     | '/dropped'
+     | '/on-hold'
+@@ -170,7 +159,6 @@ export interface FileRouteTypes {
+     | '__root__'
+     | '/'
+     | '/add'
+-    | '/browser'
+     | '/completed'
+     | '/dropped'
+     | '/on-hold'
+@@ -186,7 +174,6 @@ export interface FileRouteTypes {
+ export interface RootRouteChildren {
+   IndexRoute: typeof IndexRoute
+   AddRoute: typeof AddRoute
+-  BrowserRoute: typeof BrowserRoute
+   CompletedRoute: typeof CompletedRoute
+   DroppedRoute: typeof DroppedRoute
+   OnHoldRoute: typeof OnHoldRoute
+@@ -215,13 +202,6 @@ declare module '@tanstack/react-router' {
+       preLoaderRoute: typeof AddRouteImport
+       parentRoute: typeof rootRouteImport
+     }
+-    '/browser': {
+-      id: '/browser'
+-      path: '/browser'
+-      fullPath: '/browser'
+-      preLoaderRoute: typeof BrowserRouteImport
+-      parentRoute: typeof rootRouteImport
+-    }
+     '/completed': {
+       id: '/completed'
+       path: '/completed'
+@@ -298,7 +278,6 @@ declare module '@tanstack/react-router' {
+ const rootRouteChildren: RootRouteChildren = {
+   IndexRoute: IndexRoute,
+   AddRoute: AddRoute,
+-  BrowserRoute: BrowserRoute,
+   CompletedRoute: CompletedRoute,
+   DroppedRoute: DroppedRoute,
+   OnHoldRoute: OnHoldRoute,
+diff --git a/src/routes/browser.tsx b/src/routes/browser.tsx
+deleted file mode 100644
+index 35f1490..0000000
+--- a/src/routes/browser.tsx
++++ /dev/null
+@@ -1,4 +0,0 @@
+-import { createFileRoute } from '@tanstack/react-router';
+-import { BrowserPage } from '@/components/browser-page';
+-import { pageHead } from '@/lib/page-head';
+-export const Route=createFileRoute('/browser')({head:()=>pageHead('Browser','Browse your manga source websites inside Tomeki.'),component:BrowserPage});
+diff --git a/src/styles.css b/src/styles.css
+index 7bffd67..d20aa4e 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -229,12 +229,8 @@
+ .toggle input:focus-visible { outline:2px solid var(--brand-accent); outline-offset:2px; }
+ .form-section { border-top:1px solid var(--border); padding-top:25px; margin-top:26px; }
+ .form-section h2 { font-size:16px; font-weight:500; margin-bottom:18px; }
+-.title-form { max-width:900px; margin:auto; }
+-.form-cover { display:flex; gap:22px; align-items:center; margin-bottom:26px; }
+-.form-cover img { width:100px; height:140px; object-fit:cover; border-radius:8px; }
+-.cover-inputs { display:flex; flex:1; min-width:0; flex-direction:column; align-items:flex-start; gap:12px; }
+-.cover-inputs .field { width:min(100%,420px); }
+-.cover-paste { width:min(100%,420px); min-height:72px; display:flex; flex-direction:column; justify-content:center; gap:5px; padding:12px 14px; border:1px dashed var(--primary); border-radius:8px; background:var(--background); color:var(--brand-accent); caret-color:transparent; }
++.title-form { max-width:720px; margin:auto; }
++.cover-paste { width:100%; min-height:72px; display:flex; flex-direction:column; justify-content:center; gap:5px; padding:12px 14px; border:1px dashed var(--primary); border-radius:8px; background:var(--background); color:var(--brand-accent); caret-color:transparent; }
+ .cover-paste:focus { border-color:var(--brand-accent); }
+ .cover-paste small { color:var(--muted-foreground); font-size:10px; line-height:1.6; }
+ .tags-row { display:flex; gap:7px; flex-wrap:wrap; }
+@@ -283,21 +279,6 @@
+ @media(max-width:600px){ .app-shell {padding:25px 22px 0}.app-header{flex-wrap:wrap;gap:18px}.brand{width:calc(100% - 60px);font-size:18px}.search-field{order:3;width:100%}.status-nav{margin-top:20px;gap:23px}.nav-count{display:none}.source-shortcuts{grid-template-columns:repeat(4,minmax(0,1fr));gap:15px 12px}.source-shortcut:nth-child(n+9){display:none}.source-section{margin-bottom:30px}.source-icon{width:58px;height:58px}.page-content{padding-top:25px}.library-toolbar{flex-wrap:wrap;gap:15px}.library-toolbar h1{font-size:19px}.toolbar-group{gap:8px}.entries-label{font-size:10px}.library-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 17px}.cover-wrap{border-radius:9px}.title-name{font-size:11px}.title-meta{font-size:9px}.form-grid{grid-template-columns:1fr}.field-wide{grid-column:auto}.settings-section{grid-template-columns:1fr;gap:18px}.source-cards{grid-template-columns:1fr}.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.distributions{grid-template-columns:1fr;gap:25px}.filter-panel{grid-template-columns:repeat(2,minmax(0,1fr))}.detail-layout{grid-template-columns:1fr;gap:25px}.detail-cover{max-width:220px}.detail-title{font-size:24px}.tag-manager{grid-template-columns:repeat(2,minmax(0,1fr))}.app-footer{font-size:9px;flex-wrap:wrap}.page-heading h1{font-size:22px}.library-list .title-card{grid-template-columns:60px 1fr;gap:12px}.library-list .card-actions{position:absolute;right:0;top:16px}.library-list .cover-wrap{width:60px}.library-list .title-name{padding-right:44px;font-size:12px}.library-list .title-meta{padding-right:44px}.library-list .card-actions button{background:transparent}.empty-actions{flex-wrap:wrap;justify-content:center} }
+ @media(prefers-reduced-motion:reduce){ *,*::before,*::after {animation-duration:.01ms!important;transition-duration:.01ms!important} }
+ 
+-.browser-page{display:flex;flex-direction:column;gap:12px;min-height:calc(100vh - 220px)}
+-.browser-bar{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:6px}
+-.browser-address{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:var(--background);border-radius:12px;padding:0 12px;height:40px;color:var(--muted-foreground)}
+-.browser-address input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--foreground)}
+-.browser-sources{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+-.browser-source{display:flex;align-items:center;gap:8px;white-space:nowrap;padding:6px 14px 6px 6px;border-radius:999px;background:var(--tag-idle);color:var(--foreground);font-size:.875rem}
+-.browser-source img,.browser-source>*:first-child{width:24px;height:24px;border-radius:999px}
+-.browser-source.is-on{background:var(--primary);color:var(--primary-foreground)}
+-.browser-view{flex:1;display:flex;flex-direction:column;gap:8px}
+-.browser-view iframe{flex:1;width:100%;min-height:70vh;border:1px solid var(--border);border-radius:16px;background:var(--card)}
+-.browser-note{font-size:.8rem;color:var(--muted-foreground)}
+-.browser-note a{color:var(--accent-foreground);text-decoration:underline}
+-.browser-empty{flex:1;display:grid;place-items:center;align-content:center;gap:8px;text-align:center;color:var(--muted-foreground);border:1px dashed var(--border);border-radius:24px;padding:48px 16px}
+-.browser-empty h1{color:var(--foreground);font-size:1.5rem;font-weight:600}
+-@media (max-width:640px){.browser-bar{flex-wrap:wrap}.browser-address{order:5;flex-basis:100%}}
+ 
+ .quick-search-dialog { top:10dvh; translate:-50% 0; max-height:80dvh; width:calc(100% - 2rem); max-width:640px; gap:16px; }
+ .quick-search-dialog [cmdk-input-wrapper] { padding:0 8px; }
+@@ -533,3 +514,41 @@
+   .library-grid .continue-text { display:none; }
+   .library-grid .card-quick { left:4px; right:4px; bottom:8px; }
+ }
++
++/* ===== Add / Edit title: clean form ===== */
++.title-form .page-heading { margin-bottom:14px; }
++.title-form .page-heading h1 { font-size:20px; }
++.form-card { display:grid; gap:14px; padding:16px; border:1px solid var(--border); border-radius:14px; background:var(--card); }
++.form-hero { display:grid; grid-template-columns:104px minmax(0,1fr); gap:16px; align-items:start; }
++.cover-col { display:flex; flex-direction:column; align-items:stretch; gap:6px; }
++.cover-tile { position:relative; display:grid; place-items:center; aspect-ratio:.7; overflow:hidden; border:1.5px dashed var(--border); border-radius:10px; background:var(--background); color:var(--muted-foreground); font-size:11px; text-align:center; cursor:pointer; transition:border-color .15s ease, color .15s ease; }
++.cover-tile:hover, .cover-tile:focus-within { border-color:var(--primary); color:var(--brand-accent); }
++.cover-tile.has-cover { border-style:solid; }
++.cover-tile:focus-within { outline:2px solid var(--ring); outline-offset:2px; }
++.cover-tile img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
++.cover-tile-empty { display:flex; flex-direction:column; align-items:center; gap:6px; }
++.cover-tile-badge { position:absolute; left:0; right:0; bottom:0; padding:4px; background:var(--overlay); color:var(--foreground); font-size:10px; }
++.hero-fields { display:grid; gap:12px; min-width:0; }
++.field-title input { font-size:15px; font-weight:500; }
++.form-basics, .form-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
++.form-fields { gap:14px 12px; }
++.form-fields .field-wide { grid-column:1 / -1; }
++.form-toggles { display:flex; flex-wrap:wrap; gap:8px 24px; }
++.form-collapses { display:grid; gap:10px; margin-top:12px; }
++.form-collapse { overflow:hidden; border:1px solid var(--border); border-radius:12px; background:var(--card); }
++.form-collapse-head { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:52px; padding:10px 16px; border:0; background:none; color:var(--foreground); font:inherit; text-align:left; cursor:pointer; }
++.form-collapse-head:hover { background:var(--accent); }
++.form-collapse-head strong { font-size:13px; font-weight:500; }
++.form-collapse-head small { display:block; margin-top:2px; color:var(--muted-foreground); font-size:11px; }
++.form-collapse-head svg { flex:none; color:var(--muted-foreground); transition:transform .15s ease; }
++.form-collapse-head svg.is-open { transform:rotate(180deg); }
++.form-collapse-body { display:grid; gap:14px; padding:16px; border-top:1px solid var(--border); }
++.form-collapse-body .tag-input { flex:1; min-width:0; padding:10px 12px; border:1px solid var(--border); border-radius:6px; background:var(--background); color:var(--foreground); }
++.form-actions { position:sticky; bottom:0; z-index:15; display:flex; flex-direction:column; gap:8px; margin:18px calc(var(--pad) * -1) 0; padding:12px var(--pad); border-top:1px solid var(--border); background:var(--background); }
++.form-actions .error-note { padding:0; }
++.form-actions-row { display:flex; justify-content:flex-end; gap:10px; }
++@media(max-width:760px){
++  .form-actions { bottom:calc(65px + env(safe-area-inset-bottom,0px)); }
++  .form-actions-row > * { flex:1; }
++}
++@media(max-width:380px){ .form-hero { grid-template-columns:88px minmax(0,1fr); } }
