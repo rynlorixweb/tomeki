@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import { Compass, Menu, Globe, Plus, BarChart3, Settings, ArrowUpRight, ShieldCheck, X, Library, BookOpen, Sun, Moon } from 'lucide-react';
+import { Menu, Globe, Plus, BarChart3, Settings, ArrowUpRight, ShieldCheck, X, Library, BookOpen, Sun, Moon } from 'lucide-react';
 import { applyTheme, getTheme, type Theme } from '@/lib/theme';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -52,7 +52,7 @@ export function AppShell({children}:{children:ReactNode}) {
    <button type="button" onClick={()=>setMenu(true)} aria-label="Open menu"><Menu size={21}/><span>Menu</span></button>
   </nav>
   <Dialog open={menu} onOpenChange={setMenu}><DialogContent><DialogTitle>Tomeki</DialogTitle><DialogDescription>Your personal library</DialogDescription><nav className="menu-links" aria-label="Main menu">
-   {[{to:'/add',label:'Add title',icon:Plus},{to:'/statistics',label:'Statistics',icon:BarChart3},{to:'/browser',label:'Browser',icon:Compass},{to:'/sources',label:'Sources',icon:Globe},{to:'/settings',label:'Settings & Import',icon:Settings}] .map(n=><Link key={n.to} to={n.to} onClick={()=>setMenu(false)}><n.icon size={19}/>{n.label}</Link>)}
+   {[{to:'/add',label:'Add title',icon:Plus},{to:'/statistics',label:'Statistics',icon:BarChart3},{to:'/sources',label:'Sources',icon:Globe},{to:'/settings',label:'Settings & Import',icon:Settings}] .map(n=><Link key={n.to} to={n.to} onClick={()=>setMenu(false)}><n.icon size={19}/>{n.label}</Link>)}
    <button type="button" onClick={toggleTheme}>{theme==='dark'?<Sun size={19}/>:<Moon size={19}/>}{theme==='dark'?'Light theme':'Dark theme'}</button>
   </nav></DialogContent></Dialog>
  </div>;

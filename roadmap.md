@@ -40,3 +40,5 @@ Verified the supplied 17-title backup, 11 source relationships, and 17 identical
 - [x] "Continue" row on Home: up to 8 most recently read titles, tap to open the next chapter (same "Finished chapter?" prompt)
 - [x] Progress bar colour follows status: blue reading, green done/caught up, amber on hold, red dropped, grey not started
 - [x] Phone toolbar is one row (icon buttons with a filter count badge); Sources strip is hidden on phones (Sources page and Menu still list them)
+- [x] Add/Edit title redesign: one cover tile + Paste button (paste box appears only if the clipboard can't be read), essentials always visible (title, type, source, status, chapters), and More details / Tags / Chapter links in collapsible sections that open by themselves when editing a title that has data; Save bar stays in reach
+- [x] Removed the built-in Browser page and its menu entry (use your normal browser; Sources still open each site)
