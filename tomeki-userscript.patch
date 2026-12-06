@@ -1,0 +1,406 @@
+From 164df9229ce30cf7d757b2c4758397d98bfa2583 Mon Sep 17 00:00:00 2001
+From: Claude <claude@anthropic.com>
+Date: Sun, 6 Dec 2026 09:08:05 +0000
+Subject: [PATCH] One-tap add from the manga page: Tomeki userscript sends
+ title, author, cover and link to the Add form
+
+---
+ README.md                      |  10 ++
+ public/tomeki.user.js          | 201 +++++++++++++++++++++++++++++++++
+ roadmap.md                     |   1 +
+ src/components/title-form.tsx  |  35 +++++-
+ src/lib/script-bridge.ts       |  31 +++++
+ src/test/script-bridge.test.ts |  30 +++++
+ 6 files changed, 306 insertions(+), 2 deletions(-)
+ create mode 100644 public/tomeki.user.js
+ create mode 100644 src/lib/script-bridge.ts
+ create mode 100644 src/test/script-bridge.test.ts
+
+diff --git a/README.md b/README.md
+index d98ce2b..33f8004 100644
+--- a/README.md
++++ b/README.md
+@@ -26,6 +26,16 @@ On the Add page, paste a chapter or series link (or tap **Paste**). Tomeki picks
+ 
+ To share links straight from your phone, install Tomeki as an app (Chrome on Android: menu, then **Install app**). It then appears in the Share sheet. iPhone Safari does not support sharing into web apps, so use **Paste** there.
+ 
++## One-tap add with cover (userscript)
++
++A website cannot read another website, so Tomeki cannot fetch a title or cover from a link by itself. The userscript runs on the manga page in your own browser, where the title and cover are already on screen, and hands them to Tomeki's Add form.
++
++1. Install a userscript manager: Violentmonkey or Tampermonkey (desktop browsers, Firefox for Android, Kiwi Browser). Brave on Android has no extensions, so use **Paste title** there.
++2. Open `https://tomeki.lovable.app/tomeki.user.js` and confirm the install.
++3. On a manga page, tap the round **T** button (or the script manager's menu, "Add this page to Tomeki"). Tomeki opens with the title, author, cover and link filled in. Press **Save**.
++
++The script asks once to download covers from the site; allow it. Nothing is saved until you press Save, and nothing is sent anywhere except to your own Tomeki tab. To use another site, add an `// @match` line to the script. If you host Tomeki on another address, change `TOMEKI` at the top of the script.
++
+ ## Branding
+ 
+ The Tomeki logo files live in `public/`: `tomeki-mark.png` (T mark, used in the header and footer), `tomeki-logo.png` (full logo for dark backgrounds), `tomeki-logo-dark.png` (full logo for light backgrounds), plus `favicon.png`, `apple-touch-icon.png` and `icon-512.png`.
+diff --git a/public/tomeki.user.js b/public/tomeki.user.js
+new file mode 100644
+index 0000000..ea7f4b4
+--- /dev/null
++++ b/public/tomeki.user.js
+@@ -0,0 +1,201 @@
++// ==UserScript==
++// @name         Add to Tomeki
++// @namespace    https://tomeki.lovable.app/
++// @version      1.0.0
++// @description  One tap on a manga page sends its title, cover and link to your Tomeki library.
++// @icon         https://tomeki.lovable.app/favicon.png
++// @match        https://nhentai.net/*
++// @match        https://mangafire.to/*
++// @match        https://asurascans.com/*
++// @match        https://asuracomic.net/*
++// @match        https://hivetoons.org/*
++// @match        https://en-thunderscans.com/*
++// @match        https://drakecomic.net/*
++// @match        https://*.toongod.org/*
++// @match        https://toongod.org/*
++// @match        https://toonily.com/*
++// @match        https://roliascan.com/*
++// @match        https://stonescape.xyz/*
++// @match        https://www.webtoons.com/*
++// @match        https://mangadex.org/*
++// @grant        GM_xmlhttpRequest
++// @grant        GM_registerMenuCommand
++// @connect      *
++// @run-at       document-idle
++// @noframes
++// @homepageURL  https://tomeki.lovable.app/
++// @updateURL    https://tomeki.lovable.app/tomeki.user.js
++// @downloadURL  https://tomeki.lovable.app/tomeki.user.js
++// ==/UserScript==
++
++/*
++ * What this does: when you tap "Add to Tomeki" on a manga page it reads the title, cover and
++ * link that are already on the page you are looking at, opens Tomeki's Add form, and hands
++ * them over. Nothing is sent anywhere except to your own Tomeki tab, and nothing is saved
++ * until you press Save in Tomeki.
++ *
++ * Using another site? Add a line like  // @match  https://example.com/*  to the list above.
++ * Using your own Tomeki address? Change TOMEKI below.
++ */
++(function () {
++  'use strict';
++
++  const TOMEKI = 'https://tomeki.lovable.app';
++  const MARK = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACMAAAAsCAYAAADvjwGMAAADBUlEQVR42u2YPYhcVRTHf//77nwlZqONrZ3FWghiY6Ex2IlsbGYLhbhbWNjZK768QkmrhWghuFoIM0jCLiuChUYsRIhBSQSxCMEmIIiumZnNe+/eY7EzcTY7+6UzG5B3qgf3nsfvnv8553IuTLB2x5I0NccRmyaBdBcVAJ7/xB6WeCwGHiLSwnbu/y9mkdg4gdvs8c3aWX3hxxdTM5dJ4bkVO+U9rxE4nbTwvj4JewowJTROQt7jPPAPTLtjSSaFhRV7wzfJ5KAcQH6LILAZ6VIivMQVAD8uzcKHljZPcm5zg4CBhJNIZpQihkiKAWWIfAugMZCnase4VN6mJJKgWQizDaWsHcfnPdZWX9JCu2OJm782lMDx5jCpNGsQY+u4Iac043Uw3ammhQ9s3jW4anFyhU2RwoAgh68dh9t/8srqst4bqeMBVOMJ3yIUPUoMv8+pdJA8Mtue+AbOJTjfwoeczXyDV1eX9f54K/HDjY825vAEvPzuFAhiuVVle8bPoHaMxCVb3wZYgFjwR5mzXhScX1/S1XGQOzBELuQbXM/7RBxulzKUIhEx7+q8HAqi2LnXDEtqqOjxrsQvcjgct1zCDV/jh+6ibt7dXHftwPvZmY/tSd/k66JPmCSXQfRNXOzz+MUlXZ7U4eevYVmmePeaB0hTc189zZ53UWtAMmgR+JX7922BBlE8cOpL8yO/B3/Dum1iV9ujsQMmyxTJiHv9v90x+/xZhTMrFg5YOeHSaZUjv4O4HPnNXMFUMBVMBVPBVDAVTAVTwVQw/zcYGbIAOPqH9fXTnqaVoFjQLyM3ALrtvaeOmUXGjJjUMYPvPlvWzTQ1h2T3BEYiKkEY7wD89MjhJlY/xajkjTnqmxusry3pwuh98EgT2IwIFI0T1IsePzZbnCU1l507gmqSYRiloMQw38DV76NWDFgvezzTXdTvAEwY7Kcukzka9Tm8EnzIIUa+twFvX3xRHwGQmvs3IIeCGb39yfi5+Iu3QsF1Jy5/+oKuDPXSMIsj99LaHZvK8+zf5C5Y1WfVeBwAAAAASUVORK5CYII=';
++  const COVER_HEIGHT = 420;
++  const COVER_TIMEOUT = 8000;
++
++  const clean = (s) => (s || '').replace(/\s+/g, ' ').trim();
++  const abs = (u) => { try { return u ? new URL(u, location.href).href : ''; } catch (e) { return ''; } };
++  const meta = (doc, sel) => clean(doc.querySelector(sel) && doc.querySelector(sel).getAttribute('content'));
++
++  // ---- reading the page --------------------------------------------------------------------
++
++  function genericTitle(doc) {
++    const raw = meta(doc, 'meta[property="og:title"]') || clean(doc.querySelector('h1') && doc.querySelector('h1').textContent) || clean(doc.title);
++    const brand = location.hostname.replace(/^www\./, '').split('.').slice(0, -1).join('').replace(/[^a-z0-9]/gi, '').toLowerCase();
++    const parts = raw.split(/\s+[-–—|·»•]\s+/).map(clean).filter(Boolean);
++    const pick = parts.find((p) => !brand || !p.toLowerCase().replace(/[^a-z0-9]/g, '').includes(brand)) || parts[0] || '';
++    return pick
++      .replace(/^(?:read|watch)\s+/i, '')
++      .replace(/\s*(?:chapter|chap\.?|ch\.?|episode|ep\.?)\s*\d+(?:\.\d+)?.*$/i, '')
++      .replace(/\s+(?:online|raw)$/i, '')
++      .trim();
++  }
++
++  function genericCover(doc) {
++    return abs(meta(doc, 'meta[property="og:image"]') || meta(doc, 'meta[name="twitter:image"]'));
++  }
++
++  // nhentai-style gallery pages: /g/123456/ (and reader pages /g/123456/7/).
++  async function galleryPage() {
++    const m = location.pathname.match(/^\/g\/(\d+)/);
++    if (!m) return null;
++    let doc = document;
++    if (!doc.querySelector('#info h1.title, h1.title')) {
++      // On a reader page the title is not shown, so read the gallery page of the same site.
++      try {
++        const res = await fetch('/g/' + m[1] + '/', { credentials: 'same-origin' });
++        doc = new DOMParser().parseFromString(await res.text(), 'text/html');
++      } catch (e) { /* fall back to meta tags below */ }
++    }
++    const h1 = doc.querySelector('#info h1.title, h1.title');
++    const pretty = clean(h1 && h1.querySelector('.pretty') && h1.querySelector('.pretty').textContent) || clean(h1 && h1.textContent);
++    const img = doc.querySelector('#cover img');
++    const cover = abs((img && (img.getAttribute('data-src') || img.getAttribute('src'))) || '') || genericCover(doc);
++    const group = Array.from(doc.querySelectorAll('#tags .tag-container')).find((c) => /^\s*Artists?\s*:/i.test(c.textContent));
++    const artist = clean(group && group.querySelector('.tag .name') && group.querySelector('.tag .name').textContent).replace(/(^|\s)(\S)/g, (m0, sp, ch) => sp + ch.toUpperCase());
++    return {
++      name: pretty || genericTitle(doc),
++      author: artist || '',
++      cover: /^data:/.test(cover) ? '' : cover,
++      url: location.origin + '/g/' + m[1] + '/',
++      mature: true,
++    };
++  }
++
++  async function collect() {
++    const gallery = await galleryPage();
++    if (gallery) return gallery;
++    return { name: genericTitle(document), author: '', cover: genericCover(document), url: location.href, mature: false };
++  }
++
++  // ---- cover: download it here (your browser may, Tomeki's page may not), then shrink ---------
++
++  function download(url) {
++    return new Promise((resolve) => {
++      if (!url) return resolve(null);
++      const done = (blob) => resolve(blob && blob.size ? blob : null);
++      if (typeof GM_xmlhttpRequest === 'function') {
++        GM_xmlhttpRequest({
++          method: 'GET', url, responseType: 'blob', timeout: COVER_TIMEOUT, headers: { Referer: location.href },
++          onload: (r) => done(r.response), onerror: () => done(null), ontimeout: () => done(null),
++        });
++      } else {
++        fetch(url).then((r) => r.blob()).then(done, () => done(null));
++      }
++    });
++  }
++
++  async function shrink(blob) {
++    try {
++      const bmp = await createImageBitmap(blob);
++      const scale = Math.min(1, COVER_HEIGHT / bmp.height);
++      const canvas = document.createElement('canvas');
++      canvas.width = Math.max(1, Math.round(bmp.width * scale));
++      canvas.height = Math.max(1, Math.round(bmp.height * scale));
++      canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
++      let out = canvas.toDataURL('image/webp', 0.82);
++      if (!/^data:image\/webp/.test(out)) out = canvas.toDataURL('image/jpeg', 0.82);
++      return out;
++    } catch (e) { return ''; }
++  }
++
++  // ---- hand-over to Tomeki -------------------------------------------------------------------
++
++  let busy = false;
++  async function addToTomeki(say) {
++    if (busy) return;
++    busy = true;
++    say('Opening Tomeki…');
++    try {
++      const info = await collect();
++      const query = '?url=' + encodeURIComponent(info.url) + (info.name ? '&title=' + encodeURIComponent(info.name) : '');
++      // Must happen straight after the tap, or the browser may block the new tab.
++      const win = window.open(TOMEKI + '/add' + query, '_blank');
++      if (!win) { say('Allow pop-ups for this site, then tap again.', true); return; }
++
++      const payload = (async () => {
++        const blob = await download(info.cover);
++        const cover = blob ? await shrink(blob) : '';
++        return { type: 'tomeki:add', v: 1, name: info.name, author: info.author, url: info.url, cover, mature: info.mature };
++      })();
++      let sent = false;
++      const onMessage = (e) => {
++        if (e.origin !== TOMEKI || e.source !== win || !e.data || e.data.type !== 'tomeki:ready' || sent) return;
++        sent = true;
++        payload.then((p) => { win.postMessage(p, TOMEKI); say(p.cover ? 'Sent to Tomeki with its cover.' : 'Sent to Tomeki (no cover found).'); });
++      };
++      window.addEventListener('message', onMessage);
++      setTimeout(() => window.removeEventListener('message', onMessage), 60000);
++      say('Waiting for Tomeki…');
++    } catch (e) {
++      say('Could not read this page.', true);
++    } finally {
++      setTimeout(() => { busy = false; }, 1500);
++    }
++  }
++
++  // ---- the floating button (in a shadow root so the site's styles cannot touch it) -----------
++
++  function mount() {
++    if (document.getElementById('tomeki-add-host')) return;
++    const host = document.createElement('div');
++    host.id = 'tomeki-add-host';
++    const root = host.attachShadow({ mode: 'open' });
++    root.innerHTML =
++      '<style>' +
++      ':host{all:initial}' +
++      '.wrap{position:fixed;right:14px;bottom:96px;z-index:2147483647;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:13px system-ui,sans-serif}' +
++      'button{all:unset;box-sizing:border-box;width:46px;height:46px;border-radius:50%;background:#080e18;border:1.5px solid #4fa2ff;display:grid;place-items:center;cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.45);opacity:.88}' +
++      'button:hover,button:focus-visible{opacity:1;outline:2px solid #fff}' +
++      'img{height:24px;width:auto;display:block}' +
++      '.tip{background:#080e18;color:#dbeafe;border:1px solid #4fa2ff;border-radius:8px;padding:6px 10px;max-width:220px;display:none}' +
++      '.tip.on{display:block}.tip.err{border-color:#ff6b6b;color:#ffd6d6}' +
++      '</style>' +
++      '<div class="wrap"><div class="tip" role="status"></div><button type="button" aria-label="Add to Tomeki" title="Add to Tomeki"><img alt="" src="' + MARK + '"></button></div>';
++    const tip = root.querySelector('.tip');
++    let timer = 0;
++    const say = (text, isError) => {
++      tip.textContent = text;
++      tip.className = 'tip on' + (isError ? ' err' : '');
++      clearTimeout(timer);
++      timer = setTimeout(() => { tip.className = 'tip'; }, isError ? 6000 : 3500);
++    };
++    root.querySelector('button').addEventListener('click', () => addToTomeki(say));
++    document.documentElement.appendChild(host);
++    if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand('Add this page to Tomeki', () => addToTomeki(say));
++  }
++
++  mount();
++})();
+diff --git a/roadmap.md b/roadmap.md
+index 5599c6b..6f33a61 100644
+--- a/roadmap.md
++++ b/roadmap.md
+@@ -44,3 +44,4 @@ Verified the supplied 17-title backup, 11 source relationships, and 17 identical
+ - [x] Removed the built-in Browser page and its menu entry (use your normal browser; Sources still open each site)
+ - [x] Search bar websites list: focusing the search bar drops down your enabled websites (logo, name, domain, ↗); typing puts matching sites first and turns the rest into "Search “text”" on each site; arrow keys + Enter, Esc, tap-outside; list is kept short while typing so library results stay visible
+ - [x] Add from a link: paste a chapter or series URL (or Share it from the phone into the installed app); source, title and chapter are read from the link text only, no scraping
++- [x] One-tap add from the manga page: Tomeki userscript sends title, author, cover and link to the Add form
+diff --git a/src/components/title-form.tsx b/src/components/title-form.tsx
+index 647daa7..df414a6 100644
+--- a/src/components/title-form.tsx
++++ b/src/components/title-form.tsx
+@@ -1,4 +1,4 @@
+-import { useEffect, useState, type ClipboardEvent, type FormEvent } from 'react';
++import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react';
+ import { useNavigate, Link } from '@tanstack/react-router';
+ import { ArrowLeft, ChevronDown, ImagePlus, Save, Plus, X, Clipboard, Pencil, Link2, ClipboardPaste } from 'lucide-react';
+ import { toast } from 'sonner';
+@@ -11,6 +11,7 @@ import { saveTitle } from '@/lib/library-db';
+ import { compressCover } from '@/lib/image-tools';
+ import { offerUndo } from '@/lib/undo';
+ import { applyGuess, cleanTitleText, extractUrl, findDuplicate, parseLink } from '@/lib/link-import';
++import { parseScriptMessage, READY_MESSAGE, type ScriptPayload } from '@/lib/script-bridge';
+ /** Optional details worth showing open when editing a title that already has some. */
+ function hasDetails(t:Title){return t.altNames.some(Boolean)||!!t.author||t.rating!==undefined||t.categories.some(Boolean)||!!t.notes||t.favorite||t.mature||t.pubStatus!=='ongoing'||(t.lang??'en')!=='en';}
+ function FormSection({id,title,hint,open,onToggle,children}:{id:string;title:string;hint?:string;open:boolean;onToggle:()=>void;children:React.ReactNode}) {
+@@ -25,10 +26,12 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
+   const [open,setOpen]=useState(()=>({details:!!existing&&hasDetails(existing),tags:!!existing&&existing.tags.length>0,links:!!existing&&(existing.chapterLinks?.length??0)>0}));
+   const toggleSection=(key:'details'|'tags'|'links')=>setOpen(o=>({...o,[key]:!o[key]}));
+  function patch(p:Partial<Title>){setTitle(t=>({...t,...p}));}
++ const autoName=useRef('');const live=useRef({sources,titles});live.current={sources,titles};
+  const [linkText,setLinkText]=useState('');const [linkNote,setLinkNote]=useState<{ok:boolean;text:string;dupe?:Title}>();
+  function fillFromLink(raw:string,pageTitle?:string) {
+   const guess=parseLink(raw,sources,pageTitle);
+   if(!guess){setLinkNote({ok:false,text:'That does not look like a web link. Paste the full address, starting with https://'});return;}
++  autoName.current=guess.name||autoName.current;
+   setTitle(t=>applyGuess(t,guess));
+   if(guess.chap!==undefined)setOpen(o=>({...o,links:true}));
+   if(guess.author)setOpen(o=>({...o,details:true}));
+@@ -47,7 +50,34 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
+   navigate({to:'/add',search:{},replace:true});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[]);
+-async function pasteTitle() {
++function receiveScript(p:ScriptPayload) {
++  const {sources:src,titles:all}=live.current;
++  const cleaned=p.name?cleanTitleText(p.name):undefined;
++  const guess=p.url?parseLink(p.url,src):undefined;
++  setTitle(t=>{
++   let n=guess?applyGuess(t,guess):t;
++   if(cleaned?.name&&(!n.name.trim()||n.name===autoName.current))n={...n,name:cleaned.name};
++   const author=p.author??cleaned?.author;
++   if(author&&!n.author)n={...n,author};
++   if(p.mature)n={...n,mature:true};
++   return n;
++  });
++  if(cleaned?.name)autoName.current=cleaned.name;
++  if(p.author||cleaned?.author)setOpen(o=>({...o,details:true}));
++  if(p.cover){const cover=p.cover;compressCover(cover).then(setImage).catch(()=>setImage(cover));}
++  const dupe=guess?findDuplicate(all,{...guess,name:cleaned?.name??guess.name}):undefined;
++  setLinkNote({ok:true,text:`Received from the Tomeki userscript: ${[cleaned?.name,p.cover?'cover':''].filter(Boolean).join(' · ')||'link'}. Check the details, then save.`,...(dupe?{dupe}:{})});
++ }
++ useEffect(()=>{
++  if(existing)return;
++  const onMessage=(e:MessageEvent)=>{const p=parseScriptMessage(e.data);if(p)receiveScript(p);};
++  window.addEventListener('message',onMessage);
++  // Tell the page that opened this tab (the userscript) that the form is ready for its data.
++  try{window.opener?.postMessage({type:READY_MESSAGE,v:1},'*');}catch{/* no opener */}
++  return()=>window.removeEventListener('message',onMessage);
++ // eslint-disable-next-line react-hooks/exhaustive-deps
++ },[]);
++ async function pasteTitle() {
+   try{
+    const text=(await navigator.clipboard.readText()).trim().split('\n')[0]??'';
+    if(!text){setLinkNote({ok:false,text:'The clipboard is empty. Copy the title from the page first, then try again.'});return;}
+@@ -110,6 +140,7 @@ async function pasteTitle() {
+   {!existing&&<section className="link-box" aria-label="Add from a link">
+    <div className="link-box-head"><Link2 size={18}/><div><strong>Add from a link</strong><span className="section-note">Paste a chapter or series link. Tomeki only reads the text of the link; nothing is fetched from the site.</span></div></div>
+    <div className="link-box-row"><input inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-label="Chapter or series link" placeholder="https://…" value={linkText} onChange={e=>setLinkText(e.target.value)} onPaste={e=>{const text=e.clipboardData.getData('text');if(!text)return;e.preventDefault();fillFromLink(text);}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(linkText.trim())fillFromLink(linkText);}}}/><Button type="button" variant="secondary" onClick={pasteLink}><ClipboardPaste/>Paste</Button><Button type="button" disabled={!linkText.trim()} onClick={()=>fillFromLink(linkText)}>Fill</Button></div>
++   <p className="section-note">On Firefox, Kiwi or desktop? <a className="underline" href="/tomeki.user.js">Install the userscript</a> to add a title with its cover in one tap from the manga page.</p>
+    {linkNote&&<p role="status" className={linkNote.ok?'success-note':'error-note'}>{linkNote.text}</p>}
+    {linkNote?.ok&&!title.name.trim()&&<Button type="button" variant="secondary" onClick={pasteTitle}><ClipboardPaste/>Paste title</Button>}
+    {linkNote?.dupe&&<p className="section-note">Already in your library: <Link to="/title/$id" params={{id:linkNote.dupe.id}} className="underline">{linkNote.dupe.name}</Link>. You can still add this one.</p>}
+diff --git a/src/lib/script-bridge.ts b/src/lib/script-bridge.ts
+new file mode 100644
+index 0000000..07eb895
+--- /dev/null
++++ b/src/lib/script-bridge.ts
+@@ -0,0 +1,31 @@
++import { safeUrl } from './library-types';
++
++/** Messages between the Tomeki userscript (on a manga page) and the Add form (in the tab it opens). */
++export const SCRIPT_MESSAGE = 'tomeki:add';
++export const READY_MESSAGE = 'tomeki:ready';
++
++export interface ScriptPayload { name?: string; author?: string; url?: string; cover?: string; mature?: boolean }
++
++const COVER = /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
++const MAX_COVER_CHARS = 900_000;
++
++/**
++ * Any page that holds a reference to this tab could send a message, so everything is checked
++ * and trimmed. It only pre-fills the form: nothing is saved until the person taps Save.
++ */
++export function parseScriptMessage(data: unknown): ScriptPayload | null {
++  if (!data || typeof data !== 'object') return null;
++  const d = data as Record<string, unknown>;
++  if (d['type'] !== SCRIPT_MESSAGE || d['v'] !== 1) return null;
++  const text = (key: string, max: number) => {
++    const v = d[key];
++    return typeof v === 'string' && v.trim() ? v.replace(/\s+/g, ' ').trim().slice(0, max) : undefined;
++  };
++  const out: ScriptPayload = {};
++  const name = text('name', 200); if (name) out.name = name;
++  const author = text('author', 120); if (author) out.author = author;
++  const url = safeUrl(text('url', 2000)); if (url) out.url = url;
++  const cover = d['cover']; if (typeof cover === 'string' && cover.length <= MAX_COVER_CHARS && COVER.test(cover)) out.cover = cover;
++  if (d['mature'] === true) out.mature = true;
++  return Object.keys(out).length ? out : null;
++}
+diff --git a/src/test/script-bridge.test.ts b/src/test/script-bridge.test.ts
+new file mode 100644
+index 0000000..3515d11
+--- /dev/null
++++ b/src/test/script-bridge.test.ts
+@@ -0,0 +1,30 @@
++import { describe, it, expect } from 'vitest';
++import { parseScriptMessage } from '@/lib/script-bridge';
++
++const tiny = 'data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==';
++const ok = (extra: Record<string, unknown>) => ({ type: 'tomeki:add', v: 1, ...extra });
++
++describe('script bridge', () => {
++  it('accepts a well-formed message and tidies the text', () => {
++    expect(parseScriptMessage(ok({ name: '  Rental   Okaa-san ', author: 'Chiyoda Ao', url: 'https://nhentai.net/g/571168/', cover: tiny, mature: true })))
++      .toEqual({ name: 'Rental Okaa-san', author: 'Chiyoda Ao', url: 'https://nhentai.net/g/571168/', cover: tiny, mature: true });
++  });
++  it('ignores other messages, versions and non-objects', () => {
++    expect(parseScriptMessage(null)).toBeNull();
++    expect(parseScriptMessage('hello')).toBeNull();
++    expect(parseScriptMessage({ type: 'other', v: 1, name: 'x' })).toBeNull();
++    expect(parseScriptMessage({ type: 'tomeki:add', v: 2, name: 'x' })).toBeNull();
++    expect(parseScriptMessage(ok({}))).toBeNull();
++  });
++  it('drops unsafe links and anything that is not a small raster image', () => {
++    expect(parseScriptMessage(ok({ name: 'A', url: 'javascript:alert(1)' }))).toEqual({ name: 'A' });
++    expect(parseScriptMessage(ok({ name: 'A', cover: 'data:image/svg+xml;base64,PHN2Zz4=' }))).toEqual({ name: 'A' });
++    expect(parseScriptMessage(ok({ name: 'A', cover: 'https://example.com/c.png' }))).toEqual({ name: 'A' });
++    expect(parseScriptMessage(ok({ name: 'A', cover: 'data:image/png;base64,' + 'A'.repeat(900_001) }))).toEqual({ name: 'A' });
++  });
++  it('caps long text and only trusts mature when it is exactly true', () => {
++    const out = parseScriptMessage(ok({ name: 'x'.repeat(500), mature: 'yes' }))!;
++    expect(out.name).toHaveLength(200);
++    expect(out.mature).toBeUndefined();
++  });
++});
+-- 
+2.43.0
+
