@@ -59,6 +59,10 @@ describe('parseLink', () => {
     expect(p('https://asurascans.com/comics/solo-leveling-3f1a2b9c/chapter/45', 'Just a moment...').name).toBe('Solo Leveling');
     expect(p('https://asurascans.com/comics/solo-leveling-3f1a2b9c/chapter/45', 'Totally Different Show').name).toBe('Solo Leveling');
   });
+  it('uses a title pasted together with the link, but not chatter around it', () => {
+    expect(p('Cute Doujin Title » nhentai: hentai doujinshi and manga\nhttps://nhentai.net/g/571168/')).toMatchObject({ siteId: 'nhentai', name: 'Cute Doujin Title', kind: 'series' });
+    expect(p('Check this out: https://nhentai.net/g/571168/').name).toBe('');
+  });
   it('returns nothing for text that is not a link', () => {
     expect(parseLink('hello there', initialSources)).toBeUndefined();
   });

@@ -33,8 +33,10 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
   if(guess.chap!==undefined)setOpen(o=>({...o,links:true}));
   const parts=[guess.sourceName??guess.host,guess.name||'no title found in the link',guess.chap!==undefined?`Chapter ${guess.chap}`:''].filter(Boolean);
   const dupe=findDuplicate(titles,guess);
-  setLinkNote({ok:true,text:`Filled from link: ${parts.join(' · ')}. Check the details, then save.`,...(dupe?{dupe}:{})});
+  const noTitle=!guess.name&&!title.name.trim();
+  setLinkNote({ok:true,text:noTitle?`Link saved from ${guess.sourceName??guess.host}. This address has no title in it (only a number), so type the title below. To skip typing: share the page from your browser to the installed Tomeki app, or paste the title and the link together.`:`Filled from link: ${parts.join(' · ')}. Check the details, then save.`,...(dupe?{dupe}:{})});
   setLinkText('');
+  if(noTitle)setTimeout(()=>{const el=document.querySelector<HTMLInputElement>('input[aria-label="Title"]');el?.scrollIntoView({block:'center'});el?.focus({preventScroll:true});},60);
  }
  useEffect(()=>{
   if(existing||!shared)return;

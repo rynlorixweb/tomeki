@@ -78,7 +78,7 @@ function titleFromHint(hint: string | undefined, sourceName: string | undefined,
   if (!hint) return '';
   let text = hint.trim();
   if (!text || BAD_PAGE_TITLE.test(text)) return '';
-  const parts = text.split(/\s+[-–—|·]\s+/).map(p => p.trim()).filter(Boolean);
+  const parts = text.split(/\s+[-–—|·»•]\s+/).map(p => p.trim()).filter(Boolean);
   const source = sourceName ? slug(sourceName) : '';
   const pick = parts.find(p => !source || !slug(p).includes(source)) ?? parts[0] ?? '';
   text = pick.replace(/^(?:read|watch)\s+/i, '').replace(/\s*(?:chapter|chap\.?|ch\.?|episode|ep\.?)\s*\d+(?:\.\d+)?.*$/i, '').replace(/\s+(?:online|raw|manga|manhwa)$/i, '').trim();
@@ -98,6 +98,11 @@ export function parseLink(raw: string, sources: Source[], pageTitle?: string): L
   const url = new URL(safe);
   const host = url.hostname.replace(/^www\./, '');
   const source = matchSource(host, sources);
+  // Text pasted next to the link counts as a page title only when it looks like one
+  // ("Some Title » Site" or mentions the site), so "Check this out:" is never used as a name.
+  const around = raw.replace(/https?:\/\/\S+/gi, ' ').replace(/\s+/g, ' ').trim();
+  const looksLikeTitle = !!around && (/\s[-–—|·»•]\s/.test(around) || (!!source && slug(around).includes(slug(source.name))));
+  if (!pageTitle && looksLikeTitle) pageTitle = around;
 
   const segments = url.pathname.split('/').filter(Boolean);
   const lower = segments.map(s => s.toLowerCase());
