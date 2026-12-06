@@ -48,3 +48,4 @@ Verified the supplied 17-title backup, 11 source relationships, and 17 identical
 - [x] Duplicate warning on Add/Edit (name, alternative titles, links)
 - [x] Statistics: chapters-per-week chart, best streak, weekly goal
 - [x] Install as an app: install button in Settings, offline use via service worker, iPhone home-screen tags
+- [x] Fixed backup import "skip duplicates" importing only a fraction of a big library: a website's front page (which many titles share) no longer counts as "the same title" in import, the Add-page duplicate warning, or pasted-link matching; only a specific page, the same ID, or the same name does

@@ -51,6 +51,17 @@ export function normalizeUrl(value?: string): string | undefined {
   return u.href;
  } catch { return undefined; }
 }
+/**
+ * A link that points at one specific page, in canonical form. A website's front page ("https://site.com/")
+ * is not specific: many titles can share it (the Add form fills it in from the chosen source),
+ * so it must never be used to decide that two titles are the same.
+ */
+export function specificUrl(value?: string): string | undefined {
+ const link = normalizeUrl(value);
+ if (!link) return undefined;
+ const u = new URL(link);
+ return u.pathname === '/' && !u.search ? undefined : link;
+}
 export function emptyTitle(): Title {
  const now = Date.now();
  return { id: crypto.randomUUID(), name:'', altNames:[], type:'manga', pubStatus:'ongoing', status:'plan', favorite:false, notes:'', tags:[], categories:[], mature:false, createdAt:now, updatedAt:now, history:[], progress:{chap:0,ts:now}, latest:{chap:0,ts:now}, chapterLinks:[] };

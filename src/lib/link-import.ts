@@ -1,5 +1,5 @@
 import { changeStatus } from './library-rules';
-import { safeUrl, type Source, type Title } from './library-types';
+import { safeUrl, specificUrl, type Source, type Title } from './library-types';
 
 /**
  * Turns a pasted or shared link into Add-form values. It only reads the text of the
@@ -183,7 +183,9 @@ const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** A title already in the library for this link (same address, or same name). */
 export function findDuplicate(titles: Title[], guess: LinkGuess): Title | undefined {
-  return titles.find(t => t.url === guess.url || (t.chapterLinks ?? []).some(l => l.url === guess.url) || (!!guess.name && norm(t.name) === norm(guess.name)));
+  // A website's front page is shared by many titles, so only a specific page counts as "the same address".
+  const sameAddress = !!specificUrl(guess.url);
+  return titles.find(t => (sameAddress && (t.url === guess.url || (t.chapterLinks ?? []).some(l => l.url === guess.url))) || (!!guess.name && norm(t.name) === norm(guess.name)));
 }
 
 /** Fills only what the link tells us, and never overwrites what is already typed. */
