@@ -1,11 +1,13 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { Menu, Globe, Plus, BarChart3, Settings, ArrowUpRight, ShieldCheck, X, Library, BookOpen, Sun, Moon } from 'lucide-react';
 import { applyTheme, getTheme, type Theme } from '@/lib/theme';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useLibrary } from './library-provider';
 import { QuickSearch } from './quick-search';
+import { WebsiteSuggest } from './website-suggest';
+import { websiteSuggestions } from '@/lib/search-rules';
 const nav=[{to:'/',label:'Home',status:''},{to:'/reading',label:'Reading',status:'reading'},{to:'/plan-to-read',label:'Plan to read',status:'plan'},{to:'/completed',label:'Completed',status:'completed'},{to:'/on-hold',label:'On hold',status:'on_hold'},{to:'/dropped',label:'Dropped',status:'dropped'}] as const;
 export function AppShell({children}:{children:ReactNode}) {
  const [menu,setMenu]=useState(false);const location=useLocation();const navigate=useNavigate();
@@ -13,6 +15,27 @@ export function AppShell({children}:{children:ReactNode}) {
  function toggleTheme(){const next:Theme=theme==='dark'?'light':'dark';applyTheme(next);setTheme(next);}
  const [query,setQuery]=useState('');const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const searchInput=useRef<HTMLInputElement>(null);
+ const searchForm=useRef<HTMLFormElement>(null);
+ const [suggestOpen,setSuggestOpen]=useState(false);const [activeIndex,setActiveIndex]=useState(-1);
+ const suggestions=useMemo(()=>websiteSuggestions(sources,settings.showMature,query),[sources,settings.showMature,query]);
+ const activeId=activeIndex>=0?suggestions[activeIndex]?.id:undefined;
+ // Tapping or clicking anywhere outside the search bar closes the website list.
+ useEffect(()=>{
+  if(!suggestOpen)return;
+  const outside=(e:Event)=>{if(!(e.target instanceof Node)||!searchForm.current?.contains(e.target))setSuggestOpen(false);};
+  document.addEventListener('pointerdown',outside);return()=>document.removeEventListener('pointerdown',outside);
+ },[suggestOpen]);
+ function searchKeys(e:React.KeyboardEvent<HTMLInputElement>){
+  if(e.key==='Escape'){if(suggestOpen){setSuggestOpen(false);setActiveIndex(-1);}else e.currentTarget.blur();return;}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   e.preventDefault();if(!suggestOpen){setSuggestOpen(true);return;}
+   const n=suggestions.length;if(!n)return;
+   setActiveIndex(i=>e.key==='ArrowDown'?(i+1)%n:(i<=0?n-1:i-1));return;
+  }
+  if(e.key==='Enter'&&suggestOpen&&activeIndex>=0&&suggestions[activeIndex]){
+   e.preventDefault();window.open(suggestions[activeIndex].url,'_blank','noopener,noreferrer');setSuggestOpen(false);setActiveIndex(-1);
+  }
+ }
  // "/" jumps to the search box, unless the person is already typing somewhere or a dialog is open.
  useEffect(()=>{
   function key(e:KeyboardEvent){
@@ -30,10 +53,11 @@ export function AppShell({children}:{children:ReactNode}) {
   <div className="app-top">
   <header className="app-header">
    <Link to="/" className="brand no-underline" aria-label="Tomeki home"><img src="/tomeki-mark.png" alt="" width={28} height={35} className="brand-mark"/><span>Tomeki</span></Link>
-   <form className="search-field" onSubmit={e=>{e.preventDefault();clearTimeout(timer.current);navigate({to:'/',search:{q:query}});}}>
-    <Globe size={20}/><input ref={searchInput} aria-label="Search library" aria-keyshortcuts="/" placeholder="Search your library" value={query} onChange={e=>{setQuery(e.target.value);go(e.target.value);}} onKeyDown={e=>{if(e.key==='Escape')e.currentTarget.blur();}}/>{!query&&<kbd className="search-kbd" aria-hidden="true">/</kbd>}
+   <form ref={searchForm} className="search-field" onSubmit={e=>{e.preventDefault();clearTimeout(timer.current);setSuggestOpen(false);navigate({to:'/',search:{q:query}});}}>
+    <Globe size={20}/><input ref={searchInput} role="combobox" aria-expanded={suggestOpen} aria-controls="website-suggest" aria-autocomplete="list" aria-activedescendant={activeId?`website-suggest-${activeId}`:undefined} aria-label="Search library" aria-keyshortcuts="/" placeholder="Search your library" value={query} onFocus={()=>setSuggestOpen(true)} onClick={()=>setSuggestOpen(true)} onChange={e=>{setQuery(e.target.value);setActiveIndex(-1);setSuggestOpen(true);go(e.target.value);}} onKeyDown={searchKeys}/>{!query&&<kbd className="search-kbd" aria-hidden="true">/</kbd>}
     {(query||search.q)&&<Button type="button" variant="ghost" size="icon" aria-label="Clear search" onClick={()=>{setQuery('');go('',true);}}><X/></Button>}
     <QuickSearch/>
+    {suggestOpen&&<WebsiteSuggest id="website-suggest" items={suggestions} query={query} activeId={activeId} onPick={()=>{setSuggestOpen(false);setActiveIndex(-1);}}/>}
    </form>
    <span className="device-label"><span className="device-dot"/>Stored on this device</span>
    <Button variant="ghost" size="icon" className="text-brand-accent header-theme" aria-label={theme==='dark'?'Switch to light theme':'Switch to dark theme'} onClick={toggleTheme}>{theme==='dark'?<Sun/>:<Moon/>}</Button>

@@ -13,6 +13,7 @@ import { needsBackupReminder,daysSinceBackup } from '@/lib/reading-stats';
 import { changeStatus } from '@/lib/library-rules';
 import { finishChapter,isFinalChapter,resumeTitles,startReading } from '@/lib/reading-flow';
 import { offerUndo } from '@/lib/undo';
+import { shortcutOrder } from '@/lib/search-rules';
 import { safeUrl,statusLabels,types,type Title } from '@/lib/library-types';
 import { toast } from 'sonner';
 export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
@@ -23,7 +24,6 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
  const scoped=useMemo(()=>scopeToSources(titles,sources),[titles,sources]);
  const onlySources=sources.filter(s=>s.focus===true);
  const found=useMemo(()=>filterTitles(scoped,{...filters,query},settings.showMature,status,sources),[scoped,filters,query,settings.showMature,status,sources]);
- const shortcutOrder=['mangafire','asura','hivetoons','thunder','drake','toongod','toonily2','nhentai','rolia','stonescape'];
  const visibleSources=sources.filter(s=>s.enabled&&(settings.showMature||!s.adult)).sort((a,b)=>{const ai=shortcutOrder.indexOf(a.id),bi=shortcutOrder.indexOf(b.id);return (ai<0?99:ai)-(bi<0?99:bi);});
  const resumable=useMemo(()=>resumeTitles(filterTitles(scoped,{...defaultFilters,query:''},settings.showMature,'reading',sources)),[scoped,settings.showMature,sources]);
  const coverHiddenFor=useCallback((t:Title)=>!!(t.mature||sources.find(s=>s.id===t.siteId)?.adult)&&settings.hideMatureCovers,[sources,settings.hideMatureCovers]);

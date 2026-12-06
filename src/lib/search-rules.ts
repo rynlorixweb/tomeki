@@ -38,3 +38,28 @@ export function sourceSearch(source: Source, query: string): { url: string; exte
  url.searchParams.set('q', `site:${host} ${term}`);
  return {url: url.href, externalSearch: true};
 }
+
+/** Order used for source shortcuts (Home strip, search suggestions); unknown sources go last. */
+export const shortcutOrder = ['mangafire','asura','hivetoons','thunder','drake','toongod','toonily2','nhentai','rolia','stonescape'];
+function hostOf(url: string) { const safe = safeUrl(url); return safe ? new URL(safe).hostname.replace(/^www\./, '') : ''; }
+
+export interface WebsiteSuggestion { id: string; source: Source; url: string; host: string; kind: 'open' | 'search'; externalSearch: boolean }
+/**
+ * Websites offered under the search bar. With nothing typed: every enabled site, to open.
+ * With text: sites whose name or address matches (to open) first, then "search this text on <site>" for each site.
+ */
+export function websiteSuggestions(sources: Source[], showMature: boolean, query: string): WebsiteSuggestion[] {
+ const term = normalize(query);
+ const shown = searchableSources(sources, showMature).sort((a, b) => {
+  const ai = shortcutOrder.indexOf(a.id), bi = shortcutOrder.indexOf(b.id);
+  return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
+ });
+ const open = (source: Source): WebsiteSuggestion => ({ id: `open:${source.id}`, source, url: safeUrl(source.url) as string, host: hostOf(source.url), kind: 'open', externalSearch: false });
+ if (!term) return shown.map(open);
+ const matches = shown.filter(s => normalize(s.name).includes(term) || hostOf(s.url).includes(term)).map(open);
+ const searches = shown.flatMap((source): WebsiteSuggestion[] => {
+  const found = sourceSearch(source, query);
+  return found ? [{ id: `search:${source.id}`, source, url: found.url, host: hostOf(source.url), kind: 'search', externalSearch: found.externalSearch }] : [];
+ });
+ return [...matches, ...searches];
+}
