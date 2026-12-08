@@ -38,10 +38,29 @@ export async function syncTags(titles:Title[],db=getDB()) {
   }
  }
 }
+function prepareImportCovers(backup:Backup,existingTitles:Title[],existingImages:ImageRecord[]) {
+ const stored=new Map(existingImages.map(image=>[image.ref,image.data]));
+ const existingRefs=new Set(existingTitles.map(t=>t.coverRef));
+ const occupied=new Set([...stored.keys(),...Object.keys(backup.imgs),...existingRefs,...backup.titles.map(t=>t.coverRef)]);
+ const remapped=new Map<string,string>();
+ const images=Object.entries(backup.imgs).map(([ref,data])=>{
+  if((stored.has(ref)||existingRefs.has(ref))&&stored.get(ref)!==data) {
+   const originalRef=ref;let suffix=1;
+   while(occupied.has(ref))ref=`${originalRef}:import:${suffix++}`;
+   occupied.add(ref);remapped.set(originalRef,ref);
+  }
+  return {ref,data};
+ });
+ const titles=backup.titles.map(t=>({...t,...(t.coverRef&&remapped.has(t.coverRef)?{coverRef:remapped.get(t.coverRef)}:{})}));
+ return {titles,images,remappedRefs:new Set(remapped.values())};
+}
 export async function importLibrary(backup:Backup,policy:DuplicatePolicy,replace=false,db=getDB()) {
  return db.transaction('rw',[db.titles,db.sources,db.images,db.settings,db.tags,db.snapshots,db.metadata],async()=>{
   await snapshot(replace?'Before replacement':'Before import',db);
-  const result=resolveTitles(backup.titles,replace?[]:await db.titles.toArray(),policy);
+  const existing=replace?[]:await db.titles.toArray();
+  const incoming=prepareImportCovers(backup,existing,replace?[]:await db.images.toArray());
+  const result=resolveTitles(incoming.titles,existing,policy);
+  const usedCovers=new Set(result.titles.map(t=>t.coverRef));
   if(replace){await db.titles.clear();await db.images.clear();await db.sources.clear();await db.tags.clear();}
   for (const tag of backup.tags??[]) {
    if(!await db.tags.where('name').equals(tag.name).first()) await db.tags.put(tag);
@@ -49,7 +68,8 @@ export async function importLibrary(backup:Backup,policy:DuplicatePolicy,replace
   await syncTags(result.titles,db);
   await db.titles.bulkPut(result.titles);
   await db.sources.bulkPut(backup.sources);
-  await db.images.bulkPut(Object.entries(backup.imgs).map(([ref,data])=>({ref,data})));
+  // Keep original blobs for other titles and Undo; only save remapped collisions that were accepted.
+  await db.images.bulkPut(incoming.images.filter(image=>!incoming.remappedRefs.has(image.ref)||usedCovers.has(image.ref)));
   const old=await db.settings.get('preferences');
   await db.settings.put({layout:'grid',density:'comfortable',showMature:true,hideMatureCovers:true,...old,...backup.settings,id:'preferences',lastImportAt:Date.now()});
   const {titles,sources,settings,imgs,tags,app,version,exportedAt,...extra}=backup;

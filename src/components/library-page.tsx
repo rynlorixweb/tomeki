@@ -8,7 +8,8 @@ import { SourceLogo } from './source-logo';
 import { TitleCard } from './title-card';
 import { ContinueStrip } from './continue-strip';
 import { activeFilterChips,defaultFilters,filterTitles,scopeToSources,sortLabels, type Filters } from '@/lib/library-rules';
-import { saveTitle,setSourceFocus,snapshot } from '@/lib/library-db';
+import { setSourceFocus,snapshot } from '@/lib/library-db';
+import { updateTitle,updateTitles } from '@/lib/library-updates';
 import { needsBackupReminder,daysSinceBackup } from '@/lib/reading-stats';
 import { changeStatus } from '@/lib/library-rules';
 import { finishChapter,isFinalChapter,resumeTitles,startReading } from '@/lib/reading-flow';
@@ -37,20 +38,17 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
  function stopSelecting(){setSelecting(false);setPicked([]);}
  async function batch(label:string,change:(t:typeof titles[number])=>typeof titles[number]){
   const chosen=titles.filter(t=>picked.includes(t.id));if(!chosen.length)return;
-  const before=chosen.map(t=>structuredClone(t));
-  try{await snapshot(`Before batch edit: ${label}`);for(const t of chosen)await saveTitle(change(t));offerUndo(`${label} · ${chosen.length} ${chosen.length===1?'title':'titles'}`,before);stopSelecting();}catch(e){toast.error(String(e));}
+  try{await snapshot(`Before batch edit: ${label}`);const results=await updateTitles(chosen.map(t=>t.id),change);offerUndo(`${label} · ${chosen.length} ${chosen.length===1?'title':'titles'}`,results.map(result=>result.before));stopSelecting();}catch(e){toast.error(String(e));}
  }
  const titlesRef=useRef(titles);useEffect(()=>{titlesRef.current=titles;},[titles]);
  const pendingRead=useRef<{id:string;chap:number}|null>(null);
  const continueReading=useCallback((t:Title,chap:number|null)=>{
   pendingRead.current=chap===null?null:{id:t.id,chap};
-  const started=startReading(t);if(started)saveTitle(started).catch(e=>toast.error(String(e)));
+  updateTitle(t.id,startReading).catch(e=>toast.error(String(e)));
  },[]);
  useEffect(()=>{
   async function markFinished(id:string,chap:number){
-   const current=titlesRef.current.find(t=>t.id===id);if(!current)return;
-   const before=structuredClone(current);
-   try{await saveTitle(finishChapter(current,chap));offerUndo(`Progress saved · Ch. ${chap}`,before);}catch(e){toast.error(e instanceof Error?e.message:String(e));}
+   try{const result=await updateTitle(id,current=>finishChapter(current,chap));if(result)offerUndo(`Progress saved · Ch. ${chap}`,result.before);}catch(e){toast.error(e instanceof Error?e.message:String(e));}
   }
   function back(){
    if(document.visibilityState!=='visible'||!pendingRead.current)return;

@@ -19,7 +19,7 @@ export function LibraryProvider({children}:{children:ReactNode}) {
   }).catch(e=>setState(s=>({...s,loading:false,error:`Device storage is unavailable: ${String(e)}`})));
   return()=>{active=false;sub?.unsubscribe();};
  },[]);
- async function updateSettings(patch:Partial<Settings>) { await getDB().settings.put({...state.settings,...patch,id:'preferences'}); }
+ async function updateSettings(patch:Partial<Settings>) { await getDB().settings.update('preferences',{...patch,id:'preferences'}); }
  return <LibraryContext.Provider value={{...state,draftName,setDraftName,updateSettings}}>{children}</LibraryContext.Provider>;
 }
 export function useLibrary(){return useContext(LibraryContext);}

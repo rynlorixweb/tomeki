@@ -4,7 +4,7 @@ import { Check, Heart, Play } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { Cover } from './cover';
-import { saveTitle } from '@/lib/library-db';
+import { updateTitle } from '@/lib/library-updates';
 import { readingProgress } from '@/lib/library-rules';
 import { readingTarget } from '@/lib/reading-flow';
 import { langFlags, type Title } from '@/lib/library-types';
@@ -169,7 +169,7 @@ export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCar
           variant="ghost"
           size="icon"
           aria-label={`${title.favorite ? 'Remove' : 'Add'} favorite ${title.name}`}
-          onClick={() => saveTitle({ ...title, favorite: !title.favorite }).catch(e => toast.error(String(e)))}
+          onClick={() => updateTitle(title.id, current => ({ ...current, favorite: !current.favorite })).catch(e => toast.error(String(e)))}
         >
           <Heart className={title.favorite ? 'fill-brand-accent text-brand-accent' : ''} />
         </Button>
