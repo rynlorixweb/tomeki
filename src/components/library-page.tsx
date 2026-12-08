@@ -41,21 +41,22 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
   try{await snapshot(`Before batch edit: ${label}`);const results=await updateTitles(chosen.map(t=>t.id),change);offerUndo(`${label} · ${chosen.length} ${chosen.length===1?'title':'titles'}`,results.map(result=>result.before));stopSelecting();}catch(e){toast.error(String(e));}
  }
  const titlesRef=useRef(titles);useEffect(()=>{titlesRef.current=titles;},[titles]);
- const pendingRead=useRef<{id:string;chap:number}|null>(null);
- const continueReading=useCallback((t:Title,chap:number|null)=>{
-  pendingRead.current=chap===null?null:{id:t.id,chap};
+ const pendingRead=useRef<{id:string;chap:number|null;chapterId?:string|undefined}|null>(null);
+ const continueReading=useCallback((t:Title,chap:number|null,chapterId?:string)=>{
+  pendingRead.current=chap===null&&!chapterId?null:{id:t.id,chap,chapterId};
   updateTitle(t.id,startReading).catch(e=>toast.error(String(e)));
  },[]);
  useEffect(()=>{
-  async function markFinished(id:string,chap:number){
-   try{const result=await updateTitle(id,current=>finishChapter(current,chap));if(result)offerUndo(`Progress saved · Ch. ${chap}`,result.before);}catch(e){toast.error(e instanceof Error?e.message:String(e));}
+  async function markFinished(id:string,chap:number|null,chapterId?:string){
+   try{const result=await updateTitle(id,current=>finishChapter(current,chap,Date.now(),chapterId));if(result)offerUndo('Chapter marked read',result.before);}catch(e){toast.error(e instanceof Error?e.message:String(e));}
   }
   function back(){
    if(document.visibilityState!=='visible'||!pendingRead.current)return;
-   const {id,chap}=pendingRead.current;pendingRead.current=null;
+   const {id,chap,chapterId}=pendingRead.current;pendingRead.current=null;
    const current=titlesRef.current.find(t=>t.id===id);if(!current)return;
-   const final=isFinalChapter(current,chap);
-   toast(final?`Finished final chapter ${chap}?`:`Finished chapter ${chap}?`,{duration:15000,action:{label:final?'Mark as Completed':'Mark read',onClick:()=>{void markFinished(id,chap);}}});
+   const final=chap!==null&&isFinalChapter(current,chap,chapterId);
+   const label=chapterId?current.chapterLinks?.find(row=>row.id===chapterId)?.label:undefined;
+   toast(final&&!chapterId?`Finished final chapter ${chap}?`:label?`Finished ${label}?`:`Finished chapter ${chap}?`,{duration:15000,action:{label:final?'Mark as Completed':'Mark read',onClick:()=>{void markFinished(id,chap,chapterId);}}});
   }
   document.addEventListener('visibilitychange',back);window.addEventListener('focus',back);
   return()=>{document.removeEventListener('visibilitychange',back);window.removeEventListener('focus',back);};

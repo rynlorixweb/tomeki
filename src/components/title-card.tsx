@@ -20,7 +20,7 @@ interface TitleCardProps {
   selecting: boolean;
   picked: boolean;
   onTogglePick: (id: string) => void;
-  onContinue: (title: Title, chap: number | null) => void;
+  onContinue: (title: Title, chap: number | null, chapterId?: string) => void;
 }
 
 export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCard, selecting, picked, onTogglePick, onContinue }: TitleCardProps) {
@@ -87,7 +87,7 @@ export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCar
         aria-label={`${hasRead ? 'Continue' : 'Start'} reading ${title.name}${target.chap !== null ? ` from chapter ${target.chap}` : ''}`}
         onClick={() => {
           setActive(false);
-          onContinue(title, target.chap);
+          onContinue(title, target.chap, target.chapterId);
         }}
       >
         <Play />

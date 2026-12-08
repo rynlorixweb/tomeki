@@ -1,9 +1,11 @@
+import type { ImportedReading } from './imported-reading';
+
 export const statuses = ['reading', 'plan', 'completed', 'on_hold', 'dropped', 'upcoming'] as const;
 export const statusLabels: Record<string, string> = { reading: 'Reading', plan: 'Plan to read', completed: 'Completed', on_hold: 'On hold', dropped: 'Dropped', upcoming: 'Upcoming' };
 export const types = ['manga', 'webtoon', 'manhwa', 'manhua', 'doujinshi', 'other'];
 export interface ChapterPoint { chap: number; ts: number; [key: string]: unknown }
-export interface HistoryPoint { ts: number; chap: number; kind: string; [key: string]: unknown }
-export interface ChapterLink { id: string; chap: number; url: string; lang?: string | undefined; label?: string | undefined; [key: string]: unknown }
+export interface HistoryPoint { ts: number; chap: number; kind: string; chapterId?: string | undefined; chapterLabel?: string | undefined; chapters?: number | undefined; [key: string]: unknown }
+export interface ChapterLink { id: string; chap: number; url?: string | undefined; lang?: string | undefined; label?: string | undefined; name?: string | undefined; read?: boolean | undefined; bookmarked?: boolean | undefined; readAt?: number | undefined; lastPageRead?: number | undefined; [key: string]: unknown }
 export interface Title {
  id: string; name: string; siteId?: string | undefined; altNames: string[]; author?: string | undefined;
  type: string; pubStatus: string; status: string; favorite: boolean; notes: string; lang?: string | undefined;
@@ -11,7 +13,7 @@ export interface Title {
  createdAt: number; updatedAt: number; history: HistoryPoint[];
  progress?: ChapterPoint | undefined; latest?: ChapterPoint | undefined; rating?: number | undefined; coverRef?: string | undefined; /** A cover shown straight from another website (imports from other apps); used only when there is no saved cover. */ coverUrl?: string | undefined;
  url?: string | undefined; lastReadAt?: number | undefined; startedAt?: number | undefined; completedAt?: number | undefined;
- releaseDate?: string | undefined; chapterLinks?: ChapterLink[] | undefined; [key: string]: unknown;
+ releaseDate?: string | undefined; chapterLinks?: ChapterLink[] | undefined; importedReading?: ImportedReading | undefined; [key: string]: unknown;
 }
 export interface Source { id: string; name: string; url: string; category: string; enabled: boolean; adult: boolean; builtin?: boolean | undefined; /** When on, the Library lists only titles saved with this site. */ focus?: boolean | undefined; [key: string]: unknown }
 export interface Tag { id: string; name: string }

@@ -8,7 +8,7 @@ import type { Title } from '@/lib/library-types';
 interface ContinueStripProps {
   titles: Title[];
   coverHidden: (title: Title) => boolean;
-  onContinue: (title: Title, chap: number | null) => void;
+  onContinue: (title: Title, chap: number | null, chapterId?: string) => void;
 }
 
 /** A row of the titles you read most recently; tapping one opens its next chapter. */
@@ -32,7 +32,7 @@ export function ContinueStrip({ titles, coverHidden, onContinue }: ContinueStrip
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`Continue ${title.name}${target.chap !== null ? ` from chapter ${target.chap}` : ''}`}
-              onClick={() => onContinue(title, target.chap)}
+              onClick={() => onContinue(title, target.chap, target.chapterId)}
             >
               <span className="continue-cover">
                 <Cover refId={title.coverRef} url={title.coverUrl} name={title.name} hidden={coverHidden(title)} />

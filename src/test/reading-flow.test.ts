@@ -34,7 +34,7 @@ describe('reading chapter boundaries', () => {
  });
  it('a fallback current-chapter link records that actual chapter, not the next', () => {
   const title = { ...nineteen(), progress: { chap: 12, ts: 0 }, chapterLinks: [{ id: '12', chap: 12, url: 'https://example.com/chapter-12' }] };
-  expect(readingTarget(title)).toEqual({ url: 'https://example.com/chapter-12', chap: 12 });
+  expect(readingTarget(title)).toEqual({ url: 'https://example.com/chapter-12', chap: 12, chapterId:'12' });
  });
  it('prefers the saved next chapter and preserves fractional chapters', () => {
   const title = { ...nineteen(), progress: { chap: 12, ts: 0 }, chapterLinks: [{ id: '13', chap: 13, url: 'https://example.com/chapter-13' }] };

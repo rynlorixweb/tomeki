@@ -3,6 +3,7 @@ import { deflateRawSync, gzipSync } from 'node:zlib';
 import { readExternalBackup, sniffBackup } from '@/lib/external-backup';
 import { parseBackup, resolveTitles } from '@/lib/library-rules';
 import { initialSources } from '@/lib/library-types';
+import { isFinalChapter, readingTarget } from '@/lib/reading-flow';
 
 // ---------- tiny builders for the two file formats ----------
 const varint = (n: number | bigint): number[] => { let v = BigInt(n); const out: number[] = []; do { let b = Number(v & 0x7fn); v >>= 7n; if (v) b |= 0x80; out.push(b); } while (v); return out; };
@@ -12,14 +13,15 @@ const vi = (no: number, n: number | bigint) => [...key(no, 0), ...varint(n)];
 const msg = (no: number, bytes: number[]) => [...key(no, 2), ...varint(bytes.length), ...bytes];
 const f32 = (no: number, x: number) => { const b = new Uint8Array(4); new DataView(b.buffer).setFloat32(0, x, true); return [...key(no, 5), ...b]; };
 
-interface MihonSpec { source: bigint; url: string; title: string; author?: string; artist?: string; genre?: string[]; status?: number; thumb?: string; added?: number; favorite?: boolean; categories?: number[]; chapters?: { read: boolean; num: number }[]; lastRead?: number }
+interface MihonSpec { source: bigint; url: string; title: string; author?: string; artist?: string; genre?: string[]; status?: number; thumb?: string; added?: number; favorite?: boolean; categories?: number[]; chapters?: { read: boolean; num: number; url?: string; name?: string; bookmark?: boolean; page?: number; scanlator?: string }[]; lastRead?: number; history?: { url: string; lastRead: number; duration?: number }[] }
 const mihonManga = (m: MihonSpec) => msg(1, [
   ...vi(1, m.source), ...str(2, m.url), ...str(3, m.title), ...(m.artist ? str(4, m.artist) : []), ...(m.author ? str(5, m.author) : []),
   ...(m.genre ?? []).flatMap(g => str(7, g)), ...vi(8, m.status ?? 0), ...(m.thumb ? str(9, m.thumb) : []), ...(m.added ? vi(13, m.added) : []),
-  ...(m.chapters ?? []).flatMap((c, i) => msg(16, [...str(1, `/c${i}`), ...vi(4, c.read ? 1 : 0), ...f32(9, c.num)])),
+  ...(m.chapters ?? []).flatMap((c, i) => msg(16, [...str(1, c.url ?? `/c${i}`), ...(c.name ? str(2, c.name) : []), ...(c.scanlator ? str(3, c.scanlator) : []), ...vi(4, c.read ? 1 : 0), ...vi(5, c.bookmark ? 1 : 0), ...vi(6, c.page ?? 0), ...f32(9, c.num)])),
   ...(m.categories ?? []).flatMap(c => vi(17, c)),
   ...(m.favorite === undefined ? [] : vi(100, m.favorite ? 1 : 0)),
   ...(m.lastRead ? msg(104, [...str(1, '/c1'), ...vi(2, m.lastRead)]) : []),
+  ...(m.history ?? []).flatMap(h => msg(104, [...str(1, h.url), ...vi(2, h.lastRead), ...vi(3, h.duration ?? 0)])),
 ]);
 const mihonFile = (manga: MihonSpec[], extra: number[] = []) => new Uint8Array(gzipSync(Buffer.from([
   ...manga.flatMap(mihonManga),
@@ -92,15 +94,110 @@ describe('Mihon / Tachiyomi backup (.tachibk)', () => {
     expect(r.notes.some(n => n.includes('not in your Sources'))).toBe(true);
     expect(r.notes.some(n => n.includes('relative paths'))).toBe(true);
   });
-  it('counts chapters when the app has no chapter numbers', async () => {
+  it('keeps unnumbered chapter states without treating their count as a chapter number', async () => {
     const t = (await readExternalBackup(file(), opts)).backup.titles[3]!;
-    expect(t.progress?.chap).toBe(2);
-    expect(t.latest?.chap).toBe(3);
+    expect(t.progress?.chap).toBe(0);
+    expect(t.latest?.chap).toBe(0);
+    expect(t.status).toBe('reading');
+    expect(t.chapterLinks?.filter(c => c.read)).toHaveLength(2);
+    expect(t.chapterLinks?.map(c => c.chap)).toEqual([-1, -1, -1]);
+    expect(readingTarget(t).chap).toBeNull();
+    expect(isFinalChapter({ ...t, pubStatus: 'completed' }, 1)).toBe(false);
+  });
+  it('does not infer completion while numbered chapters remain explicitly unread', async () => {
+    const make = (categories: number[] = []) => mihonFile([{
+      source: 77n, url: '/gap', title: 'Unread gap', status: 2, categories,
+      chapters: [{ num: 1, read: false }, { num: 2, read: true }],
+    }]);
+    const inferred = (await readExternalBackup(make(), opts)).backup.titles[0]!;
+    expect(inferred).toMatchObject({ status: 'reading', progress: { chap: 2 } });
+    expect(inferred.completedAt).toBeUndefined();
+    expect((await readExternalBackup(make([1]), opts)).backup.titles[0]?.status).toBe('completed');
+  });
+  it('keeps completed status and real last-read dates without inventing a completion date', async () => {
+    const dated = (await readExternalBackup(mihonFile([{
+      source: 77n, url: '/finished', title: 'Finished', status: 2,
+      chapters: chapters(2, 2), lastRead: NOW,
+    }]), opts)).backup.titles[0]!;
+    expect(dated).toMatchObject({ status: 'completed', lastReadAt: NOW });
+    expect(dated.completedAt).toBeUndefined();
+    expect(dated.history).toHaveLength(1);
+    const undated = (await readExternalBackup(file(), opts)).backup.titles[1]!;
+    expect(undated.status).toBe('completed');
+    expect(undated.completedAt).toBeUndefined();
+  });
+  it('keeps custom categories alongside the status, using category order rather than its database id', async () => {
+    const r = await readExternalBackup(mihonFile([
+      { source: 77n, url: '/categories', title: 'Shelves', categories: [0, 7, 7] },
+    ], msg(2, [...str(1, 'Weekend favourites'), ...vi(2, 7), ...vi(3, 42)])), opts);
+    expect(r.backup.titles[0]).toMatchObject({ status: 'reading', categories: ['Reading', 'Weekend favourites'] });
+  });
+  it('keeps individual chapter state and real dated history without filling gaps', async () => {
+    const r = await readExternalBackup(mihonFile([{
+      source: 2499283573021220255n, url: '/manga/state', title: 'Chapter state',
+      chapters: [
+        { num: 1, url: '/read/state/en/chapter-1', name: 'The beginning', read: true, page: 8 },
+        { num: 2.5, url: '/read/state/en/chapter-2.5', name: 'A detour', read: false, bookmark: true, page: 3, scanlator: 'Team A' },
+        { num: 2.5, url: 'https://other.example/read/2.5', name: 'Another translation', read: true },
+        { num: -1, url: '/read/state/extra', name: 'Extra', read: false },
+      ],
+      history: [
+        { url: '/read/state/en/chapter-1', lastRead: NOW, duration: 12000 },
+        { url: '/read/state/en/chapter-2.5', lastRead: NOW + 1000, duration: 4000 },
+        { url: '/removed-chapter', lastRead: NOW + 2000, duration: 300 },
+      ],
+    }]), opts);
+    const title = r.backup.titles[0]!;
+    const [one, partial, alternate, extra] = title.chapterLinks!;
+    expect(one).toMatchObject({ chap: 1, name: 'The beginning', url: 'https://mangafire.to/read/state/en/chapter-1', read: true, bookmarked: false, lastPageRead: 8, readAt: NOW });
+    expect(one!.label).toBeUndefined();
+    expect(partial).toMatchObject({ chap: 2.5, name: 'A detour', read: false, bookmarked: true, lastPageRead: 3, readAt: NOW + 1000, scanlator: 'Team A' });
+    expect(alternate).toMatchObject({ chap: 2.5, url: 'https://other.example/read/2.5', read: true, lastPageRead: 0 });
+    expect(alternate!['readAt']).toBeUndefined();
+    expect(extra).toMatchObject({ chap: -1, label: 'Extra', read: false });
+    expect(new Set(title.chapterLinks!.map(c => c.id)).size).toBe(4);
+    expect(title.history).toEqual([
+      { chap: 1, chapterId: one!.id, ts: NOW, kind: 'imported-history', duration: 12000 },
+      { chap: 2.5, chapterId: partial!.id, ts: NOW + 1000, kind: 'imported-history', duration: 4000 },
+    ]);
+    expect(title['importedReading']).toMatchObject({ source: 'mihon', history: [
+      { url: '/read/state/en/chapter-1', lastRead: NOW, readDuration: 12000, chapterId: one!.id },
+      { url: '/read/state/en/chapter-2.5', lastRead: NOW + 1000, readDuration: 4000, chapterId: partial!.id },
+      { url: '/removed-chapter', lastRead: NOW + 2000, readDuration: 300 },
+    ] });
+  });
+  it('keeps unlinked and undated chapters without inventing links, numbers or history', async () => {
+    const file = mihonFile([{
+      source: 77n, url: '/unknown', title: 'Unknown source',
+      chapters: [
+        { num: 7, url: '/chapter/seven', read: true },
+        { num: 9, url: 'https://known.example/nine', read: false, bookmark: true },
+        { num: -1, url: 'extension-only-id', name: 'Bonus', read: false },
+      ],
+      history: [{ url: '/chapter/seven', lastRead: 0 }],
+    }]);
+    const first = (await readExternalBackup(file, opts)).backup.titles[0]!;
+    const again = (await readExternalBackup(file, opts)).backup.titles[0]!;
+    expect(first.chapterLinks?.map(c => c.id)).toEqual(again.chapterLinks?.map(c => c.id));
+    expect(first.chapterLinks?.[0]).toMatchObject({ chap: 7, read: true, sourceUrl: '/chapter/seven' });
+    expect(first.chapterLinks?.[0]?.url).toBeUndefined();
+    expect(first.chapterLinks?.[0]?.['readAt']).toBeUndefined();
+    expect(first.chapterLinks?.[1]?.url).toBe('https://known.example/nine');
+    expect(first.chapterLinks?.[2]).toMatchObject({ chap: -1, label: 'Bonus', sourceUrl: 'extension-only-id' });
+    expect(first.chapterLinks?.[2]?.url).toBeUndefined();
+    expect(first.history).toEqual([]);
   });
   it('brings in titles that were only browsed when asked', async () => {
     const r = await readExternalBackup(file(), { ...opts, includeHistoryOnly: true });
     expect(r.backup.titles.map(t => t.name)).toContain('Just Browsed');
     expect(r.backup.titles).toHaveLength(5);
+  });
+  it('previews an all-unsaved backup so those titles can be opted into', async () => {
+    const file = mihonFile([{ source: 77n, url: '/unsaved', title: 'Only browsed', favorite: false, chapters: chapters(3, 1), lastRead: NOW }]);
+    const preview = await readExternalBackup(file, opts);
+    expect(preview).toMatchObject({ library: 0, historyOnly: 1, backup: { titles: [] } });
+    const selected = await readExternalBackup(file, { ...opts, includeHistoryOnly: true });
+    expect(selected.backup.titles.map(t => t.name)).toEqual(['Only browsed']);
   });
   it('treats a missing "favorite" flag as saved to the library', async () => {
     const r = await readExternalBackup(mihonFile([{ source: 77n, url: '/a', title: 'A' }]), opts);
@@ -167,11 +264,68 @@ describe('Kotatsu / Kuroha backup (.zip)', () => {
     const r = await readExternalBackup(zip(entries()), opts);
     expect(r.notes.some(n => n.includes('estimates'))).toBe(true);
   });
+  it('preserves every custom category and native saved position without fabricating chapter history', async () => {
+    const files = entries();
+    const favourites = JSON.parse(files['favourites.json']);
+    favourites.push({ manga_id: 1, category_id: 7, created_at: NOW, manga: manga(1, 'Solo Leveling') });
+    const r = await readExternalBackup(zip({ ...files,
+      'favourites.json': JSON.stringify(favourites),
+      'categories.json': JSON.stringify([{ category_id: 1, title: 'Reading' }, { category_id: 2, title: 'Dropped' }, { category_id: 7, title: 'Sunday reading' }]),
+      'bookmarks.json': JSON.stringify([{ manga: manga(1, 'Solo Leveling'), tags: [], bookmarks: [
+        { manga_id: 1, chapter_id: 500, page_id: 700, page: 2, scroll: 80, image_url: 'https://images.example/bookmark.jpg', created_at: NOW + 1000, percent: 0.1 },
+        { manga_id: 1, chapter_id: 500, page_id: 701, page: 5, scroll: 0, image_url: 'https://images.example/later.jpg', created_at: NOW + 2000, percent: 0.2 },
+      ] }]),
+    }), opts);
+    const title = r.backup.titles[0]!;
+    expect(r.library).toBe(3);
+    expect(title.categories).toEqual(['Reading', 'Sunday reading']);
+    expect(title.history).toEqual([]);
+    expect(title.chapterLinks).toEqual([]);
+    expect(title['importedReading']).toEqual({ source: 'kuroha',
+      position: { chapterId: '5', page: 3, scroll: 0, percent: 0.5, chapters: 100, createdAt: NOW, updatedAt: NOW + 9000 },
+      bookmarks: [
+        { chapterId: '500', pageId: '700', page: 2, scroll: 80, imageUrl: 'https://images.example/bookmark.jpg', createdAt: NOW + 1000, percent: 0.1 },
+        { chapterId: '500', pageId: '701', page: 5, scroll: 0, imageUrl: 'https://images.example/later.jpg', createdAt: NOW + 2000, percent: 0.2 },
+      ],
+    });
+  });
+  it('joins large opaque ids losslessly and leaves strings and ordinary numbers untouched', async () => {
+    const a = '9223372036854775806', b = '9223372036854775807';
+    const titleText = 'Text with \\"chapter_id\\": 9223372036854775807, and a backslash \\';
+    const rawManga = (id: string, title: string) => `{"id":${id},"title":${JSON.stringify(title)},"url":"/m/${id}","public_url":"https://mangafire.to/manga/${id}","source":"MANGAFIRE"}`;
+    const file = zip({
+      index: '[{"app_id":"app.kuroha"}]',
+      categories: '[{"category_id":9007199254740993,"title":"Custom"}]',
+      favourites: `[{"manga_id":${a},"category_id":9007199254740993,"manga":${rawManga(a, titleText)}},{"manga_id":${b},"manga":${rawManga(b, 'Second')}}]`,
+      history: `[{"manga_id":${a},"chapter_id":-9223372036854775807,"page":3,"scroll":9007199254740992,"updated_at":${NOW},"manga":${rawManga(a, titleText)}},{"manga_id":${b},"chapter_id":9223372036854775807,"page":7,"updated_at":${NOW + 1000},"manga":${rawManga(b, 'Second')}}]`,
+      bookmarks: `[{"manga":${rawManga(b, 'Second')},"tags":[],"bookmarks":[{"manga_id":${b},"chapter_id":9223372036854775807,"page_id":-9223372036854775808,"page":4,"image_url":"https://images.example/a.jpg","created_at":${NOW}}]}]`,
+    });
+    const r = await readExternalBackup(file, opts);
+    expect(r.library).toBe(2);
+    const [first, second] = r.backup.titles;
+    expect(first!.name).toBe(titleText);
+    expect(first!.categories).toEqual(['Custom']);
+    expect(first!['importedReading']).toMatchObject({ position: { chapterId: '-9223372036854775807', page: 3, scroll: 9007199254740992, updatedAt: NOW } });
+    expect(second!['importedReading']).toMatchObject({ position: { chapterId: b, page: 7 }, bookmarks: [{ chapterId: b, pageId: '-9223372036854775808', page: 4 }] });
+    expect(first!.id).not.toBe(second!.id);
+    expect((await readExternalBackup(file, opts)).backup.titles.map(t => t.id)).toEqual(r.backup.titles.map(t => t.id));
+  });
   it('skips titles that were only read, unless asked', async () => {
     expect((await readExternalBackup(zip(entries()), opts)).backup.titles.map(t => t.name)).not.toContain('Only Read');
     const withHistory = await readExternalBackup(zip(entries()), { ...opts, includeHistoryOnly: true });
     expect(withHistory.backup.titles.map(t => t.name)).toContain('Only Read');
     expect(withHistory.backup.titles.find(t => t.name === 'Only Read')).toMatchObject({ status: 'reading' });
+  });
+  it('offers bookmark-only titles as unsaved titles and keeps their page bookmarks', async () => {
+    const file = zip({ index: '[{"app_id":"app.kuroha"}]', bookmarks: JSON.stringify([{
+      manga: manga(18, 'Bookmarked only', { tags: [] }), tags: [{ title: 'Comedy' }],
+      bookmarks: [{ manga_id: 18, chapter_id: 200, page_id: 300, page: 0, created_at: NOW, image_url: 'https://images.example/page.jpg' }],
+    }]) });
+    const preview = await readExternalBackup(file, opts);
+    expect(preview).toMatchObject({ library: 0, historyOnly: 1, backup: { titles: [] } });
+    const selected = (await readExternalBackup(file, { ...opts, includeHistoryOnly: true })).backup.titles[0]!;
+    expect(selected).toMatchObject({ name: 'Bookmarked only', tags: ['Comedy'], history: [], chapterLinks: [] });
+    expect(selected['importedReading']).toEqual({ source: 'kuroha', bookmarks: [{ chapterId: '200', pageId: '300', page: 0, createdAt: NOW, imageUrl: 'https://images.example/page.jpg' }] });
   });
   it('reads stored (uncompressed) entries and entries inside a folder', async () => {
     const nested = Object.fromEntries(Object.entries(entries()).map(([n, c]) => [`backup/${n}`, c]));
@@ -192,6 +346,7 @@ describe('Kotatsu / Kuroha backup (.zip)', () => {
   it('rejects empty or damaged ZIP files with a clear message', async () => {
     await expect(readExternalBackup(zip({ 'favourites.json': '[]', 'history.json': '[]' }), opts)).rejects.toThrow(/No titles were found/);
     await expect(readExternalBackup(zip({ 'favourites.json': '{not json' }), opts)).rejects.toThrow(/damaged/);
+    await expect(readExternalBackup(zip({ 'favourites.json': '[{"manga_id":01,"manga":{}}]' }), opts)).rejects.toThrow(/damaged/);
     await expect(readExternalBackup(new Uint8Array([0x50, 0x4b, 3, 4, 1, 2, 3]), opts)).rejects.toThrow(/damaged or incomplete/);
   });
   it('refuses anything else', async () => {

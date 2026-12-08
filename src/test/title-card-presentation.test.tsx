@@ -61,7 +61,7 @@ describe("catalogue card presentation", () => {
       fireEvent.click(link);
     }
     expect(onContinue).toHaveBeenCalledTimes(links.length);
-    expect(onContinue).toHaveBeenLastCalledWith(record, 4);
+    expect(onContinue).toHaveBeenLastCalledWith(record, 4, "chapter-4");
   });
 
   it.each([
@@ -76,7 +76,7 @@ describe("catalogue card presentation", () => {
     const link = screen.getAllByRole("link", { name: `${label} reading A title` })[0]!;
     expect(link).toHaveAttribute("href", record.url);
     fireEvent.click(link);
-    expect(onContinue).toHaveBeenCalledWith(record, null);
+    expect(onContinue).toHaveBeenCalledWith(record, null, undefined);
   });
 
   it("uses the highest known chapter for progress, including saved chapter links", () => {

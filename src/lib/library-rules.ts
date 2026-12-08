@@ -1,4 +1,7 @@
 import { specificUrl, statusLabels, type Backup, type Title, type Source } from './library-types';
+import { normalizeImportedChapterLinks } from './chapter-validation';
+import { normalizeImportedReading } from './imported-reading';
+import { hasUnreadNumberedChapters, isNumberedChapter, reopenUnreadTitle } from './chapter-rules';
 export type DuplicatePolicy = 'skip' | 'update' | 'separate';
 export interface ImportPreview { backup: Backup; warnings: string[]; duplicates: number; detected: number; rejected: number }
 function record(value: unknown): value is Record<string, unknown> { return !!value && typeof value === 'object' && !Array.isArray(value); }
@@ -35,9 +38,12 @@ export function parseBackup(text: string, existing: Title[] = []): ImportPreview
   const history=item['history'];
   const validHistory=(h:unknown)=>record(h)&&timestamp(h['ts'])&&chapter(h['chap'])&&typeof h['kind']==='string';
   if(history!==undefined&&(!Array.isArray(history)||!history.every(validHistory))){t.history=(Array.isArray(history)?history.filter(validHistory):[]) as Title['history'];retain('history');}
-  const links=item['chapterLinks'];
-  const validLink=(l:unknown)=>record(l)&&typeof l['id']==='string'&&typeof l['url']==='string'&&(chapter(l['chap'])||(l['chap']===-1&&typeof l['label']==='string'&&!!l['label'].trim()))&&['label','lang'].every(field=>l[field]===undefined||typeof l[field]==='string');
-  if(links!==undefined&&(!Array.isArray(links)||!links.every(validLink))){t.chapterLinks=(Array.isArray(links)?links.filter(validLink):[]) as Title['chapterLinks'];retain('chapterLinks');}
+  const links=normalizeImportedChapterLinks(item['chapterLinks']);
+  t.chapterLinks=links.chapterLinks;
+  if(links.malformed)retain('chapterLinks');
+  const importedReading=normalizeImportedReading(item['importedReading']);
+  if(importedReading.reading!==undefined)t.importedReading=importedReading.reading;else delete t.importedReading;
+  if(importedReading.malformed)retain('importedReading');
   for(const field of ['author','releaseDate','lang','url','siteId','coverRef','coverUrl'] as const) {
    if(item[field]!==undefined&&typeof item[field]!=='string'){delete t[field];retain(field);}
   }
@@ -102,7 +108,10 @@ export function changeProgress(title: Title, chap: number, now = Date.now()): Ti
  if (!Number.isFinite(chap) || chap<0) throw new Error('Chapter must be a number of zero or greater.');
  const limit = knownChapterLimit(title);
  if (limit !== undefined && chap > limit) throw new Error(`This title only has ${limit} known chapters. Update its latest chapter before saving a higher number.`);
- return {...title,progress:{...title.progress,chap,ts:now},lastReadAt:now,startedAt:title.startedAt??now,updatedAt:now,history:[...title.history,{ts:now,chap,kind:chap < (title.progress?.chap??0)?'adjust':'read'}]};
+ const current = title.progress?.chap ?? 0;
+ const explicitStates = title.chapterLinks?.some(chapter => typeof chapter.read === 'boolean');
+ const chapterLinks = title.chapterLinks?.map(chapter => isNumberedChapter(chapter) ? {...chapter,read:chap>0&&chapter.chap<=chap} : chapter);
+ return reopenUnreadTitle({...title,...(chapterLinks?{chapterLinks}:{}),progress:{...title.progress,chap,ts:now},lastReadAt:now,startedAt:title.startedAt??now,updatedAt:now,history:[...title.history,{ts:now,chap,kind:chap < current?'adjust':'read',...(explicitStates?{chapters:Math.max(0,chap-current)}:{})}]});
 }
 export function changeStatus(title: Title, status: string, now = Date.now()): Title {
  return {...title,status,updatedAt:now,...(status==='completed'?{completedAt:now}:{}),...(status==='reading'&&!title.startedAt?{startedAt:now}: {})};
@@ -132,7 +141,7 @@ export function readingProgress(title: Title) {
  const read = Math.max(0, title.progress?.chap ?? 0);
  const total = knownChapterLimit(title) ?? 0;
  const ratio = total > 0 ? Math.min(1, read / total) : 0;
- const caughtUp = total > 0 && read >= total;
+ const caughtUp = total > 0 && read >= total && !hasUnreadNumberedChapters(title);
  // The colour a progress bar gets: finished/caught up, paused, dropped, not started, or in progress.
  const tone = title.status === 'dropped' ? 'dropped' : title.status === 'on_hold' ? 'hold' : title.status === 'completed' || caughtUp ? 'done' : title.status === 'plan' ? 'plan' : 'reading';
  return { read, total, ratio, caughtUp, tone };

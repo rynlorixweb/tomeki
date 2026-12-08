@@ -1,4 +1,5 @@
-import { emptyTitle, safeUrl, types, type Backup, type Source, type Title } from './library-types';
+import { emptyTitle, safeUrl, types, type Backup, type ChapterLink, type HistoryPoint, type Source, type Title } from './library-types';
+import { importedReadingOf, type ImportedHistory, type ImportedPageBookmark, type ImportedPosition, type ImportedReading } from './imported-reading';
 
 /**
  * Turns backups from other manga apps into a normal Tomeki backup, so the usual preview, duplicate options,
@@ -14,7 +15,7 @@ export interface ExternalImport {
   backup: Backup;
   /** Titles saved in the other app's library. */
   library: number;
-  /** Titles that were only opened/read, never saved to a library (imported only when asked). */
+  /** Unsaved titles found in reading history or bookmarks (imported only when asked). */
   historyOnly: number;
   notes: string[];
 }
@@ -83,6 +84,7 @@ async function unzip(bytes: Uint8Array, wanted: (name: string) => boolean = () =
 
 const plain = (value: string) => value.toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, '');
 const asText = (b: Uint8Array) => new TextDecoder().decode(b);
+const validReadDate = (value: number) => Number.isFinite(value) && value > 0 && value <= 8.64e15;
 
 /** A stable id so importing the same file twice recognises the titles it already added. */
 function stableId(kind: string, key: string) {
@@ -127,6 +129,7 @@ interface Draft {
   idKey: string; name: string; altNames?: string[]; author?: string | undefined; url?: string | undefined; coverUrl?: string | undefined;
   source?: Source | undefined; sourceLabel: string; tags: string[]; mature: boolean; pubStatus: string;
   read: number; latest: number; shelves: string[]; addedAt?: number | undefined; lastReadAt?: number | undefined;
+  chapterLinks?: ChapterLink[]; history?: HistoryPoint[]; importedReading?: ImportedReading;
 }
 
 function toTitle(kind: string, d: Draft): Title {
@@ -135,7 +138,9 @@ function toTitle(kind: string, d: Draft): Title {
   const lastReadAt = d.lastReadAt && d.lastReadAt > 0 ? d.lastReadAt : undefined;
   const read = Math.max(0, d.read), latest = Math.max(d.latest, read);
   let status = d.shelves.map(statusFromShelf).find(Boolean);
-  if (!status) status = latest > 0 && read >= latest && d.pubStatus === 'completed' ? 'completed' : read > 0 ? 'reading' : 'plan';
+  const unread = d.chapterLinks?.some(chapter => chapter.chap >= 0 && !chapter.label && chapter.read === false);
+  const hasRead = read > 0 || d.chapterLinks?.some(chapter => chapter.read || (chapter.lastPageRead ?? 0) > 0 || (chapter.readAt ?? 0) > 0);
+  if (!status) status = latest > 0 && read >= latest && d.pubStatus === 'completed' && !unread ? 'completed' : hasRead ? 'reading' : 'plan';
   const t: Title = {
     ...emptyTitle(),
     id: stableId(kind, d.idKey),
@@ -145,10 +150,12 @@ function toTitle(kind: string, d: Draft): Title {
     pubStatus: d.pubStatus,
     status,
     tags: [...new Set(d.tags.map(x => x.trim()).filter(Boolean))],
+    categories: [...new Set(d.shelves.map(x => x.trim()).filter(Boolean))],
     mature: d.mature,
     createdAt,
     updatedAt: lastReadAt ?? createdAt,
-    history: [],
+    history: d.history ?? [],
+    chapterLinks: d.chapterLinks ?? [],
   };
   if (d.author) t.author = d.author;
   if (d.source) t.siteId = d.source.id;
@@ -159,7 +166,7 @@ function toTitle(kind: string, d: Draft): Title {
   if (read > 0) t.progress = { chap: read, ts: lastReadAt ?? createdAt };
   if (latest > 0) t.latest = { chap: latest, ts: lastReadAt ?? createdAt };
   if (lastReadAt) t.lastReadAt = lastReadAt;
-  if (status === 'completed') t.completedAt = lastReadAt ?? createdAt;
+  if (d.importedReading) t['importedReading'] = d.importedReading;
   if (!d.source && d.sourceLabel) t.notes = `Imported from ${kind === 'mihon' ? 'Mihon' : 'Kotatsu/Kuroha'} · source: ${d.sourceLabel}`;
   return t;
 }
@@ -169,7 +176,7 @@ const many = (n: number, one: string, other: string) => (n === 1 ? one : other);
 function assemble(label: string, kind: string, drafts: Draft[], libraryCount: number, historyOnly: number, options: Options, notes: string[]): ExternalImport {
   const seen = new Set<string>();
   const titles = drafts.filter(d => d.name.trim()).map(d => toTitle(kind, d)).filter(t => !seen.has(t.id) && !!seen.add(t.id));
-  if (!titles.length) throw new Error(`No titles were found in this ${label} backup${historyOnly ? '. It only has reading history; tick "also import titles you only read" to bring those in' : ''}.`);
+  if (!titles.length && !(libraryCount === 0 && historyOnly > 0 && !options.includeHistoryOnly)) throw new Error(`No titles were found in this ${label} backup.`);
   const backup: Backup = {
     app: 'tomeki', version: 1, exportedAt: new Date().toISOString(), titles,
     // Current sources are passed through so "Replace library" does not wipe the Sources page.
@@ -209,14 +216,18 @@ function* fieldsOf(b: Uint8Array): Generator<RawField> {
 }
 const float32 = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, 4).getFloat32(0, true);
 
+interface MihonChapter {
+  url: string; name: string; number: number; read: boolean; bookmark: boolean; lastPageRead: number;
+  scanlator?: string; dateFetch?: number; dateUpload?: number; sourceOrder?: number;
+}
 interface MihonManga {
   source: string; url: string; title: string; artist: string; author: string; genre: string[]; status: number; thumbnail: string;
-  addedAt: number; favorite: boolean; categories: number[]; chapters: { read: boolean; number: number }[]; lastRead: number;
+  addedAt: number; favorite: boolean; categories: number[]; chapters: MihonChapter[]; history: ImportedHistory[]; lastRead: number;
 }
 interface MihonBackup { manga: MihonManga[]; categories: Map<number, string>; sources: Map<string, string> }
 
 function parseMihonManga(b: Uint8Array): MihonManga {
-  const m: MihonManga = { source: '0', url: '', title: '', artist: '', author: '', genre: [], status: 0, thumbnail: '', addedAt: 0, favorite: true, categories: [], chapters: [], lastRead: 0 };
+  const m: MihonManga = { source: '0', url: '', title: '', artist: '', author: '', genre: [], status: 0, thumbnail: '', addedAt: 0, favorite: true, categories: [], chapters: [], history: [], lastRead: 0 };
   for (const f of fieldsOf(b)) {
     switch (f.no) {
       case 1: m.source = f.num.toString(); break;
@@ -231,12 +242,36 @@ function parseMihonManga(b: Uint8Array): MihonManga {
       case 17: if (f.wire === 2) { for (const x of packedVarints(f.bytes)) m.categories.push(x); } else m.categories.push(Number(f.num)); break;
       case 100: m.favorite = f.num !== 0n; break;
       case 16: {
-        let read = false, number = -1;
-        for (const c of fieldsOf(f.bytes)) { if (c.no === 4) read = c.num !== 0n; else if (c.no === 9 && c.wire === 5) number = float32(c.bytes); }
-        m.chapters.push({ read, number });
+        const chapter: MihonChapter = { url: '', name: '', number: 0, read: false, bookmark: false, lastPageRead: 0 };
+        for (const c of fieldsOf(f.bytes)) {
+          switch (c.no) {
+            case 1: chapter.url = asText(c.bytes); break;
+            case 2: chapter.name = asText(c.bytes); break;
+            case 3: chapter.scanlator = asText(c.bytes); break;
+            case 4: chapter.read = c.num !== 0n; break;
+            case 5: chapter.bookmark = c.num !== 0n; break;
+            case 6: chapter.lastPageRead = Number(c.num); break;
+            case 7: chapter.dateFetch = Number(c.num); break;
+            case 8: chapter.dateUpload = Number(c.num); break;
+            case 9: if (c.wire === 5) chapter.number = float32(c.bytes); break;
+            case 10: chapter.sourceOrder = Number(c.num); break;
+            default: break;
+          }
+        }
+        m.chapters.push(chapter);
         break;
       }
-      case 104: for (const h of fieldsOf(f.bytes)) if (h.no === 2) m.lastRead = Math.max(m.lastRead, Number(h.num)); break;
+      case 104: {
+        const history: ImportedHistory = { url: '', lastRead: 0 };
+        for (const h of fieldsOf(f.bytes)) {
+          if (h.no === 1) history.url = asText(h.bytes);
+          else if (h.no === 2) history.lastRead = Number(h.num);
+          else if (h.no === 3) history.readDuration = Number(h.num);
+        }
+        m.history.push(history);
+        if (validReadDate(history.lastRead)) m.lastRead = Math.max(m.lastRead, history.lastRead);
+        break;
+      }
       default: break;
     }
   }
@@ -273,6 +308,58 @@ function parseMihon(bytes: Uint8Array): MihonBackup {
 
 const MIHON_STATUS: Record<number, string> = { 1: 'ongoing', 2: 'completed', 3: 'ongoing', 4: 'completed', 5: 'cancelled', 6: 'hiatus' };
 
+function chapterUrl(path: string, source?: Source): string | undefined {
+  const absolute = safeUrl(path);
+  if (absolute) return absolute;
+  // Extension keys need not be website paths. Only resolve an explicit root path on a known source.
+  const base = safeUrl(source?.url);
+  if (!base || !path.startsWith('/') || path.startsWith('//')) return undefined;
+  try {
+    const url = new URL(path, base);
+    return url.origin === new URL(base).origin ? safeUrl(url.href) : undefined;
+  } catch { return undefined; }
+}
+
+function mihonReading(m: MihonManga, source: Source | undefined): Pick<Draft, 'chapterLinks' | 'history' | 'importedReading'> {
+  const ids = new Map<string, number>();
+  const chapterLinks: ChapterLink[] = m.chapters.map((chapter, index) => {
+    const key = `${m.source}|${m.url}|${chapter.url || `${chapter.name}|${chapter.number}|${chapter.sourceOrder ?? index}`}`;
+    const baseId = stableId('mihon-chapter', key), occurrence = ids.get(baseId) ?? 0;
+    ids.set(baseId, occurrence + 1);
+    const numbered = Number.isFinite(chapter.number) && chapter.number >= 0;
+    const link: ChapterLink = {
+      id: occurrence ? `${baseId}-${occurrence}` : baseId,
+      chap: numbered ? chapter.number : -1,
+      read: chapter.read,
+      bookmarked: chapter.bookmark,
+      sourceUrl: chapter.url,
+    };
+    if (chapter.name) link.name = chapter.name;
+    if (!numbered) link.label = chapter.name || 'Unnumbered chapter';
+    const url = chapterUrl(chapter.url, source);
+    if (url) link.url = url;
+    if (Number.isSafeInteger(chapter.lastPageRead) && chapter.lastPageRead >= 0) link.lastPageRead = chapter.lastPageRead;
+    for (const key of ['scanlator', 'dateFetch', 'dateUpload', 'sourceOrder'] as const) if (chapter[key] !== undefined) link[key] = chapter[key];
+    return link;
+  });
+  const byUrl = new Map<string, ChapterLink>();
+  for (const link of chapterLinks) if (typeof link['sourceUrl'] === 'string' && link['sourceUrl'] && !byUrl.has(link['sourceUrl'])) byUrl.set(link['sourceUrl'], link);
+  const history: HistoryPoint[] = [];
+  const sourceHistory = m.history.map(entry => {
+    const link = byUrl.get(entry.url);
+    const dated = validReadDate(entry.lastRead);
+    if (link && dated) link.readAt = Math.max(link.readAt ?? 0, entry.lastRead);
+    // A real last-opened date is useful history, but does not prove completion or missing reads.
+    if (link && link.chap >= 0 && dated) {
+      history.push({ chap: link.chap, chapterId: link.id, ts: entry.lastRead, kind: 'imported-history', ...(entry.readDuration !== undefined ? { duration: entry.readDuration } : {}) });
+      return { ...entry, chapterId: link.id };
+    }
+    return { ...entry };
+  });
+  history.sort((a, b) => a.ts - b.ts);
+  return { chapterLinks, history, importedReading: { source: 'mihon', history: sourceHistory } };
+}
+
 function mihonImport(backup: MihonBackup, options: Options): ExternalImport {
   const notes: string[] = [];
   let relative = 0, unmatched = 0;
@@ -286,14 +373,15 @@ function mihonImport(backup: MihonBackup, options: Options): ExternalImport {
     if (safeUrl(m.url)) url = m.url;
     else if (source && m.url) { try { url = new URL(m.url, source.url).href; relative++; } catch { /* leave without a link */ } }
     if (!source) unmatched++;
-    const numbers = m.chapters.map(c => c.number).filter(n => n >= 0);
-    const readNumbers = m.chapters.filter(c => c.read).map(c => c.number).filter(n => n >= 0);
-    const read = readNumbers.length ? Math.max(...readNumbers) : numbers.length ? 0 : m.chapters.filter(c => c.read).length;
-    const latest = numbers.length ? Math.max(...numbers) : m.chapters.length;
+    const numbers = m.chapters.map(c => c.number).filter(n => Number.isFinite(n) && n >= 0);
+    const readNumbers = m.chapters.filter(c => c.read).map(c => c.number).filter(n => Number.isFinite(n) && n >= 0);
+    const read = readNumbers.length ? Math.max(...readNumbers) : 0;
+    const latest = numbers.length ? Math.max(...numbers) : 0;
     return {
       idKey: `${m.source}|${m.url}`, name: m.title, author: [m.author, m.artist].filter((x, i, a) => x && a.indexOf(x) === i).join(', ') || undefined,
       url, coverUrl: m.thumbnail, source, sourceLabel: sourceName, tags: m.genre, mature: false, pubStatus: MIHON_STATUS[m.status] ?? 'unknown',
       read, latest, shelves: m.categories.map(c => backup.categories.get(c)).filter((x): x is string => !!x), addedAt: m.addedAt, lastReadAt: m.lastRead,
+      ...mihonReading(m, source && plain(source.name) === plain(sourceName) ? source : undefined),
     };
   });
   if (relative) notes.push(many(relative, "1 link was built from a Mihon relative path. Open it to check it.", `${relative} links were built from Mihon's relative paths. Open a few to check them.`));
@@ -303,54 +391,108 @@ function mihonImport(backup: MihonBackup, options: Options): ExternalImport {
 
 // ---------- Kotatsu / Kuroha (zip of JSON) ----------
 
-interface KManga { id?: number; title?: string; alt_title?: string | null; url?: string; public_url?: string; nsfw?: boolean; content_rating?: string | null; cover_url?: string; large_cover_url?: string | null; state?: string | null; author?: string | null; source?: string; tags?: { title?: string }[] }
-interface KFavourite { manga_id?: number; category_id?: number; created_at?: number; manga?: KManga }
-interface KHistory { manga_id?: number; created_at?: number; updated_at?: number; percent?: number; chapters?: number; manga?: KManga }
-interface KCategory { category_id?: number; title?: string }
+type KId = number | string;
+interface KManga { id?: KId; title?: string; alt_title?: string | null; url?: string; public_url?: string; nsfw?: boolean; content_rating?: string | null; cover_url?: string; large_cover_url?: string | null; state?: string | null; author?: string | null; source?: string; tags?: { title?: string }[] }
+interface KFavourite { manga_id?: KId; category_id?: KId; created_at?: number; manga?: KManga }
+interface KHistory { manga_id?: KId; chapter_id?: KId; page?: number; scroll?: number; created_at?: number; updated_at?: number; percent?: number; chapters?: number; manga?: KManga }
+interface KCategory { category_id?: KId; title?: string }
+interface KBookmark { manga_id?: KId; chapter_id?: KId; page_id?: KId; page?: number; scroll?: number; image_url?: string; created_at?: number; percent?: number }
+interface KBookmarkGroup { manga?: KManga; tags?: { title?: string }[]; bookmarks?: KBookmark[] }
 
 const KOTATSU_STATE: Record<string, string> = { ONGOING: 'ongoing', FINISHED: 'completed', ABANDONED: 'cancelled', PAUSED: 'hiatus', UPCOMING: 'upcoming' };
-const ENTRY_NAMES = new Set(['index', 'favourites', 'history', 'categories']);
+const ENTRY_NAMES = new Set(['index', 'favourites', 'history', 'categories', 'bookmarks']);
 const entryName = (path: string) => path.replace(/\\/g, '/').split('/').pop()!.replace(/\.json$/i, '').toLowerCase();
+
+const opaqueId = (value: KId | undefined): string | undefined => typeof value === 'string' && value ? value : typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : undefined;
+const ID_FIELDS = new Set(['id', 'manga_id', 'chapter_id', 'page_id', 'category_id']);
+
+/** Kotlin Long IDs can exceed JavaScript's integer precision. Tokenize outside strings before parsing. */
+function parseArchiveJson(bytes: Uint8Array): unknown {
+  let property: string | undefined, afterColon = false;
+  const text = asText(bytes).replace(/"(?:\\[\s\S]|[^"\\])*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|[{}[\]:,]/g, token => {
+    if (token.startsWith('"')) { property = JSON.parse(token) as string; afterColon = false; return token; }
+    if (token === ':') { afterColon = true; return token; }
+    const preserve = afterColon && property !== undefined && ID_FIELDS.has(property) && /^-?\d+$/.test(token) && !Number.isSafeInteger(Number(token));
+    property = undefined; afterColon = false;
+    return preserve ? JSON.stringify(token) : token;
+  });
+  return JSON.parse(text) as unknown;
+}
 
 function jsonArray<T>(files: Map<string, Uint8Array>, name: string): T[] {
   const entry = [...files].find(([path]) => entryName(path) === name)?.[1];
   if (!entry) return [];
   try {
-    const value: unknown = JSON.parse(asText(entry));
+    const value = parseArchiveJson(entry);
     return Array.isArray(value) ? (value as T[]) : [];
   } catch {
     throw new Error(`The "${name}" part of this backup is damaged.`);
   }
 }
 
+function kotatsuReading(source: 'kuroha' | 'kotatsu', history: KHistory | undefined, bookmarks: KBookmark[]): ImportedReading {
+  const chapterId = opaqueId(history?.chapter_id);
+  const position: ImportedPosition | undefined = chapterId ? { chapterId } : undefined;
+  if (position && history) {
+    for (const [from, to] of [['page', 'page'], ['scroll', 'scroll'], ['percent', 'percent'], ['chapters', 'chapters'], ['created_at', 'createdAt'], ['updated_at', 'updatedAt']] as const) {
+      if (history[from] !== undefined) position[to] = history[from];
+    }
+  }
+  const pages: ImportedPageBookmark[] = [];
+  for (const bookmark of bookmarks) {
+    const chapterId = opaqueId(bookmark.chapter_id), pageId = opaqueId(bookmark.page_id);
+    if (!chapterId || !Number.isSafeInteger(bookmark.page) || bookmark.page! < 0) continue;
+    const page: ImportedPageBookmark = { chapterId, page: bookmark.page! };
+    if (pageId) page.pageId = pageId;
+    if (bookmark.image_url !== undefined) page.imageUrl = bookmark.image_url;
+    for (const [from, to] of [['scroll', 'scroll'], ['created_at', 'createdAt'], ['percent', 'percent']] as const) {
+      if (bookmark[from] !== undefined) page[to] = bookmark[from];
+    }
+    pages.push(page);
+  }
+  return importedReadingOf({ source, ...(position ? { position } : {}), ...(pages.length ? { bookmarks: pages } : {}) })!;
+}
+
 function kotatsuImport(files: Map<string, Uint8Array>, options: Options): ExternalImport {
   const index = (() => { try { const raw = [...files].find(([p]) => entryName(p) === 'index')?.[1]; const value: unknown = raw ? JSON.parse(asText(raw)) : undefined; return (Array.isArray(value) ? value[0] : value) as { app_id?: string } | undefined; } catch { return undefined; } })();
   const favourites = jsonArray<KFavourite>(files, 'favourites');
   const history = jsonArray<KHistory>(files, 'history');
-  const categories = new Map(jsonArray<KCategory>(files, 'categories').flatMap(c => (c.category_id !== undefined && c.title ? [[c.category_id, c.title] as const] : [])));
-  if (!favourites.length && !history.length) throw new Error('No titles were found. This does not look like a Kotatsu or Kuroha backup.');
+  const bookmarkGroups = jsonArray<KBookmarkGroup>(files, 'bookmarks');
+  const categories = new Map(jsonArray<KCategory>(files, 'categories').flatMap(c => { const id = opaqueId(c.category_id); return id !== undefined && c.title ? [[id, c.title] as const] : []; }));
+  if (!favourites.length && !history.length && !bookmarkGroups.length) throw new Error('No titles were found. This does not look like a Kotatsu or Kuroha backup.');
   const appId = (index?.app_id ?? '').toLowerCase();
   const label = appId.includes('kuroha') ? 'Kuroha' : appId.includes('kotatsu') ? 'Kotatsu' : 'Kotatsu / Kuroha';
 
-  const historyById = new Map<number, KHistory>();
-  for (const h of history) if (h.manga_id !== undefined) historyById.set(h.manga_id, h);
-  const shelvesById = new Map<number, string[]>();
-  const savedIds = new Set<number>();
-  const entries: { manga: KManga; fav?: KFavourite | undefined; hist?: KHistory | undefined }[] = [];
+  const historyById = new Map<string, KHistory>();
+  for (const h of history) { const id = opaqueId(h.manga_id); if (id !== undefined) historyById.set(id, h); }
+  const bookmarksById = new Map<string, KBookmark[]>();
+  for (const group of bookmarkGroups) for (const bookmark of group.bookmarks ?? []) {
+    const id = opaqueId(bookmark.manga_id ?? group.manga?.id);
+    if (id !== undefined) bookmarksById.set(id, [...(bookmarksById.get(id) ?? []), bookmark]);
+  }
+  const shelvesById = new Map<string, string[]>();
+  const savedIds = new Set<string>();
+  const entries: { id: string; manga: KManga; fav?: KFavourite | undefined; hist?: KHistory | undefined }[] = [];
   for (const fav of favourites) {
-    if (!fav.manga || fav.manga_id === undefined) continue;
-    savedIds.add(fav.manga_id);
-    const shelf = fav.category_id !== undefined ? categories.get(fav.category_id) : undefined;
-    if (shelf) shelvesById.set(fav.manga_id, [...(shelvesById.get(fav.manga_id) ?? []), shelf]);
-    if (!entries.some(e => e.manga.id === fav.manga_id)) entries.push({ manga: fav.manga, fav, hist: historyById.get(fav.manga_id) });
+    const id = opaqueId(fav.manga_id), categoryId = opaqueId(fav.category_id);
+    if (!fav.manga || id === undefined) continue;
+    const shelf = categoryId !== undefined ? categories.get(categoryId) : undefined;
+    if (shelf) shelvesById.set(id, [...(shelvesById.get(id) ?? []), shelf]);
+    if (!savedIds.has(id)) entries.push({ id, manga: fav.manga, fav, hist: historyById.get(id) });
+    savedIds.add(id);
   }
   const library = entries.length;
-  const onlyHistory = history.filter(h => h.manga && h.manga_id !== undefined && !savedIds.has(h.manga_id));
-  if (options.includeHistoryOnly) for (const h of onlyHistory) entries.push({ manga: h.manga!, hist: h });
+  const onlyHistory = new Map<string, { id: string; manga: KManga; hist?: KHistory | undefined }>();
+  for (const [id, h] of historyById) if (h.manga && !savedIds.has(id)) onlyHistory.set(id, { id, manga: h.manga, hist: h });
+  for (const group of bookmarkGroups) {
+    const id = opaqueId(group.manga?.id);
+    if (id !== undefined && group.manga && !savedIds.has(id) && !onlyHistory.has(id)) onlyHistory.set(id, { id, manga: { ...group.manga, tags: group.manga.tags?.length ? group.manga.tags : group.tags ?? [] } });
+  }
+  if (options.includeHistoryOnly) entries.push(...onlyHistory.values());
 
   const notes: string[] = [];
   let estimated = 0, unmatched = 0;
-  const drafts: Draft[] = entries.map(({ manga, fav, hist }) => {
+  const drafts: Draft[] = entries.map(({ id, manga, fav, hist }) => {
     const url = manga.public_url || '';
     const source = sourceByUrl(options.sources, url);
     if (!source) unmatched++;
@@ -364,10 +506,11 @@ function kotatsuImport(files: Map<string, Uint8Array>, options: Options): Extern
       url, coverUrl: manga.cover_url || manga.large_cover_url || undefined, source, sourceLabel: manga.source ?? '',
       tags: (manga.tags ?? []).map(t => t.title ?? '').filter(Boolean), mature: !!manga.nsfw || (manga.content_rating ?? '').toUpperCase() === 'ADULT',
       pubStatus: KOTATSU_STATE[(manga.state ?? '').toUpperCase()] ?? 'unknown', read, latest: total,
-      shelves: manga.id !== undefined ? shelvesById.get(manga.id) ?? [] : [], addedAt: fav?.created_at ?? hist?.created_at, lastReadAt: hist?.updated_at,
+      shelves: shelvesById.get(id) ?? [], addedAt: fav?.created_at ?? hist?.created_at, lastReadAt: hist?.updated_at,
+      importedReading: kotatsuReading(appId.includes('kuroha') ? 'kuroha' : 'kotatsu', hist, bookmarksById.get(id) ?? []),
     };
   });
   if (estimated) notes.push(many(estimated, `1 reading position is an estimate from the title's progress percentage (${label} does not store chapter numbers).`, `${estimated} reading positions are estimates from each title's progress percentage (${label} does not store chapter numbers).`));
   if (unmatched) notes.push(many(unmatched, '1 title is from a website that is not in your Sources, so it has no source set.', `${unmatched} titles are from websites that are not in your Sources, so they have no source set.`));
-  return assemble(label, 'kotatsu', drafts, library, onlyHistory.length, options, notes);
+  return assemble(label, 'kotatsu', drafts, library, onlyHistory.size, options, notes);
 }

@@ -59,7 +59,7 @@ describe("backup runtime validation", () => {
     expect(() => knownChapterLimit(title)).not.toThrow();
     expect(title.chapterLinks).toEqual([numbered, special]);
     expect(knownChapterLimit(title)).toBe(2.5);
-    expect(readingTarget(title)).toEqual({ url: undefined, chap: 1 });
+    expect(readingTarget(title)).toEqual({ url: numbered.url, chap: numbered.chap, chapterId: numbered.id });
     expect(title["originalImportRecord"]).toEqual(raw.titles[0]);
     expect(result.rejected).toBe(0);
     expect(result.warnings.join(" ")).toContain("chapterLinks");

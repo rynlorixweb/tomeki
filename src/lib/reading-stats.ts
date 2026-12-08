@@ -2,14 +2,20 @@ import type { Title } from './library-types';
 const DAY = 86_400_000;
 function dayKey(ts: number) { const d = new Date(ts); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; }
 export interface ReadEvent { ts: number; chapters: number }
-// Each forward progress step counts the chapters gained since the previous history entry (a first entry counts as 1).
+// Actual chapter completions count one row; legacy aggregate progress uses its previous cursor.
 export function readEvents(titles: Title[]): ReadEvent[] {
  const out: ReadEvent[] = [];
  for (const t of titles) {
   let prev: number | undefined;
   for (const h of [...t.history].sort((a, b) => a.ts - b.ts)) {
-   if (h.kind === 'read') { const gain = prev === undefined ? 1 : Math.max(0, h.chap - prev); if (gain > 0) out.push({ ts: h.ts, chapters: gain }); }
-   prev = h.chap;
+   if (h.kind === 'chapter-read') {
+    if (h.chapters === 1) out.push({ ts: h.ts, chapters: 1 });
+    prev = undefined;
+   } else if (h.kind === 'read') {
+    const gain = typeof h.chapters === 'number' && Number.isFinite(h.chapters) ? Math.max(0,h.chapters) : prev === undefined ? 1 : Math.max(0,h.chap-prev);
+    if (gain > 0) out.push({ ts: h.ts, chapters: gain });
+    prev = h.chap;
+   } else if (h.kind === 'adjust') prev = h.chap;
   }
  }
  return out;

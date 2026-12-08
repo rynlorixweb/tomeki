@@ -125,13 +125,13 @@ function receiveScript(p:ScriptPayload) {
  function addTag(){const value=tagInput.trim();if(value&&!title.tags.includes(value))patch({tags:[...title.tags,value]});setTagInput('');}
   function sortLinks(links:Title['chapterLinks']){return sortChapterLinks(links??[]);}
   function saveLink(){
-   const parsed=parseChapterInput(chapter);if(!parsed||!safeUrl(chapterUrl)){setError('Enter a chapter number or name and a valid chapter link.');return;}
+   const parsed=parseChapterInput(chapter);const url=chapterUrl.trim();if(!parsed){setError('Enter a chapter number or name.');return;}if(url&&!safeUrl(url)){setError('Use a link starting with https:// or http://.');return;}
    const links=editingLinkId
-    ?(title.chapterLinks??[]).map(l=>l.id===editingLinkId?{...l,chap:parsed.chap,label:parsed.label,url:chapterUrl,lang:chapterLang}:l)
-    :[...(title.chapterLinks??[]),{id:crypto.randomUUID(),chap:parsed.chap,label:parsed.label,url:chapterUrl,lang:chapterLang}];
+    ?(title.chapterLinks??[]).map(l=>l.id===editingLinkId?{...l,chap:parsed.chap,label:parsed.label,url:url||undefined,lang:chapterLang}:l)
+    :[...(title.chapterLinks??[]),{id:crypto.randomUUID(),chap:parsed.chap,label:parsed.label,url:url||undefined,lang:chapterLang}];
    patch({chapterLinks:sortLinks(links)});setChapter('');setChapterUrl('');setChapterLang('en');setEditingLinkId(undefined);setError('');
   }
-  function editLink(id:string){const link=title.chapterLinks?.find(l=>l.id===id);if(!link)return;setChapter(chapterName(link));setChapterUrl(link.url);setChapterLang(link.lang??'en');setEditingLinkId(id);setError('');}
+  function editLink(id:string){const link=title.chapterLinks?.find(l=>l.id===id);if(!link)return;setChapter(chapterName(link));setChapterUrl(link.url??'');setChapterLang(link.lang??'en');setEditingLinkId(id);setError('');}
   function cancelEditLink(){setChapter('');setChapterUrl('');setChapterLang('en');setEditingLinkId(undefined);}
  const hasCover=!!image||!!title.coverRef||!!title.coverUrl;
  const linkCount=title.chapterLinks?.length??0;
@@ -184,14 +184,14 @@ function receiveScript(p:ScriptPayload) {
      <div className="tags-row">{tags.map(t=>{const on=title.tags.includes(t.name);return <button type="button" key={t.id} className={on?'tag-pill is-on':'tag-pill'} aria-pressed={on} onClick={()=>patch({tags:on?title.tags.filter(x=>x!==t.name):[...title.tags,t.name]})}>{t.name}</button>;})}{title.tags.filter(t=>!tags.some(k=>k.name===t)).map(t=><button type="button" key={t} className="tag-pill is-on" aria-pressed="true" onClick={()=>patch({tags:title.tags.filter(x=>x!==t)})}>{t}</button>)}</div>
      <div className="flex gap-2"><input className="tag-input" aria-label="Add custom tag" placeholder="Add a custom tag…" value={tagInput} onChange={e=>setTagInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addTag();}}}/><Button type="button" variant="secondary" aria-label="Add custom tag" onClick={addTag}><Plus/></Button></div>
     </FormSection>
-    <FormSection id="form-links" title="Chapter links" hint={linkCount?`${linkCount} saved`:''} open={open.links} onToggle={()=>toggleSection('links')}>
+    <FormSection id="form-links" title="Chapters" hint={linkCount?`${linkCount} saved`:''} open={open.links} onToggle={()=>toggleSection('links')}>
      <div className="form-fields">
       <label className="field">Chapter<input type="text" placeholder="12 or Special Edition" value={chapter} onChange={e=>setChapter(e.target.value)}/></label>
       <label className="field">Language<select value={chapterLang} onChange={e=>setChapterLang(e.target.value)}>{Object.entries(langNames).map(([v,l])=><option key={v} value={v}>{langFlags[v]} {l}</option>)}</select></label>
-      <label className="field field-wide">Chapter link<input type="url" value={chapterUrl} onChange={e=>setChapterUrl(e.target.value)} placeholder="https://…"/></label>
+      <label className="field field-wide">Chapter link (optional)<input type="url" value={chapterUrl} onChange={e=>setChapterUrl(e.target.value)} placeholder="https://…"/></label>
      </div>
-     <div className="flex gap-2"><Button type="button" variant="secondary" onClick={saveLink}><Plus/>{editingLinkId?'Update link':'Save link'}</Button>{editingLinkId&&<Button type="button" variant="ghost" onClick={cancelEditLink}>Cancel</Button>}</div>
-     {sortLinks(title.chapterLinks).map(link=><div className="distribution-row" key={link.id}><span>{langFlags[link.lang??'en']} Chapter {chapterName(link)}</span><a href={safeUrl(link.url)} target="_blank" rel="noopener noreferrer" className="truncate max-w-80">{link.url}</a><Button type="button" size="icon" variant="ghost" aria-label={`Edit chapter ${chapterName(link)} link`} onClick={()=>editLink(link.id)}><Pencil/></Button><Button type="button" size="icon" variant="ghost" aria-label={`Remove chapter ${chapterName(link)} link`} onClick={()=>{if(editingLinkId===link.id)cancelEditLink();patch({chapterLinks:title.chapterLinks?.filter(l=>l.id!==link.id)});}}><X/></Button></div>)}
+     <div className="flex gap-2"><Button type="button" variant="secondary" onClick={saveLink}><Plus/>{editingLinkId?'Update chapter':'Add chapter'}</Button>{editingLinkId&&<Button type="button" variant="ghost" onClick={cancelEditLink}>Cancel</Button>}</div>
+     {sortLinks(title.chapterLinks).map(link=><div className="distribution-row" key={link.id}><span>{langFlags[link.lang??'en']} Chapter {chapterName(link)}</span>{safeUrl(link.url)?<a href={safeUrl(link.url)} target="_blank" rel="noopener noreferrer" className="truncate max-w-80">{link.url}</a>:<span>No link</span>}<Button type="button" size="icon" variant="ghost" aria-label={`Edit chapter ${chapterName(link)} link`} onClick={()=>editLink(link.id)}><Pencil/></Button><Button type="button" size="icon" variant="ghost" aria-label={`Remove chapter ${chapterName(link)} link`} onClick={()=>{if(editingLinkId===link.id)cancelEditLink();patch({chapterLinks:title.chapterLinks?.filter(l=>l.id!==link.id)});}}><X/></Button></div>)}
     </FormSection>
    </div>
    <div className="form-actions">{dupes.length>0&&<p role="status" className="duplicate-note"><span>Already in your library:</span> {dupes.map((d,i)=><span key={d.id}>{i>0&&', '}<Link to="/title/$id" params={{id:d.id}} className="underline">{d.name}</Link></span>)}. {existing?'Saving keeps both titles.':'Saving adds another copy.'}</p>}{error&&<p role="alert" className="error-note">{error}</p>}<div className="form-actions-row"><Button variant="ghost" type="button" onClick={()=>navigate({to:'/'})}>Cancel</Button><Button type="submit" disabled={saving}><Save/>{saving?'Saving…':dupes.length>0?'Save anyway':'Save title'}</Button></div></div>
