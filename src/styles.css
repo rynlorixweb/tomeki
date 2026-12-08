@@ -681,3 +681,36 @@ a.chapter-title:hover .chapter-label { color:var(--brand-accent); }
  .detail-progress-panel .progress-control { flex-wrap:wrap; }
  .detail-redesign .chapter-row { padding-inline:2px; }
 }
+
+/* Keep chapter links, tag chips, and dates inside their panels on small screens. */
+.form-collapse-body { min-width:0; }
+.form-collapse-body .form-fields > .field { min-width:0; }
+.form-collapse-body .field select { max-width:100%; text-overflow:ellipsis; }
+.form-collapse-body .tags-row, .detail-taxonomy .tags-row { width:100%; min-width:0; align-content:start; }
+.form-collapse-body .tag-pill, .detail-taxonomy .tag-chip {
+  max-width:100%; min-width:0; white-space:normal; overflow-wrap:anywhere;
+  text-align:center;
+}
+.tag-add-row { display:flex; align-items:stretch; gap:8px; width:100%; min-width:0; }
+.tag-add-row .tag-input { width:0; flex:1 1 auto; min-width:0; }
+.tag-add-row button { flex:none; min-width:44px; }
+.saved-chapter-row {
+  display:grid; grid-template-columns:minmax(100px,auto) minmax(0,1fr) 36px 36px;
+  align-items:center; gap:8px; min-width:0;
+}
+.saved-chapter-name { display:flex; align-items:center; gap:5px; min-width:0; overflow-wrap:anywhere; }
+.saved-chapter-name > span { min-width:0; overflow-wrap:anywhere; }
+.saved-chapter-link { display:block; min-width:0; max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--muted-foreground); }
+.saved-chapter-row button { min-width:36px; width:36px; height:36px; padding:0; }
+.detail-taxonomy { min-width:0; }
+.detail-date { display:block; clear:both; margin:18px 0 0; line-height:1.6; }
+@media(max-width:600px){
+  .form-collapse-body .form-fields { grid-template-columns:minmax(0,1fr); }
+  .form-collapse-body .form-fields .field-wide { grid-column:auto; }
+  .saved-chapter-row { grid-template-columns:minmax(0,1fr) 40px 40px; gap:6px 8px; }
+  .saved-chapter-name { grid-column:1; grid-row:1; }
+  .saved-chapter-link { grid-column:1 / -1; grid-row:2; padding-left:20px; }
+  .saved-chapter-row button { grid-row:1; min-width:40px; width:40px; height:40px; }
+  .saved-chapter-row button:nth-last-child(2) { grid-column:2; }
+  .saved-chapter-row button:last-child { grid-column:3; }
+}
