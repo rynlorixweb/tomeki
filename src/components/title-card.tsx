@@ -125,7 +125,7 @@ export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCar
         }}
       >
         <Link to="/title/$id" params={{ id: title.id }} className="cover-wrap">
-          <Cover refId={title.coverRef} name={title.name} hidden={coverHidden} />
+          <Cover refId={title.coverRef} url={title.coverUrl} name={title.name} hidden={coverHidden} />
           <span className="type-badge" data-type={(title.type ?? '').trim().toLowerCase()}>
             <span className="type-dot" />
             {title.type}

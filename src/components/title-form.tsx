@@ -134,7 +134,7 @@ function receiveScript(p:ScriptPayload) {
   }
   function editLink(id:string){const link=title.chapterLinks?.find(l=>l.id===id);if(!link)return;setChapter(chapterName(link));setChapterUrl(link.url);setChapterLang(link.lang??'en');setEditingLinkId(id);setError('');}
   function cancelEditLink(){setChapter('');setChapterUrl('');setChapterLang('en');setEditingLinkId(undefined);}
- const hasCover=!!image||!!title.coverRef;
+ const hasCover=!!image||!!title.coverRef||!!title.coverUrl;
  const linkCount=title.chapterLinks?.length??0;
  return <div className="title-form"><div className="page-heading"><h1>{existing?'Edit title':'Add title'}</h1><Button variant="ghost" asChild><Link to="/"><ArrowLeft/>Back</Link></Button></div>
   {!existing&&<section className="link-box" aria-label="Add from a link">
@@ -150,7 +150,7 @@ function receiveScript(p:ScriptPayload) {
      <div className="cover-col">
       <label className={hasCover?'cover-tile has-cover':'cover-tile'}>
        <input type="file" accept="image/*" aria-label="Cover image" className="sr-only" onChange={e=>upload(e.target.files?.[0])}/>
-       {image?<img src={image} alt="New cover"/>:title.coverRef?<Cover refId={title.coverRef} name={title.name} hidden={title.mature}/>:<span className="cover-tile-empty"><ImagePlus size={22}/>Add cover</span>}
+       {image?<img src={image} alt="New cover"/>:title.coverRef||title.coverUrl?<Cover refId={title.coverRef} url={title.coverUrl} name={title.name} hidden={title.mature}/>:<span className="cover-tile-empty"><ImagePlus size={22}/>Add cover</span>}
        {hasCover&&<span className="cover-tile-badge">{existing?'Replace':'Change'}</span>}
       </label>
       <Button type="button" variant="ghost" size="sm" onClick={pasteFromClipboard} disabled={readingClipboard}><Clipboard/>{readingClipboard?'Reading…':'Paste image'}</Button>

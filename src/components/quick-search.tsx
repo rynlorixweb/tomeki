@@ -34,7 +34,7 @@ export function QuickSearch() {
     <CommandList className="quick-search-results">
      <CommandGroup heading={query.trim() ? `Library · ${matches.length}` : 'Recent titles'}>
       {matches.slice(0,20).map(title => <CommandItem key={title.id} value={title.id} onSelect={() => {setOpen(false); navigate({to:'/title/$id',params:{id:title.id}});}}>
-       <div className="quick-search-cover"><Cover refId={title.coverRef} name={title.name} hidden={settings.hideMatureCovers && !!(title.mature || sources.find(source => source.id === title.siteId)?.adult)}/></div>
+       <div className="quick-search-cover"><Cover refId={title.coverRef} url={title.coverUrl} name={title.name} hidden={settings.hideMatureCovers && !!(title.mature || sources.find(source => source.id === title.siteId)?.adult)}/></div>
        <div className="quick-search-title"><span>{title.name}</span><small>{statusLabels[title.status] ?? title.status} · Ch. {title.progress?.chap ?? 0}</small></div><BookOpen/>
       </CommandItem>)}
      </CommandGroup>

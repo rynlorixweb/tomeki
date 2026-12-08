@@ -9,7 +9,7 @@ export interface Title {
  type: string; pubStatus: string; status: string; favorite: boolean; notes: string; lang?: string | undefined;
  tags: string[]; tagIds?: string[] | undefined; categories: string[]; mature: boolean;
  createdAt: number; updatedAt: number; history: HistoryPoint[];
- progress?: ChapterPoint | undefined; latest?: ChapterPoint | undefined; rating?: number | undefined; coverRef?: string | undefined;
+ progress?: ChapterPoint | undefined; latest?: ChapterPoint | undefined; rating?: number | undefined; coverRef?: string | undefined; /** A cover shown straight from another website (imports from other apps); used only when there is no saved cover. */ coverUrl?: string | undefined;
  url?: string | undefined; lastReadAt?: number | undefined; startedAt?: number | undefined; completedAt?: number | undefined;
  releaseDate?: string | undefined; chapterLinks?: ChapterLink[] | undefined; [key: string]: unknown;
 }
