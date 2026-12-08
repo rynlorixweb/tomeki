@@ -34,7 +34,7 @@ A website cannot read another website, so Tomeki cannot fetch a title or cover f
 2. Open `https://tomeki.lovable.app/tomeki.user.js` and confirm the install.
 3. On a manga page, tap the round **T** button (or the script manager's menu, "Add this page to Tomeki"). Tomeki opens with the title, author, cover and link filled in. Press **Save**.
 
-The script asks once to download covers from the site; allow it. Nothing is saved until you press Save, and nothing is sent anywhere except to your own Tomeki tab. To use another site, add an `// @match` line to the script. If you host Tomeki on another address, change `TOMEKI` at the top of the script.
+The script opens Tomeki as soon as you tap its button, then reads gallery details through nhentai's same-origin API in your browser (with page metadata as a fallback). This avoids the cloud server's cross-origin lookup problem when the gallery is accessible in your own browser. The script asks once to download covers from the site; allow it. Nothing is saved until you press Save, and nothing is sent anywhere except to your own Tomeki tab. To use another site, add an `// @match` line to the script. If you host Tomeki on another address, change `TOMEKI` at the top of the script.
 
 ## Install and offline
 

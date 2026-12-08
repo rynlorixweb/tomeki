@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent } from 'react';
 import { useNavigate, Link } from '@tanstack/react-router';
-import { ArrowLeft, ChevronDown, ImagePlus, Save, Plus, X, Clipboard, Pencil, Link2, ClipboardPaste } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ImagePlus, Eye, EyeOff, Save, Plus, X, Clipboard, Pencil, Link2, ClipboardPaste } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { useLibrary } from './library-provider';
@@ -21,10 +21,10 @@ function FormSection({id,title,hint,open,onToggle,children}:{id:string;title:str
  return <section className="form-collapse"><button type="button" className="form-collapse-head" aria-expanded={open} aria-controls={id} onClick={onToggle}><span><strong>{title}</strong>{hint&&<small>{hint}</small>}</span><ChevronDown size={18} className={open?'is-open':''}/></button>{open&&<div id={id} className="form-collapse-body">{children}</div>}</section>;
 }
 export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:string;text?:string;title?:string}}) {
- const {titles,sources,tags,draftName,setDraftName}=useLibrary();const navigate=useNavigate();
+ const {titles,sources,tags,settings,draftName,setDraftName}=useLibrary();const navigate=useNavigate();
  const [title,setTitle]=useState<Title>(()=>existing?structuredClone(existing):{...emptyTitle(),name:draftName});
  useEffect(()=>{if(!existing)setDraftName('');},[existing,setDraftName]);
- const [image,setImage]=useState<string>();const [tagInput,setTagInput]=useState('');
+ const [image,setImage]=useState<string>();const [tagInput,setTagInput]=useState('');const [revealCover,setRevealCover]=useState(false);
   const [chapter,setChapter]=useState('');const [chapterUrl,setChapterUrl]=useState('');const [chapterLang,setChapterLang]=useState('');const [editingLinkId,setEditingLinkId]=useState<string>();const [error,setError]=useState('');const [saving,setSaving]=useState(false);const [readingClipboard,setReadingClipboard]=useState(false);const [showPasteBox,setShowPasteBox]=useState(false);
   const [open,setOpen]=useState(()=>({details:!!existing&&hasDetails(existing),tags:!!existing&&existing.tags.length>0,links:!!existing&&(existing.chapterLinks?.length??0)>0}));
   const toggleSection=(key:'details'|'tags'|'links')=>setOpen(o=>({...o,[key]:!o[key]}));
@@ -39,7 +39,14 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
   setLinkNote({ok:true,text:'Looking up gallery details…'});
   try {
    const response=await fetch(`/api/gallery-meta?id=${id}`,{signal:AbortSignal.timeout(9000)});
-   if(!response.ok)throw new Error('Gallery details are unavailable.');
+   if(!response.ok) {
+    let code='';
+    try{const body:unknown=await response.json();if(body&&typeof body==='object'&&'code' in body&&typeof body.code==='string')code=body.code;}catch{ /* A missing server route may return HTML. */ }
+    if(code==='not-found')throw new Error('Gallery not found.');
+    if(code==='source-blocked')throw new Error('nhentai blocked the server request.');
+    if(response.status===404)throw new Error('The gallery lookup endpoint is not published.');
+    throw new Error('Gallery lookup is unavailable.');
+   }
    const data:unknown=await response.json();
    if(request!==galleryRequest.current)return;
    if(!data||typeof data!=='object'||!('id' in data)||data.id!==id||!('name' in data)||typeof data.name!=='string'||!('tags' in data)||!Array.isArray(data.tags)||!data.tags.every(tag=>typeof tag==='string'))throw new Error('Unexpected gallery details.');
@@ -48,9 +55,10 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
    setTitle(t=>applyGalleryMetadata(t,details,tags.map(tag=>tag.name)));
    setOpen(o=>({...o,details:true,tags:o.tags||details.tags.length>0,links:true}));
    setLinkNote({ok:true,text:'Gallery details filled. Review and save.'});
-  }catch {
+  }catch(error) {
    if(request!==galleryRequest.current)return;
-   setLinkNote({ok:false,text:'Could not load gallery details. Add them manually, or open the gallery and use Add to Tomeki.'});
+   const message=error instanceof Error?error.message:'Gallery lookup is unavailable.';
+   setLinkNote({ok:false,text:`${message} Open the gallery and use the Tomeki browser helper for the full details.`});
   }
  }
  function fillFromLink(raw:string,pageTitle?:string) {
@@ -166,6 +174,7 @@ function receiveScript(p:ScriptPayload) {
   function editLink(id:string){const link=title.chapterLinks?.find(l=>l.id===id);if(!link)return;setChapter(chapterName(link));setChapterUrl(link.url??'');setChapterLang(link.lang??'');setEditingLinkId(id);setError('');}
   function cancelEditLink(){setChapter('');setChapterUrl('');setChapterLang('');setEditingLinkId(undefined);}
  const hasCover=!!image||!!title.coverRef||!!title.coverUrl;
+ const concealCover=hasCover&&title.mature&&settings.hideMatureCovers&&!revealCover;
  const linkCount=title.chapterLinks?.length??0;
  return <div className="title-form"><div className="page-heading"><h1>{existing?'Edit title':'Add title'}</h1><Button variant="ghost" asChild><Link to="/"><ArrowLeft/>Back</Link></Button></div>
   {!existing&&<section className="link-box" aria-label="Add from a link">
@@ -173,6 +182,7 @@ function receiveScript(p:ScriptPayload) {
    <div className="link-box-row"><input inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-label="Chapter or series link" placeholder="https://…" value={linkText} onChange={e=>setLinkText(e.target.value)} onPaste={e=>{const text=e.clipboardData.getData('text');if(!text)return;e.preventDefault();fillFromLink(text);}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(linkText.trim())fillFromLink(linkText);}}}/><Button type="button" variant="secondary" onClick={pasteLink}><ClipboardPaste/>Paste</Button><Button type="button" disabled={!linkText.trim()} onClick={()=>fillFromLink(linkText)}>Fill</Button></div>
    <details className="section-note"><summary>Add from your browser</summary><p>With a userscript manager installed, <a className="underline" href="/tomeki.user.js">install the Tomeki script</a> to save a title and cover from its page.</p></details>
    {linkNote&&<p role="status" className={linkNote.ok?'success-note':'error-note'}>{linkNote.text}</p>}
+   {linkNote&&!linkNote.ok&&nhentaiGalleryId(title.url??'')&&<p className="section-note">Use <a className="underline" href="/tomeki.user.js">Tomeki's browser helper</a> on the <a className="underline" href={title.url} target="_blank" rel="noopener noreferrer">gallery page</a> to fill the title, artist, tags and cover.</p>}
    {linkNote?.ok&&!title.name.trim()&&<Button type="button" variant="secondary" onClick={pasteTitle}><ClipboardPaste/>Paste title</Button>}
   </section>}
   <form onSubmit={submit} onPaste={pasteImage}>
@@ -181,9 +191,10 @@ function receiveScript(p:ScriptPayload) {
      <div className="cover-col">
       <label className={hasCover?'cover-tile has-cover':'cover-tile'}>
        <input type="file" accept="image/*" aria-label="Cover image" className="sr-only" onChange={e=>upload(e.target.files?.[0])}/>
-       {image?<img src={image} alt="New cover"/>:title.coverRef||title.coverUrl?<Cover refId={title.coverRef} url={title.coverUrl} name={title.name} hidden={title.mature}/>:<span className="cover-tile-empty"><ImagePlus size={22}/>Add cover</span>}
+       {concealCover?<span className="cover-tile-empty"><EyeOff size={22}/>Cover hidden</span>:image?<img src={image} alt="New cover"/>:title.coverRef||title.coverUrl?<Cover refId={title.coverRef} url={title.coverUrl} name={title.name}/>:<span className="cover-tile-empty"><ImagePlus size={22}/>Add cover</span>}
        {hasCover&&<span className="cover-tile-badge">{existing?'Replace':'Change'}</span>}
       </label>
+      {hasCover&&title.mature&&settings.hideMatureCovers&&<Button type="button" variant="ghost" size="sm" onClick={()=>setRevealCover(current=>!current)}>{revealCover?<EyeOff/>:<Eye/>}{revealCover?'Hide cover':'Show cover'}</Button>}
       <Button type="button" variant="ghost" size="sm" onClick={pasteFromClipboard} disabled={readingClipboard}><Clipboard/>{readingClipboard?'Reading…':'Paste image'}</Button>
      </div>
      <div className="hero-fields">

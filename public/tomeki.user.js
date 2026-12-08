@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Add to Tomeki
 // @namespace    https://tomeki.lovable.app/
-// @version      1.1.0
+// @version      1.2.0
 // @description  One tap on a manga page sends its title, cover and link to your Tomeki library.
 // @icon         https://tomeki.lovable.app/favicon.png
 // @match        https://nhentai.net/*
@@ -67,10 +67,43 @@
     return abs(meta(doc, 'meta[property="og:image"]') || meta(doc, 'meta[name="twitter:image"]'));
   }
 
-  // nhentai-style gallery pages: /g/123456/ (and reader pages /g/123456/7/).
+  // On the nhentai page itself, same-origin API calls use the user's normal browser session.
+  // Unlike a request from Tomeki's cloud server, these do not require cross-site access.
   async function galleryPage() {
-    const m = location.pathname.match(/^\/g\/(\d+)/);
+    const m = location.pathname.match(/^\/g\/(\d+)(?:\/\d+)?\/?$/);
     if (!m) return null;
+    const id = m[1];
+    const galleryUrl = location.origin + '/g/' + id + '/';
+    try {
+      const response = await fetch('/api/v2/galleries/' + id, {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(7000),
+      });
+      if (response.ok) {
+        const json = await response.json();
+        const info = json && (json.result || json);
+        if (info && String(info.id) === id && info.title) {
+          const name = clean(info.title.pretty || info.title.english || info.title.japanese);
+          const tags = Array.isArray(info.tags) ? info.tags : [];
+          const artists = tags.filter(t => t.type === 'artist' && typeof t.name === 'string')
+            .map(t => clean(t.name)).filter(Boolean);
+          const keywords = tags.filter(t => t.type === 'tag' && typeof t.name === 'string')
+            .map(t => clean(t.name)).filter(Boolean).slice(0, 80);
+          const path = info.cover && info.cover.path;
+          const mediaId = String(info.media_id || '');
+          const ext = info.images && info.images.cover && info.images.cover.t === 'p' ? 'png'
+            : info.images && info.images.cover && info.images.cover.t === 'w' ? 'webp' : 'jpg';
+          let cover = '';
+          if (typeof path === 'string' && path.startsWith('/galleries/')) {
+            cover = 'https://t.nhentai.net' + path;
+          } else if (/^\d+$/.test(mediaId)) {
+            cover = 'https://t.nhentai.net/galleries/' + mediaId + '/cover.' + ext;
+          }
+          if (name) return { name, author: artists.join(', '), cover, tags: keywords, url: galleryUrl, mature: true };
+        }
+      }
+    } catch (e) { /* Gallery requests can be blocked; try the page's visible metadata. */ }
     let doc = document;
     if (!doc.querySelector('#info h1.title, h1.title')) {
       // On a reader page the title is not shown, so read the gallery page of the same site.
@@ -91,7 +124,7 @@
       name: pretty || genericTitle(doc),
       author: artist || '',
       cover: /^data:/.test(cover) ? '' : cover,
-      url: location.origin + '/g/' + m[1] + '/',
+      url: galleryUrl,
       mature: true,
       tags,
     };
@@ -142,13 +175,12 @@
     busy = true;
     say('Opening Tomeki…');
     try {
-      const info = await collect();
-      const query = '?url=' + encodeURIComponent(info.url) + (info.name ? '&title=' + encodeURIComponent(info.name) : '');
-      // Must happen straight after the tap, or the browser may block the new tab.
-      const win = window.open(TOMEKI + '/add' + query, '_blank');
+      // Open synchronously during the button tap. Waiting for fetch() first is popup-blocked.
+      const win = window.open(TOMEKI + '/add?url=' + encodeURIComponent(location.href), '_blank');
       if (!win) { say('Allow pop-ups for this site, then tap again.', true); return; }
 
       const payload = (async () => {
+        const info = await collect();
         const blob = await download(info.cover);
         const cover = blob ? await shrink(blob) : '';
         return { type: 'tomeki:add', v: 1, name: info.name, author: info.author, url: info.url, cover, mature: info.mature, tags: info.tags };

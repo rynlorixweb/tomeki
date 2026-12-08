@@ -13,13 +13,16 @@ export const Route = createFileRoute('/api/gallery-meta')({
             headers: { Accept: 'application/json', 'User-Agent': 'Tomeki/1.0 (https://github.com/rynlorixweb/tomeki)' },
             signal: AbortSignal.timeout(7000),
           });
-          if (response.status === 404) return Response.json({ error: 'Gallery not found.' }, { status: 404 });
-          if (!response.ok) return Response.json({ error: 'Gallery details are unavailable right now.' }, { status: 503 });
+          if (response.status === 404) return Response.json({ error: 'Gallery not found.', code: 'not-found' }, { status: 404 });
+          if (response.status === 403 || response.status === 429) {
+            return Response.json({ error: 'nhentai blocked automatic lookup from this server.', code: 'source-blocked' }, { status: 503 });
+          }
+          if (!response.ok) return Response.json({ error: 'Gallery details are unavailable right now.', code: 'upstream-error' }, { status: 503 });
           const details = parseGalleryMetadata(await response.json(), id);
-          if (!details) return Response.json({ error: 'Gallery details could not be read.' }, { status: 502 });
+          if (!details) return Response.json({ error: 'Gallery details could not be read.', code: 'invalid-metadata' }, { status: 502 });
           return Response.json(details, { headers: { 'Cache-Control': 'public, max-age=300' } });
         } catch {
-          return Response.json({ error: 'Gallery details are unavailable right now.' }, { status: 503 });
+          return Response.json({ error: 'Gallery details are unavailable right now.', code: 'network-error' }, { status: 503 });
         }
       },
     },
