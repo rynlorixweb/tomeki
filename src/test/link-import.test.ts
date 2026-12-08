@@ -101,6 +101,37 @@ describe('findDuplicate', () => {
 });
 
 describe('doujin titles and gallery links', () => {
+  it('automatically completes nhentai galleries including reader page links', () => {
+    for (const url of ['https://nhentai.net/g/704026/1/', 'https://www.nhentai.net/g/704026/']) {
+      const guess = p(url);
+      expect(guess).toMatchObject({
+        url: 'https://nhentai.net/g/704026/',
+        kind: 'unknown',
+        nhentaiGallery: true,
+        siteId: 'nhentai',
+      });
+      const result = applyGuess(emptyTitle(), guess, 1000);
+      expect(result).toMatchObject({
+        url: 'https://nhentai.net/g/704026/',
+        type: 'doujinshi',
+        status: 'completed',
+        pubStatus: 'completed',
+        mature: true,
+      });
+      expect(result.completedAt).toBe(1000);
+      expect(result.chapterLinks).toEqual([]);
+      expect(result.progress?.chap).toBe(0);
+    }
+  });
+  it('leaves unrelated links at their original defaults', () => {
+    for (const url of ['https://mangafire.to/manga/one-piece.dkw','https://nhentai.net/','https://nhentai.net/search/?q=example','https://nhentai.net.evil.test/g/704026/1/']) {
+      const guess=p(url);
+      expect(guess.nhentaiGallery).toBeUndefined();
+      const result=applyGuess(emptyTitle(),guess);
+      expect(result).toMatchObject({type:'manga',status:'plan',pubStatus:'ongoing',mature:false});
+    }
+  });
+
   it('keeps the title and offers the artist as author', () => {
     expect(cleanTitleText('[Mama-san Ballet (Chiyoda Ao)] Rental Okaa-san [English] [asdhll]')).toEqual({ name: 'Rental Okaa-san', author: 'Chiyoda Ao' });
     expect(cleanTitleText('(C99) [Circle] Some Title [Digital]')).toEqual({ name: 'Some Title', author: 'Circle' });

@@ -13,6 +13,7 @@ export interface LinkGuess {
   name: string;
   chap?: number;
   author?: string;
+  nhentaiGallery?: boolean;
   kind: 'chapter' | 'series' | 'unknown';
 }
 
@@ -122,6 +123,7 @@ export function parseLink(raw: string, sources: Source[], pageTitle?: string): L
   if (!safe) return undefined;
   const url = new URL(safe);
   const host = url.hostname.replace(/^www\./, '');
+  const nhentaiGallery = host === 'nhentai.net' && /^\/g\/\d+(?:\/\d+)?\/?$/.test(url.pathname);
   const source = matchSource(host, sources);
   // Text pasted next to the link counts as a page title only when it looks like one
   // ("Some Title » Site" or mentions the site), so "Check this out:" is never used as a name.
@@ -173,6 +175,7 @@ export function parseLink(raw: string, sources: Source[], pageTitle?: string): L
 
   const kind: LinkGuess['kind'] = chap !== undefined || sawChapterWord ? 'chapter' : name ? 'series' : 'unknown';
   const guess: LinkGuess = { url: canonicalUrl(url), host, name, kind };
+  if (nhentaiGallery) guess.nhentaiGallery = true;
   if (hinted.name && hinted.author) guess.author = hinted.author;
   if (source) { guess.siteId = source.id; guess.sourceName = source.name; }
   if (chap !== undefined && Number.isFinite(chap)) guess.chap = chap;
@@ -194,6 +197,12 @@ export function applyGuess(base: Title, guess: LinkGuess, now = Date.now()): Tit
   if (guess.name && !t.name.trim()) t.name = guess.name;
   if (guess.siteId && !t.siteId) t.siteId = guess.siteId;
   if (guess.author && !t.author) t.author = guess.author;
+  if (guess.nhentaiGallery) {
+    t.type = 'doujinshi';
+    t.pubStatus = 'completed';
+    t.mature = true;
+    t = changeStatus(t, 'completed', now);
+  }
   if (guess.kind === 'chapter' && guess.chap !== undefined) {
     const links = t.chapterLinks ?? [];
     if (!links.some(l => l.url === guess.url)) t.chapterLinks = [...links, { id: crypto.randomUUID(), chap: guess.chap, url: guess.url, lang: 'en' }];

@@ -37,7 +37,7 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
   autoName.current=guess.name||autoName.current;
   setTitle(t=>applyGuess(t,guess));
   if(guess.chap!==undefined)setOpen(o=>({...o,links:true}));
-  if(guess.author)setOpen(o=>({...o,details:true}));
+  if(guess.author||guess.nhentaiGallery)setOpen(o=>({...o,details:true}));
    const noTitle=!guess.name&&!title.name.trim();
   setLinkNote({ok:true,text:noTitle?'Link added. Type or paste the title below.':`Details filled from ${guess.sourceName??guess.host}. Review and save.`});
   setLinkText('');
