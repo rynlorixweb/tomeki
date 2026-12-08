@@ -130,7 +130,7 @@ export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCar
           {total > 0 && (
             <>
               <span className="cover-progress" aria-hidden="true" title={`Ch. ${read} / ${total}`}>
-                <span data-tone={tone} style={{ width: `${Math.round(ratio * 100)}%` }} />
+                <span data-tone={tone} style={{ transform: `scaleX(${ratio})` }} />
               </span>
               <span className="sr-only">
                 Read {read} of {total} chapters

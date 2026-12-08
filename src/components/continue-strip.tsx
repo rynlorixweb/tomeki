@@ -38,7 +38,7 @@ export function ContinueStrip({ titles, coverHidden, onContinue }: ContinueStrip
                 <Cover refId={title.coverRef} url={title.coverUrl} name={title.name} hidden={coverHidden(title)} />
                 {total > 0 && (
                   <span className="cover-progress" aria-hidden="true" title={`Ch. ${read} / ${total}`}>
-                    <span data-tone={tone} style={{ width: `${Math.round(ratio * 100)}%` }} />
+                    <span data-tone={tone} style={{ transform: `scaleX(${ratio})` }} />
                   </span>
                 )}
                 <span className="continue-play" aria-hidden="true">
