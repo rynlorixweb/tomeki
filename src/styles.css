@@ -730,3 +730,14 @@ a.chapter-title:hover .chapter-label { color:var(--brand-accent); }
  .form-advanced > .form-fields { grid-template-columns:minmax(0,1fr); }
  .source-more { align-items:flex-start; flex-direction:column; }
 }
+
+/* Unmatched tags from an older import are reviewable without looking like new catalog options. */
+.legacy-tags { margin:14px 0 0; padding:12px; border:1px solid var(--border); border-radius:12px; }
+.legacy-tags summary { cursor:pointer; color:var(--muted-foreground); font-size:12px; margin-bottom:8px; }
+.legacy-tags .tags-row { margin-top:10px; }
+
+/* Tag maintenance actions need enough room for long names and two mobile buttons. */
+.tag-manager-item { min-width:0; }
+.tag-manager-item > span { min-width:0; overflow-wrap:anywhere; }
+.tag-manager-item > div { flex:none; }
+@media(max-width:680px){ .tag-manager { grid-template-columns:minmax(0,1fr); } }

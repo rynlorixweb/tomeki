@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { exportLibrary, importLibrary, initialize, LibraryDB, renameTag, saveTitle, snapshot } from '@/lib/library-db';
+import { exportLibrary, importLibrary, initialize, LibraryDB, renameTag, saveTitle, snapshot, deleteTagEverywhere } from '@/lib/library-db';
 import { emptyTitle, type Backup, type Title } from '@/lib/library-types';
-import { matchExistingTags, normalizeTagList, normalizeTagName } from '@/lib/tag-utils';
+import { alignTagsWithCatalog, matchExistingTags, normalizeTagList, normalizeTagName, uniqueCatalogTags } from '@/lib/tag-utils';
 
 const databases: LibraryDB[] = [];
 function database() {
@@ -21,6 +21,19 @@ describe('tag normalization and matching',()=>{
   expect(normalizeTagList(['Big Breasts','big breasts','  ELF  ','elf',''])).toEqual(['big breasts','elf']);
   expect(matchExistingTags(['Big Breasts','DARK SKIN','elf','nonexistent','big_breasts','Unknown'],['Big Breasts','Dark-Skin','Elf'])).toEqual(['big breasts','dark-skin','elf']);
   expect(matchExistingTags(['anything'],[])).toEqual([]);
+ });
+ it('shows only one lowercase chip for case variants and honors the backed-up catalog',()=>{
+  const catalog=uniqueCatalogTags([
+   {id:'old-auto',name:'big breasts'},
+   {id:'tag-3',name:'Big Breasts'},
+   {id:'tag-29',name:'Milf'},
+   {id:'second-auto',name:'milf'},
+  ]);
+  expect(catalog).toEqual([{id:'tag-3',name:'big breasts'},{id:'tag-29',name:'milf'}]);
+  const names=catalog.map(tag=>tag.name);
+  expect(matchExistingTags(['Big Breasts','big breasts','MILF','nakadashi','glasses','big penis'],names)).toEqual(['big breasts','milf']);
+  expect(alignTagsWithCatalog(['Big Breasts','big breasts','MILF','nakadashi'],names,false)).toEqual(['big breasts','milf']);
+  expect(alignTagsWithCatalog(['Big Breasts','big breasts','MILF','nakadashi'],names,true)).toEqual(['big breasts','milf','nakadashi']);
  });
  it('migrates an existing library of 400 titles, merging mixed-case tags without losing IDs or history',async()=>{
   const db=database();
@@ -46,16 +59,34 @@ describe('tag normalization and matching',()=>{
   await initialize(db);
   expect(await db.titles.toArray()).toEqual(before);
  });
- it('preserves a title-only tag even when its catalogue entry was missing',async()=>{
+ it('preserves old title-only tags without promoting them into the catalog',async()=>{
   const db=database();
-  await db.settings.put({id:'preferences',layout:'grid',density:'comfortable',showMature:true,hideMatureCovers:true});
+  await db.settings.put({id:'preferences',layout:'grid',density:'comfortable',showMature:true,hideMatureCovers:true, tagsLowercase:true,tagAliasesV2:true,catalogRepairV3:true});
   await db.titles.put(title('orphan',['Rare Custom Tag']));
   await initialize(db);
-  const restored=await db.titles.get('orphan');
-  expect(restored?.tags).toEqual(['rare custom tag']);
-  const linked=await db.tags.where('name').equals('rare custom tag').first();
-  expect(linked).toBeDefined();
-  expect(restored?.tagIds).toEqual([linked?.id]);
+  expect((await db.titles.get('orphan'))?.tags).toEqual(['rare custom tag']);
+  expect(await db.tags.where('name').equals('rare custom tag').first()).toBeUndefined();
+ });
+ it('merges duplicate capitalized and lowercase tags even when migration flags are already set',async()=>{
+  const db=database();
+  await db.settings.put({id:'preferences',layout:'grid',density:'comfortable',showMature:true,hideMatureCovers:true,tagsLowercase:true,tagAliasesV2:true,catalogRepairV3:true});
+  await db.tags.bulkPut([{id:'tag-3',name:'Big Breasts'},{id:'auto-duplicate',name:'big breasts'},{id:'tag-29',name:'Milf'},{id:'auto-milf',name:'milf'}]);
+  const prior=title('legacy',['Big Breasts','big breasts','Milf','milf']);
+  await db.titles.put({...prior,tagIds:['tag-3','auto-duplicate','tag-29','auto-milf']});
+  await initialize(db);
+  expect((await db.tags.toArray()).map(tag=>tag.name).sort()).toEqual(['big breasts','milf']);
+  expect((await db.titles.get('legacy'))?.tags).toEqual(['big breasts','milf']);
+  expect((await db.titles.get('legacy'))?.tagIds).toEqual(['tag-3','tag-29']);
+  await initialize(db);
+  expect((await db.tags.toArray())).toHaveLength(2);
+ });
+ it('never creates unknown catalog tags while saving a title, but preserves explicit backup tags',async()=>{
+  const db=database();await initialize(db);
+  const current=(await db.tags.toArray()).length;
+  await saveTitle(title('new',['Big Breasts','nakadashi','GLASSES']),undefined,db);
+  expect((await db.tags.toArray()).length).toBe(current);
+  expect((await db.titles.get('new'))?.tags).toEqual(['big breasts','nakadashi','glasses']);
+  expect((await db.titles.get('new'))?.tagIds).toHaveLength(1);
  });
  it('keeps new and imported tags lowercase, including legacy backup tags',async()=>{
   const db=database();
@@ -93,6 +124,26 @@ describe('tag normalization and matching',()=>{
   const saved=await db.snapshots.toArray();
   expect(saved).toHaveLength(3);
   expect(saved.map(s=>s.label).sort()).toEqual(['Before edit 3','Before edit 4','Before edit 5']);
+ });
+ it('rejects renaming a tag to a different-cased alias of an existing tag',async()=>{
+  const db=database();await initialize(db);
+  const tags=await db.tags.toArray();
+  const other=tags.find(t=>t.name==='elf')!;
+  await expect(renameTag(other.id,'Big_Breasts',db)).rejects.toThrow('already exists');
+ });
+ it('removes a previously auto-created tag from all titles after confirmation and creates a restore snapshot',async()=>{
+  const db=database();await initialize(db);
+  const unwanted={id:'auto-extra',name:'nakadashi'};
+  await db.tags.add(unwanted);
+  await saveTitle(title('a',['Big Breasts','nakadashi']),undefined,db);
+  await saveTitle(title('b',['nakadashi','Milf']),undefined,db);
+  const affected=await deleteTagEverywhere(unwanted.id,db);
+  expect(affected).toBe(2);
+  expect(await db.tags.get(unwanted.id)).toBeUndefined();
+  expect((await db.titles.get('a'))?.tags).toEqual(['big breasts']);
+  expect((await db.titles.get('b'))?.tags).toEqual(['milf']);
+  expect((await db.snapshots.count())).toBe(1);
+  expect((await db.snapshots.toArray())[0]?.backup.titles).toHaveLength(2);
  });
  it('lowercases renamed tags and preserves linked titles',async()=>{
   const db=database();await initialize(db);

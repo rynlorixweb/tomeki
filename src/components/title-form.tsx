@@ -13,7 +13,7 @@ import { compressCover } from '@/lib/image-tools';
 import { offerUndo } from '@/lib/undo';
 import { applyGuess, cleanTitleText, extractUrl, parseLink } from '@/lib/link-import';
 import { applyGalleryMetadata, nhentaiGalleryId, type GalleryMetadata } from '@/lib/nhentai-metadata';
-import { matchExistingTags, normalizeTagList, normalizeTagName } from '@/lib/tag-utils';
+import { alignTagsWithCatalog, matchExistingTags, tagMatchKey, uniqueCatalogTags } from '@/lib/tag-utils';
 import { findDuplicates } from '@/lib/duplicates';
 import { parseScriptMessage, READY_MESSAGE, type ScriptPayload } from '@/lib/script-bridge';
 /** Optional details worth showing open when editing a title that already has some. */
@@ -25,11 +25,15 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
  const {titles,sources,tags,settings,draftName,setDraftName}=useLibrary();const navigate=useNavigate();
  const [title,setTitle]=useState<Title>(()=>existing?structuredClone(existing):{...emptyTitle(),name:draftName});
  useEffect(()=>{if(!existing)setDraftName('');},[existing,setDraftName]);
- const [image,setImage]=useState<string>();const [tagInput,setTagInput]=useState('');const [revealCover,setRevealCover]=useState(false);
+ const [image,setImage]=useState<string>();const [tagQuery,setTagQuery]=useState('');const [loadedCatalog,setLoadedCatalog]=useState<string[]>([]);const [revealCover,setRevealCover]=useState(false);
   const [chapter,setChapter]=useState('');const [chapterUrl,setChapterUrl]=useState('');const [chapterLang,setChapterLang]=useState('');const [editingLinkId,setEditingLinkId]=useState<string>();const [error,setError]=useState('');const [saving,setSaving]=useState(false);const [readingClipboard,setReadingClipboard]=useState(false);const [showPasteBox,setShowPasteBox]=useState(false);
   const [open,setOpen]=useState(()=>({details:!!existing&&hasDetails(existing),tags:!!existing&&existing.tags.length>0,links:!!existing&&(existing.chapterLinks?.length??0)>0}));
   const [advancedDetails,setAdvancedDetails]=useState(()=>!!existing&&(existing.categories.some(Boolean)||!!existing.notes.trim()));
   const toggleSection=(key:'details'|'tags'|'links')=>setOpen(o=>({...o,[key]:!o[key]}));
+  const catalogTags=useMemo(()=>uniqueCatalogTags([...tags,...loadedCatalog.map((name,i)=>({id:'loaded-'+i,name}))]),[tags,loadedCatalog]);
+  const catalogNames=useMemo(()=>catalogTags.map(tag=>tag.name),[catalogTags]);
+  const selectedTags=useMemo(()=>alignTagsWithCatalog(title.tags,catalogNames,!!existing),[title.tags,catalogNames,existing]);
+  const legacyTags=existing?selectedTags.filter(name=>!catalogNames.some(known=>tagMatchKey(known)===tagMatchKey(name))):[];
  function patch(p:Partial<Title>){setTitle(t=>({...t,...p}));}
  const dupes=useMemo(()=>findDuplicates(titles,{name:title.name,altNames:title.altNames,urls:[title.url,...(title.chapterLinks??[]).map(l=>l.url)],excludeId:existing?.id}),[titles,title.name,title.altNames,title.url,title.chapterLinks,existing?.id]);
  const autoName=useRef('');const live=useRef({sources,titles});live.current={sources,titles};
@@ -54,9 +58,13 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
    if(!data||typeof data!=='object'||!('id' in data)||data.id!==id||!('name' in data)||typeof data.name!=='string'||!('tags' in data)||!Array.isArray(data.tags)||!data.tags.every(tag=>typeof tag==='string'))throw new Error('Unexpected gallery details.');
    const details=data as GalleryMetadata;
    autoName.current=details.name||autoName.current;
-   setTitle(t=>applyGalleryMetadata(t,details,tags.map(tag=>tag.name)));
-   setOpen(o=>({...o,details:true,tags:o.tags||details.tags.length>0,links:true}));
-   setLinkNote({ok:true,text:'Gallery details filled. Review and save.'});
+   const known=(await initialize().then(()=>getDB().tags.toArray())).map(row=>row.name);
+   if(request!==galleryRequest.current)return;
+   setLoadedCatalog(known);
+   const matched=matchExistingTags(details.tags,known);
+   setTitle(t=>applyGalleryMetadata(t,details,known));
+   setOpen(o=>({...o,details:true,tags:o.tags||matched.length>0,links:true}));
+   setLinkNote({ok:true,text:'Gallery details filled. Matched '+matched.length+' of '+details.tags.length+' tags in your existing catalog. Review and save.'});
   }catch(error) {
    if(request!==galleryRequest.current)return;
    const message=error instanceof Error?error.message:'Gallery lookup is unavailable.';
@@ -91,6 +99,7 @@ async function receiveScript(p:ScriptPayload) {
   // stored catalogue, not an initially empty render or a list from another device.
   const known=await initialize().then(()=>getDB().tags.toArray()).then(rows=>rows.map(row=>row.name)).catch(()=>tags.map(tag=>tag.name));
   if(request!==galleryRequest.current)return;
+  setLoadedCatalog(known);
   const {sources:src}=live.current;
   const cleaned=p.name?cleanTitleText(p.name):undefined;
   const guess=p.url?parseLink(p.url,src):undefined;
@@ -102,15 +111,16 @@ async function receiveScript(p:ScriptPayload) {
    if(p.mature)n={...n,mature:true};
    if(p.tags?.length) {
     const matched=matchExistingTags(p.tags,known);
-    n={...n,tags:normalizeTagList([...n.tags,...matched])};
+    n={...n,tags:alignTagsWithCatalog([...n.tags,...matched],known,!!existing)};
    }
    return n;
   });
   if(cleaned?.name)autoName.current=cleaned.name;
   if(p.author||cleaned?.author||p.mature)setOpen(o=>({...o,details:true}));
-  if(p.tags?.length)setOpen(o=>({...o,tags:true,links:true}));
+  if(p.tags?.length&&matchExistingTags(p.tags,known).length)setOpen(o=>({...o,tags:true,links:true}));
   if(p.cover){const cover=p.cover;compressCover(cover).then(setImage).catch(()=>setImage(cover));}
-  setLinkNote({ok:true,text:'Details received. Review and save.'});
+  const matchedCount=matchExistingTags(p.tags??[],known).length;
+  setLinkNote({ok:true,text:'Details received. '+matchedCount+' of '+(p.tags?.length??0)+' tags matched your existing catalog. Review and save.'});
  }
  useEffect(()=>{
   if(existing)return;
@@ -160,14 +170,13 @@ async function receiveScript(p:ScriptPayload) {
   if(title.rating!==undefined&&(title.rating<0||title.rating>10)){setOpen(o=>({...o,details:true}));setError('Rating must be between 0 and 10.');return;}
   setSaving(true);
   try {
-   let next={...title,name:title.name.trim(),categories:title.categories.filter(Boolean),altNames:title.altNames.filter(Boolean),updatedAt:Date.now()};
+   let next={...title,name:title.name.trim(),tags:selectedTags,categories:title.categories.filter(Boolean),altNames:title.altNames.filter(Boolean),updatedAt:Date.now()};
    if(existing&&existing.progress?.chap!==title.progress?.chap)next=changeProgress({...next,progress:existing.progress},title.progress?.chap??0);
    if(existing&&existing.status!==next.status)next=changeStatus(next,next.status);
    if(!existing&&next.status==='completed')next=changeStatus(next,'completed');
    await saveTitle(next,image);if(existing)offerUndo('Title updated',existing);else toast.success('Title added');navigate({to:'/title/$id',params:{id:next.id}});
   }catch(e){setError(String(e));}finally{setSaving(false);}
  }
- function addTag(){const value=normalizeTagName(tagInput);if(value&&!title.tags.includes(value))patch({tags:normalizeTagList([...title.tags,value])});setTagInput('');}
   function sortLinks(links:Title['chapterLinks']){return sortChapterLinks(links??[]);}
   function saveLink(){
    const parsed=parseChapterInput(chapter);const url=chapterUrl.trim();if(!parsed){setError('Enter a chapter number or name.');return;}if(url&&!safeUrl(url)){setError('Use a link starting with https:// or http://.');return;}
@@ -233,9 +242,12 @@ async function receiveScript(p:ScriptPayload) {
       </details>
      </div>
     </FormSection>
-    <FormSection id="form-tags" title="Tags" hint={title.tags.length?`${title.tags.length} selected`:''} open={open.tags} onToggle={()=>toggleSection('tags')}>
-     <div className="tags-row">{tags.map(t=>{const on=title.tags.includes(t.name);return <button type="button" key={t.id} className={on?'tag-pill is-on':'tag-pill'} aria-pressed={on} onClick={()=>patch({tags:on?title.tags.filter(x=>x!==t.name):[...title.tags,t.name]})}>{t.name}</button>;})}{title.tags.filter(t=>!tags.some(k=>k.name===t)).map(t=><button type="button" key={t} className="tag-pill is-on" aria-pressed="true" onClick={()=>patch({tags:title.tags.filter(x=>x!==t)})}>{t}</button>)}</div>
-     <div className="tag-add-row"><input className="tag-input" aria-label="Add custom tag" placeholder="Add a custom tag…" value={tagInput} onChange={e=>setTagInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addTag();}}}/><Button type="button" variant="secondary" aria-label="Add custom tag" onClick={addTag}><Plus/></Button></div>
+    <FormSection id="form-tags" title="Tags" hint={selectedTags.length?selectedTags.length+' selected':''} open={open.tags} onToggle={()=>toggleSection('tags')}>
+      <label className="field"><span>Find an existing tag</span><input className="tag-input" aria-label="Search existing tags" placeholder="Search your saved tags…" value={tagQuery} onChange={e=>setTagQuery(e.target.value)}/></label>
+      <div className="tags-row">{catalogTags.filter(tag=>tag.name.includes(tagQuery.trim().toLowerCase())).map(tag=>{const on=selectedTags.some(name=>tagMatchKey(name)===tagMatchKey(tag.name));return <button type="button" key={tag.id} className={on?'tag-pill is-on':'tag-pill'} aria-pressed={on} onClick={()=>patch({tags:on?selectedTags.filter(name=>tagMatchKey(name)!==tagMatchKey(tag.name)):[...selectedTags,tag.name]})}>{tag.name}</button>;})}</div>
+      {!catalogTags.some(tag=>tag.name.includes(tagQuery.trim().toLowerCase()))&&<p className="section-note">No saved tags match that search.</p>}
+      {legacyTags.length>0&&<details className="legacy-tags"><summary>{legacyTags.length} previously saved tags not in your catalog</summary><Button type="button" variant="ghost" size="sm" onClick={()=>patch({tags:selectedTags.filter(name=>catalogNames.some(known=>tagMatchKey(name)===tagMatchKey(known)))})}>Remove all unmatched tags</Button><div className="tags-row">{legacyTags.map(name=><button type="button" className="tag-pill is-on" key={name} title="Remove tag not in catalog" aria-label={'Remove unmatched tag '+name} onClick={()=>patch({tags:selectedTags.filter(tag=>tagMatchKey(tag)!==tagMatchKey(name))})}>{name} ×</button>)}</div></details>}
+      <p className="section-note">Autofill only selects existing tags. To create a new tag manually, use Settings → Tags.</p>
     </FormSection>
     <FormSection id="form-links" title="Chapters" hint={linkCount?`${linkCount} saved`:''} open={open.links} onToggle={()=>toggleSection('links')}>
      <div className="form-fields">

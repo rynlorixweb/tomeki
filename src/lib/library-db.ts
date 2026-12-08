@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import { initialSources, initialTags, type Backup, type Settings, type Source, type Tag, type Title } from './library-types';
 import { resolveTitles, type DuplicatePolicy } from './library-rules';
-import { normalizeTagList, normalizeTagName } from './tag-utils';
+import { alignTagsWithCatalog, normalizeTagList, normalizeTagName, tagMatchKey } from './tag-utils';
 export interface ImageRecord { ref: string; data: string }
 export interface Snapshot { id?: number; label: string; createdAt: number; backup: Backup }
 export class LibraryDB extends Dexie {
@@ -14,34 +14,47 @@ export class LibraryDB extends Dexie {
 }
 let instance: LibraryDB | undefined;
 export function getDB() { instance??=new LibraryDB(); return instance; }
-/** One-time, atomic migration of older capitalized tags and their 400+ title associations. */
-async function normalizeStoredTags(db: LibraryDB) {
- const stored=await db.tags.toArray();
- const titles=await db.titles.toArray();
+/** Repairs stale/mixed-case catalogs even when an earlier migration was already marked complete. */
+export async function normalizeStoredTags(db: LibraryDB) {
+ const [stored,titles]=await Promise.all([db.tags.toArray(),db.titles.toArray()]);
+ const references=new Map<string,number>();
+ for(const title of titles)for(const id of title.tagIds??[])references.set(id,(references.get(id)??0)+1);
  const catalog=new Map<string,Tag>();
- for (const tag of stored) {
-  const name=normalizeTagName(tag.name);
-  if (!name) continue;
-  const existing=catalog.get(name);
-  // Prefer the ID of a tag already spelled in lowercase when duplicates exist.
-  if (!existing || (tag.name===name && existing.id!==tag.id)) catalog.set(name,{id:tag.id,name});
+ function score(tag:Tag):number {
+  // Preserve the IDs currently referenced by the most titles, then legacy built-in IDs.
+  return (references.get(tag.id)??0)*1000 + (/^tag-\d+$/.test(tag.id)?10:0) + (tag.name===normalizeTagName(tag.name)?1:0);
  }
- const updated:Title[]=[];
- for (const title of titles) {
-  const tags=normalizeTagList(title.tags);
-  for (const name of tags) if (!catalog.has(name)) catalog.set(name,{id:crypto.randomUUID(),name});
-  const tagIds=tags.map(name=>catalog.get(name)!.id);
-  if (tags.length!==title.tags.length || tags.some((name,i)=>title.tags[i]!==name)
-    || tagIds.length!==(title.tagIds?.length??0) || tagIds.some((id,i)=>title.tagIds?.[i]!==id)) {
-   updated.push({...title,tags,tagIds});
+ for(const old of stored){
+  const name=normalizeTagName(old.name),key=tagMatchKey(name);
+  if(!key)continue;
+  const preferred=catalog.get(key),candidate={id:old.id,name};
+  if(!preferred || score(old)>score({...preferred,name:stored.find(t=>t.id===preferred.id)?.name??preferred.name})){
+   catalog.set(key,candidate);
   }
  }
- const desired=[...catalog.values()];
- if (stored.length!==desired.length || stored.some(tag=>catalog.get(normalizeTagName(tag.name))?.id!==tag.id || normalizeTagName(tag.name)!==tag.name)) {
-  await db.tags.clear();
-  if (desired.length) await db.tags.bulkPut(desired);
+ const saved=[...catalog.values()];
+ const names=saved.map(tag=>tag.name);
+ const updated:Title[]=[];
+ for(const title of titles){
+  // Legacy title tags are kept, even if they are not in the catalog.
+  // Do not silently promote them into new selectable tags.
+  const tags=alignTagsWithCatalog(title.tags,names,true);
+  const tagIds=tags.map(name=>catalog.get(tagMatchKey(name))?.id).filter((id):id is string=>!!id);
+  const originalIds=title.tagIds??[];
+  if(tags.length!==title.tags.length || tags.some((name,i)=>title.tags[i]!==name)
+     || originalIds.length!==tagIds.length || tagIds.some((id,i)=>originalIds[i]!==id)){
+    updated.push({...title,tags,tagIds});
+  }
  }
- if (updated.length) await db.titles.bulkPut(updated);
+ const needsCatalogRepair=stored.length!==saved.length || stored.some(tag=>{
+  const canonical=catalog.get(tagMatchKey(tag.name));
+  return !canonical||canonical.id!==tag.id||canonical.name!==tag.name;
+ });
+ if(needsCatalogRepair){
+  await db.tags.clear();
+  if(saved.length)await db.tags.bulkPut(saved);
+ }
+ if(updated.length)await db.titles.bulkPut(updated);
 }
 export async function initialize(db=getDB()) {
  await db.transaction('rw',db.settings,db.sources,db.tags, async()=>{
@@ -51,16 +64,13 @@ export async function initialize(db=getDB()) {
    await db.tags.bulkPut(initialTags.map((name,i)=>({id:`tag-${i}`,name})));
   }
  });
- // Run once per browser library, serially across tabs. All title links remain intact.
- const preferences=await db.settings.get('preferences');
- if (!preferences?.tagsLowercase || !preferences?.tagAliasesV2) {
-  await db.transaction('rw',db.settings,db.tags,db.titles, async()=>{
-   const current=await db.settings.get('preferences');
-   if (current?.tagsLowercase && current?.tagAliasesV2)return;
-   await normalizeStoredTags(db);
-   await db.settings.update('preferences',{tagsLowercase:true,tagAliasesV2:true});
-  });
- }
+ // Always check stored tag spelling and duplicates. Old import flags cannot hide them.
+ await db.transaction('rw',db.settings,db.tags,db.titles, async()=>{
+  await normalizeStoredTags(db);
+  const pref=await db.settings.get('preferences');
+  if(!pref?.tagsLowercase||!pref?.tagAliasesV2||!pref?.catalogRepairV3)
+   await db.settings.update('preferences',{tagsLowercase:true,tagAliasesV2:true,catalogRepairV3:true});
+ });
 }
 export async function exportLibrary(db=getDB()): Promise<Backup> {
  const [titles,sources,images,settings,tags,metadata]=await Promise.all([db.titles.toArray(),db.sources.toArray(),db.images.toArray(),db.settings.get('preferences'),db.tags.toArray(),db.metadata.get('backup-extra')]);
@@ -72,21 +82,27 @@ export async function snapshot(label:string,db=getDB()) {
  await pruneSnapshots(3,db);
  return id;
 }
-export async function syncTags(titles:Title[],db=getDB()) {
+/** Only explicit backup/restore import may register unknown tags. Normal saves use existing tags. */
+export async function syncTags(titles:Title[],db=getDB(),allowNewTags=true) {
  const tags=await db.tags.toArray();
- const byName=new Map(tags.map(tag=>[normalizeTagName(tag.name),tag]));
- for (const title of titles) {
-  title.tags=normalizeTagList(title.tags);
-  title.tagIds=[];
-  for (const name of title.tags) {
-   let tag=byName.get(name);
-   if(!tag) {
-    tag={id:crypto.randomUUID(),name};
+ const byKey=new Map(tags.map(tag=>[tagMatchKey(tag.name),tag]));
+ for(const title of titles){
+  const normalized=normalizeTagList(title.tags);
+  const nextTags:string[]=[],nextIds:string[]=[];
+  for(const raw of normalized){
+   const key=tagMatchKey(raw);
+   let tag=byKey.get(key);
+   if(!tag&&allowNewTags){
+    tag={id:crypto.randomUUID(),name:normalizeTagName(raw)};
     await db.tags.add(tag);
-    byName.set(name,tag);
+    byKey.set(key,tag);
    }
-   title.tagIds.push(tag.id);
+   // An unknown existing label remains on the title, but is NOT made a new catalog entry.
+   nextTags.push(tag?.name??normalizeTagName(raw));
+   if(tag)nextIds.push(tag.id);
   }
+  title.tags=nextTags;
+  title.tagIds=nextIds;
  }
 }
 function prepareImportCovers(backup:Backup,existingTitles:Title[],existingImages:ImageRecord[]) {
@@ -121,6 +137,7 @@ export async function importLibrary(backup:Backup,policy:DuplicatePolicy,replace
   }
   await syncTags(result.titles,db);
   await db.titles.bulkPut(result.titles);
+  await normalizeStoredTags(db);
   await db.sources.bulkPut(backup.sources);
   // Keep original blobs for other titles and Undo; only save remapped collisions that were accepted.
   await db.images.bulkPut(incoming.images.filter(image=>!incoming.remappedRefs.has(image.ref)||usedCovers.has(image.ref)));
@@ -133,7 +150,7 @@ export async function importLibrary(backup:Backup,policy:DuplicatePolicy,replace
 }
 export async function saveTitle(title:Title, image?: string, db=getDB()) {
  await db.transaction('rw',[db.titles,db.images,db.tags],async()=>{
-  await syncTags([title],db);
+  await syncTags([title],db,false);
   if(image) { title.coverRef=`custom:${title.id}:${Date.now()}`;await db.images.put({ref:title.coverRef,data:image}); }
   await db.titles.put(title);
  });
@@ -158,16 +175,35 @@ export async function renameTag(id:string,name:string,db=getDB()) {
  if(!nextName)throw new Error('Enter a tag name.');
  await db.transaction('rw',[db.tags,db.titles],async()=>{
   const old=await db.tags.get(id);if(!old)return;
-  const duplicate=await db.tags.where('name').equals(nextName).first();
-  if(duplicate && duplicate.id!==id)throw new Error('A tag with this name already exists.');
+  const duplicate=(await db.tags.toArray()).find(tag=>tag.id!==id&&tagMatchKey(tag.name)===tagMatchKey(nextName));
+  if(duplicate)throw new Error('A tag with this name already exists.');
   await db.tags.put({id,name:nextName});
   const original=normalizeTagName(old.name);
-  const updated=(await db.titles.toArray()).filter(title=>title.tags.some(tag=>normalizeTagName(tag)===original))
-   .map(title=>({...title,tags:normalizeTagList(title.tags.map(tag=>normalizeTagName(tag)===original?nextName:tag))}));
+  const updated=(await db.titles.toArray()).filter(title=>title.tags.some(tag=>tagMatchKey(tag)===tagMatchKey(original)))
+   .map(title=>({...title,tags:normalizeTagList(title.tags.map(tag=>tagMatchKey(tag)===tagMatchKey(original)?nextName:tag))}));
   if(updated.length) {
    await syncTags(updated,db);
    await db.titles.bulkPut(updated);
   }
+ });
+}
+/** Explicit, confirmed cleanup for unwanted old import tags. Undo via recovery snapshots. */
+export async function deleteTagEverywhere(id:string,db=getDB()):Promise<number> {
+ const target=await db.tags.get(id);
+ if(!target)return 0;
+ const key=tagMatchKey(target.name);
+ await snapshot('Before deleting tag '+target.name,db);
+ return db.transaction('rw',db.tags,db.titles,async()=>{
+  const ids=(await db.tags.toArray()).filter(tag=>tagMatchKey(tag.name)===key).map(tag=>tag.id);
+  await db.tags.bulkDelete(ids);
+  const changed=(await db.titles.toArray())
+   .filter(title=>title.tags.some(name=>tagMatchKey(name)===key))
+   .map(title=>({...title,tags:title.tags.filter(name=>tagMatchKey(name)!==key)}));
+  if(changed.length){
+   await syncTags(changed,db,false);
+   await db.titles.bulkPut(changed);
+  }
+  return changed.length;
  });
 }
 export async function optimizeCovers(compress:(data:string)=>Promise<string>,db=getDB()) {

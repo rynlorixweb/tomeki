@@ -46,6 +46,12 @@ On the published site a small service worker (`public/sw.js`) saves the app's pa
 
 The status navigation stays unchanged. Statistics hides zero-value cards by default; **Show all statistics** reveals them again, and tag/source breakdowns can expand. Weekly goals are optional. Sources lists websites linked to your library first; **Show other sources** reveals every available website. The Add/Edit form keeps common details visible and puts rarely used Categories and Notes under **Advanced details**. Settings shows used tags first, with a toggle for unused tags. The legacy `monters` spelling is treated as `monster` without removing saved associations. New local recovery snapshots retain the latest three copies.
 
+## Existing-tag-only autofill
+
+Gallery autofill and the **Add to Tomeki** browser helper now match tags against your saved catalogue. A tag not already in your catalogue is skipped; no new tag is created from imported metadata. Add/Edit shows lowercase, deduplicated tags and provides a search box instead of a custom-tag creator. New tags can still be explicitly created in **Settings → Tags**. Existing custom tags are not silently deleted from saved titles; unmatched historical tags are listed under a reviewable section when editing.
+
+On startup, Tomeki rechecks legacy tag spelling and case duplicates even when older import flags say migration was completed. Use **Settings → Tags → Repair duplicate tags** to run the check on demand. To remove unwanted tags that were previously auto-created, use the trash button beside a tag in Settings; confirmation removes it from all linked titles and creates a local recovery snapshot.
+
 ## Duplicates and reading goals
 
 The Add and Edit forms warn when the title (or an alternative title, or the link) matches something already in your library, and the button changes to **Save anyway**. Statistics shows chapters per week for the last 8 weeks, your reading streak with your best streak, and an optional weekly goal.
