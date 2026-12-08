@@ -12,6 +12,7 @@ import { saveTitle } from '@/lib/library-db';
 import { compressCover } from '@/lib/image-tools';
 import { offerUndo } from '@/lib/undo';
 import { applyGuess, cleanTitleText, extractUrl, parseLink } from '@/lib/link-import';
+import { applyGalleryMetadata, nhentaiGalleryId, type GalleryMetadata } from '@/lib/nhentai-metadata';
 import { findDuplicates } from '@/lib/duplicates';
 import { parseScriptMessage, READY_MESSAGE, type ScriptPayload } from '@/lib/script-bridge';
 /** Optional details worth showing open when editing a title that already has some. */
@@ -30,17 +31,40 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
  function patch(p:Partial<Title>){setTitle(t=>({...t,...p}));}
  const dupes=useMemo(()=>findDuplicates(titles,{name:title.name,altNames:title.altNames,urls:[title.url,...(title.chapterLinks??[]).map(l=>l.url)],excludeId:existing?.id}),[titles,title.name,title.altNames,title.url,title.chapterLinks,existing?.id]);
  const autoName=useRef('');const live=useRef({sources,titles});live.current={sources,titles};
+ const galleryRequest=useRef(0);
+ useEffect(()=>()=>{galleryRequest.current++;},[]);
  const [linkText,setLinkText]=useState('');const [linkNote,setLinkNote]=useState<{ok:boolean;text:string}>();
+ async function loadGalleryDetails(url:string,request:number) {
+  const id=nhentaiGalleryId(url);if(!id)return;
+  setLinkNote({ok:true,text:'Looking up gallery details…'});
+  try {
+   const response=await fetch(`/api/gallery-meta?id=${id}`,{signal:AbortSignal.timeout(9000)});
+   if(!response.ok)throw new Error('Gallery details are unavailable.');
+   const data:unknown=await response.json();
+   if(request!==galleryRequest.current)return;
+   if(!data||typeof data!=='object'||!('id' in data)||data.id!==id||!('name' in data)||typeof data.name!=='string'||!('tags' in data)||!Array.isArray(data.tags)||!data.tags.every(tag=>typeof tag==='string'))throw new Error('Unexpected gallery details.');
+   const details=data as GalleryMetadata;
+   autoName.current=details.name||autoName.current;
+   setTitle(t=>applyGalleryMetadata(t,details,tags.map(tag=>tag.name)));
+   setOpen(o=>({...o,details:true,tags:o.tags||details.tags.length>0,links:true}));
+   setLinkNote({ok:true,text:'Gallery details filled. Review and save.'});
+  }catch {
+   if(request!==galleryRequest.current)return;
+   setLinkNote({ok:false,text:'Could not load gallery details. Add them manually, or open the gallery and use Add to Tomeki.'});
+  }
+ }
  function fillFromLink(raw:string,pageTitle?:string) {
+  const request=++galleryRequest.current;
   const guess=parseLink(raw,sources,pageTitle);
   if(!guess){setLinkNote({ok:false,text:'Enter a link starting with https://.'});return;}
   autoName.current=guess.name||autoName.current;
   setTitle(t=>applyGuess(t,guess));
   if(guess.chap!==undefined)setOpen(o=>({...o,links:true}));
-  if(guess.author||guess.nhentaiGallery)setOpen(o=>({...o,details:true}));
+  if(guess.author||guess.nhentaiGallery)setOpen(o=>({...o,details:true,...(guess.nhentaiGallery?{links:true}:{})}));
    const noTitle=!guess.name&&!title.name.trim();
   setLinkNote({ok:true,text:noTitle?'Link added. Type or paste the title below.':`Details filled from ${guess.sourceName??guess.host}. Review and save.`});
   setLinkText('');
+  if(guess.nhentaiGallery)void loadGalleryDetails(guess.url,request);
   if(noTitle)setTimeout(()=>{const el=document.querySelector<HTMLInputElement>('input[aria-label="Title"]');el?.scrollIntoView({block:'center'});el?.focus({preventScroll:true});},60);
  }
  useEffect(()=>{
@@ -52,6 +76,7 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
 function receiveScript(p:ScriptPayload) {
+  galleryRequest.current++;
   const {sources:src}=live.current;
   const cleaned=p.name?cleanTitleText(p.name):undefined;
   const guess=p.url?parseLink(p.url,src):undefined;
@@ -61,10 +86,16 @@ function receiveScript(p:ScriptPayload) {
    const author=p.author??cleaned?.author;
    if(author&&!n.author)n={...n,author};
    if(p.mature)n={...n,mature:true};
+   if(p.tags?.length) {
+    const existing=new Set(n.tags.map(tag=>tag.toLowerCase().replace(/[\s_-]+/g,'')));
+    const incoming=p.tags.filter(tag=>{const key=tag.toLowerCase().replace(/[\s_-]+/g,'');if(existing.has(key))return false;existing.add(key);return true;}).map(tag=>tags.find(known=>known.name.toLowerCase().replace(/[\s_-]+/g,'')===tag.toLowerCase().replace(/[\s_-]+/g,''))?.name??tag);
+    n={...n,tags:[...n.tags,...incoming]};
+   }
    return n;
   });
   if(cleaned?.name)autoName.current=cleaned.name;
-  if(p.author||cleaned?.author)setOpen(o=>({...o,details:true}));
+  if(p.author||cleaned?.author||p.mature)setOpen(o=>({...o,details:true}));
+  if(p.tags?.length)setOpen(o=>({...o,tags:true,links:true}));
   if(p.cover){const cover=p.cover;compressCover(cover).then(setImage).catch(()=>setImage(cover));}
   setLinkNote({ok:true,text:'Details received. Review and save.'});
  }

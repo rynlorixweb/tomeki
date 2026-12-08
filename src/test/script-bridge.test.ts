@@ -22,6 +22,10 @@ describe('script bridge', () => {
     expect(parseScriptMessage(ok({ name: 'A', cover: 'https://example.com/c.png' }))).toEqual({ name: 'A' });
     expect(parseScriptMessage(ok({ name: 'A', cover: 'data:image/png;base64,' + 'A'.repeat(900_001) }))).toEqual({ name: 'A' });
   });
+  it('accepts gallery tags but rejects oversized or malformed entries', () => {
+    expect(parseScriptMessage(ok({ name:'Title', tags:['romance','big breasts','romance',12,null,'   '] }))).toEqual({name:'Title',tags:['romance','big breasts']});
+    expect(parseScriptMessage(ok({name:'Title',tags:'not-an-array'}))).toEqual({name:'Title'});
+  });
   it('caps long text and only trusts mature when it is exactly true', () => {
     const out = parseScriptMessage(ok({ name: 'x'.repeat(500), mature: 'yes' }))!;
     expect(out.name).toHaveLength(200);

@@ -114,7 +114,7 @@ function titleFromHint(hint: string | undefined, sourceName: string | undefined,
 /** nhentai reader pages (/g/123/4/) are saved as the gallery page (/g/123/). */
 function canonicalUrl(url: URL): string {
   const gallery = url.hostname.replace(/^www\./, '') === 'nhentai.net' ? url.pathname.match(/^\/g\/(\d+)(?:\/\d+)?\/?$/) : null;
-  return gallery ? `${url.origin}/g/${gallery[1]}/` : url.href;
+  return gallery ? `https://nhentai.net/g/${gallery[1]}/` : url.href;
 }
 
 export function parseLink(raw: string, sources: Source[], pageTitle?: string): LinkGuess | undefined {
@@ -202,6 +202,16 @@ export function applyGuess(base: Title, guess: LinkGuess, now = Date.now()): Tit
     t.pubStatus = 'completed';
     t.mature = true;
     t = changeStatus(t, 'completed', now);
+    // A gallery is one saved item; /1/ opens its first reader page (not chapter 1 of a series).
+    const id = guess.url.match(/^https:\/\/nhentai\.net\/g\/([1-9]\d{0,9})\/$/)?.[1];
+    if (id) {
+      const firstPage = `https://nhentai.net/g/${id}/1/`;
+      if (!(t.chapterLinks ?? []).some(link => link.url === firstPage)) {
+        t.chapterLinks = [...(t.chapterLinks ?? []), { id: crypto.randomUUID(), chap: 1, url: firstPage, read: true }];
+      }
+      if ((t.latest?.chap ?? 0) < 1) t.latest = { chap: 1, ts: now };
+      if ((t.progress?.chap ?? 0) < 1) t.progress = { chap: 1, ts: now };
+    }
   }
   if (guess.kind === 'chapter' && guess.chap !== undefined) {
     const links = t.chapterLinks ?? [];

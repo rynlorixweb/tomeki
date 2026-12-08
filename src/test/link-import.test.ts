@@ -119,8 +119,10 @@ describe('doujin titles and gallery links', () => {
         mature: true,
       });
       expect(result.completedAt).toBe(1000);
-      expect(result.chapterLinks).toEqual([]);
-      expect(result.progress?.chap).toBe(0);
+      expect(result.chapterLinks).toMatchObject([{chap:1,url:'https://nhentai.net/g/704026/1/',read:true}]);
+      expect(result.progress?.chap).toBe(1);
+      expect(result.latest?.chap).toBe(1);
+      expect(applyGuess(result,guess).chapterLinks).toHaveLength(1);
     }
   });
   it('leaves unrelated links at their original defaults', () => {

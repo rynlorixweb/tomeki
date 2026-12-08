@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Add to Tomeki
 // @namespace    https://tomeki.lovable.app/
-// @version      1.0.0
+// @version      1.1.0
 // @description  One tap on a manga page sends its title, cover and link to your Tomeki library.
 // @icon         https://tomeki.lovable.app/favicon.png
 // @match        https://nhentai.net/*
@@ -85,12 +85,15 @@
     const cover = abs((img && (img.getAttribute('data-src') || img.getAttribute('src'))) || '') || genericCover(doc);
     const group = Array.from(doc.querySelectorAll('#tags .tag-container')).find((c) => /^\s*Artists?\s*:/i.test(c.textContent));
     const artist = clean(group && group.querySelector('.tag .name') && group.querySelector('.tag .name').textContent).replace(/(^|\s)(\S)/g, (m0, sp, ch) => sp + ch.toUpperCase());
+    const tagGroup = Array.from(doc.querySelectorAll('#tags .tag-container')).find((c) => /^\s*Tags?\s*:/i.test(c.textContent));
+    const tags = tagGroup ? Array.from(tagGroup.querySelectorAll('.tag .name')).map(el => clean(el.textContent)).filter(Boolean).slice(0, 80) : [];
     return {
       name: pretty || genericTitle(doc),
       author: artist || '',
       cover: /^data:/.test(cover) ? '' : cover,
       url: location.origin + '/g/' + m[1] + '/',
       mature: true,
+      tags,
     };
   }
 
@@ -148,7 +151,7 @@
       const payload = (async () => {
         const blob = await download(info.cover);
         const cover = blob ? await shrink(blob) : '';
-        return { type: 'tomeki:add', v: 1, name: info.name, author: info.author, url: info.url, cover, mature: info.mature };
+        return { type: 'tomeki:add', v: 1, name: info.name, author: info.author, url: info.url, cover, mature: info.mature, tags: info.tags };
       })();
       let sent = false;
       const onMessage = (e) => {

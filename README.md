@@ -22,7 +22,7 @@ Run focused protection tests with `bunx vitest run src/test/library-rules.test.t
 
 ## Add from a link
 
-On the Add page, paste a chapter or series link (or tap **Paste**). Tomeki picks the source from the domain, guesses the title from the address, reads the chapter number, and fills the form for you to check. It only reads the text of the link; nothing is fetched from the website.
+On the Add page, paste a chapter or series link (or tap **Paste**). Tomeki picks the source from the domain, guesses the title from the address, reads the chapter number, and fills the form for you to check. For nhentai gallery links, Tomeki also tries to fetch the title, tags, artist and cover URL from a server-side gallery lookup. This depends on nhentai being reachable from the host; when it is not, the link and gallery's first reader page still fill in, and you can use the browser userscript or enter details manually. Other links are parsed locally without fetching.
 
 To share links straight from your phone, install Tomeki as an app (Chrome on Android: menu, then **Install app**). It then appears in the Share sheet. iPhone Safari does not support sharing into web apps, so use **Paste** there.
 

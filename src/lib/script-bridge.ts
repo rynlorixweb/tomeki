@@ -4,7 +4,7 @@ import { safeUrl } from './library-types';
 export const SCRIPT_MESSAGE = 'tomeki:add';
 export const READY_MESSAGE = 'tomeki:ready';
 
-export interface ScriptPayload { name?: string; author?: string; url?: string; cover?: string; mature?: boolean }
+export interface ScriptPayload { name?: string; author?: string; url?: string; cover?: string; mature?: boolean; tags?: string[] }
 
 const COVER = /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
 const MAX_COVER_CHARS = 900_000;
@@ -27,5 +27,9 @@ export function parseScriptMessage(data: unknown): ScriptPayload | null {
   const url = safeUrl(text('url', 2000)); if (url) out.url = url;
   const cover = d['cover']; if (typeof cover === 'string' && cover.length <= MAX_COVER_CHARS && COVER.test(cover)) out.cover = cover;
   if (d['mature'] === true) out.mature = true;
+  if (Array.isArray(d['tags'])) {
+    const tags = d['tags'].filter((value): value is string => typeof value === 'string').map(value => value.trim().slice(0,70)).filter(Boolean).slice(0,80);
+    if (tags.length) out.tags = [...new Set(tags)];
+  }
   return Object.keys(out).length ? out : null;
 }
