@@ -1,4 +1,4 @@
-import { languageInfo } from "@/lib/library-types";
+import { languageInfo, titleLanguages, type Title } from "@/lib/library-types";
 import english from "@/assets/flags/gb.svg";
 import japanese from "@/assets/flags/jp.svg";
 import chinese from "@/assets/flags/cn.svg";
@@ -34,12 +34,18 @@ export function LanguageFlag({
       src={src}
       alt={name}
       title={name}
-      width={18}
-      height={18}
+      width={15}
+      height={15}
     />
   ) : (
     <span id={id} className="language-code" title={name}>
       {code.toUpperCase()}
     </span>
   );
+}
+
+/** Display available translations, without repeating the same flag. */
+export function TitleLanguageFlags({title}:{title:Title}) {
+ const languages=titleLanguages(title);
+ return <span className="language-flags" aria-label={languages.map(code=>languageInfo(code).name).join(", ")}>{languages.map(code=><LanguageFlag key={code} language={code}/>)}</span>;
 }

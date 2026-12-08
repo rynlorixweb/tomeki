@@ -216,7 +216,8 @@
 .title-name:hover { color:var(--brand-accent); }
 .card-chapter { font-weight:500; }
 .card-chapter.is-latest { color:var(--muted-foreground); }
-.language-flag { display:inline-block; width:18px; height:18px; flex:none; vertical-align:middle; object-fit:contain; }
+.language-flags { display:inline-flex; align-items:center; gap:3px; flex:none; vertical-align:middle; }
+.language-flag { display:inline-block; width:15px; height:15px; flex:none; vertical-align:middle; object-fit:contain; }
 .language-code { display:inline-block; color:var(--muted-foreground); font-size:9px; line-height:1.4; vertical-align:middle; }
 .card-actions { position:absolute; top:6px; right:6px; display:flex; align-items:center; gap:6px; }
 .card-actions button { position:relative; width:32px; height:32px; border-radius:50%; background:var(--cover-overlay); color:oklch(.98 0 0); }

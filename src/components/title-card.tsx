@@ -4,7 +4,7 @@ import { Check, Heart, Play } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { Cover } from './cover';
-import { LanguageFlag } from './language-flag';
+import { LanguageFlag, TitleLanguageFlags } from './language-flag';
 import { updateTitle } from '@/lib/library-updates';
 import { readingProgress } from '@/lib/library-rules';
 import { readingTarget } from '@/lib/reading-flow';
@@ -147,7 +147,7 @@ export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCar
       <div className="title-info">
         <div className="title-meta">
           <span className="meta-left">
-            <LanguageFlag language={statusCard ? targetLanguage : title.lang} fallback={title.lang} />{' '}
+            <TitleLanguageFlags title={title} />{' '}
             {statusCard ? (
               <span className={caughtUp ? 'card-chapter is-latest' : 'card-chapter is-next'}>
                 {caughtUp ? title.pubStatus === 'completed' ? `Ch. ${total}` : 'Caught up' : continueLabel}

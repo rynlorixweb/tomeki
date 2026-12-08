@@ -74,6 +74,20 @@ export function languageInfo(language?: string, fallback?: string): { code: stri
  }
  return known ? { code, ...known } : { code, name: code.toUpperCase() };
 }
+/** Distinct languages represented by a title and its saved chapter translations. */
+export function titleLanguages(title: Pick<Title,'lang'|'chapterLinks'>): string[] {
+ const codes=[title.lang,...(title.chapterLinks??[]).map(chapter=>chapter.lang)];
+ const seen=new Set<string>();
+ const result:string[]=[];
+ for(const code of codes) {
+  const info=languageInfo(code,title.lang);
+  const key=info.flag??info.code.trim().toLowerCase().replaceAll('_','-');
+  if(seen.has(key))continue;
+  seen.add(key);
+  result.push(info.code);
+ }
+ return result;
+}
 export function safeUrl(value?: string): string | undefined {
  try { const url = new URL(value || ''); return ['http:', 'https:'].includes(url.protocol) ? url.href : undefined; } catch { return undefined; }
 }

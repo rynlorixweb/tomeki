@@ -104,7 +104,7 @@ describe("catalogue card presentation", () => {
       const { container, onContinue } = renderCard(record);
       const metadata = container.querySelector<HTMLElement>(".meta-left")!;
       const flag = within(metadata).getByRole("img", { name: expected });
-      expect(container.querySelector(".card-chapter")?.previousElementSibling).toBe(flag);
+      expect(container.querySelector(".meta-left .language-flags")).toContainElement(flag);
       expect(container.querySelector(".card-chapter")).toHaveTextContent(/^Ch\. 5$/);
 
       const links = screen.getAllByRole("link", {
@@ -160,8 +160,8 @@ describe("catalogue card presentation", () => {
     const { container } = renderCard(record, { statusCard: false });
     const metadata = container.querySelector<HTMLElement>(".meta-left")!;
     const flag = within(metadata).getByRole("img", { name: "Japanese" });
-    expect(flag.nextElementSibling).toHaveTextContent(/^Ch\. 4 \/ 10$/);
-    expect(within(metadata).queryByRole("img", { name: "English" })).not.toBeInTheDocument();
+    expect(within(metadata).getByRole("img", { name: "English" })).toBeInTheDocument();
+    expect(container.querySelector(".meta-left")).toHaveTextContent(/^Ch\. 4 \/ 10$/);
     for (const link of screen.getAllByRole("link", {
       name: "Continue reading A title from chapter 5",
     })) {
@@ -222,7 +222,21 @@ describe("catalogue card presentation", () => {
     const flag = within(container.querySelector<HTMLElement>(".title-meta")!).getByRole("img", {
       name: "Japanese",
     });
-    expect(container.querySelector(".card-chapter")?.previousElementSibling).toBe(flag);
+    expect(container.querySelector(".meta-left .language-flags")).toContainElement(flag);
     expect(container.querySelector(".type-badge")).not.toBeInTheDocument();
+  });
+});
+
+describe("multiple translation flags",()=>{
+  it("shows Japanese and English once each with smaller flags",()=>{
+    const record=title({lang:"ja",chapterLinks:[
+      {id:"original",chap:1,lang:"ja"},
+      {id:"english",chap:1,lang:"en"},
+      {id:"english-again",chap:2,lang:"en"},
+    ]});
+    const {container}=renderCard(record);
+    const flags=within(container.querySelector<HTMLElement>(".meta-left")!).getAllByRole("img");
+    expect(flags.map(f=>f.getAttribute("alt"))).toEqual(["Japanese","English"]);
+    expect(flags.every(f=>f.getAttribute("width")==="15")).toBe(true);
   });
 });
