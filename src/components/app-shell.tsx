@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import { Menu, Globe, Plus, BarChart3, Settings, ArrowUpRight, ShieldCheck, X, Library, BookOpen, Sun, Moon } from 'lucide-react';
+import { Menu, Globe, Plus, BarChart3, Settings, ArrowUpRight, X, Library, BookOpen, Sun, Moon } from 'lucide-react';
 import { applyTheme, getTheme, type Theme } from '@/lib/theme';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -59,7 +59,6 @@ export function AppShell({children}:{children:ReactNode}) {
     <QuickSearch/>
     {suggestOpen&&<WebsiteSuggest id="website-suggest" items={suggestions} query={query} activeId={activeId} onPick={()=>{setSuggestOpen(false);setActiveIndex(-1);}}/>}
    </form>
-   <span className="device-label"><span className="device-dot"/>Stored on this device</span>
    <Button variant="ghost" size="icon" className="text-brand-accent header-theme" aria-label={theme==='dark'?'Switch to light theme':'Switch to dark theme'} onClick={toggleTheme}>{theme==='dark'?<Sun/>:<Moon/>}</Button>
    <Button variant="ghost" size="icon" className="text-brand-accent header-menu" aria-label="Open menu" onClick={()=>setMenu(true)}><Menu/></Button>
   </header>
@@ -67,7 +66,7 @@ export function AppShell({children}:{children:ReactNode}) {
   </div>
   {error&&<p role="alert" className="error-note">{error}</p>}
   <main className="page-content"><div key={location.pathname} className="page-enter">{children}</div></main>
-  <footer className="app-footer"><span className="flex items-center gap-2"><img src="/tomeki-mark.png" alt="" width={12} height={15} className="footer-mark"/>Tomeki</span><span className="flex items-center gap-2"><ShieldCheck size={13}/>Your library. Your device.</span><Link to="/settings" className="flex items-center gap-1 no-underline">Backup & settings<ArrowUpRight size={12}/></Link></footer>
+  <footer className="app-footer"><span className="flex items-center gap-2"><img src="/tomeki-mark.png" alt="" width={12} height={15} className="footer-mark"/>Tomeki</span><Link to="/settings" className="flex items-center gap-1 no-underline">Settings<ArrowUpRight size={12}/></Link></footer>
   <nav className="bottom-bar" aria-label="Quick navigation">
    <Link to="/" className={location.pathname==='/'?'active':''}><Library size={21}/><span>Library</span></Link>
    <Link to="/reading" className={location.pathname==='/reading'?'active':''}><BookOpen size={21}/><span>Reading</span></Link>
@@ -75,8 +74,8 @@ export function AppShell({children}:{children:ReactNode}) {
    <Link to="/statistics" className={location.pathname==='/statistics'?'active':''}><BarChart3 size={21}/><span>Stats</span></Link>
    <button type="button" onClick={()=>setMenu(true)} aria-label="Open menu"><Menu size={21}/><span>Menu</span></button>
   </nav>
-  <Dialog open={menu} onOpenChange={setMenu}><DialogContent><DialogTitle>Tomeki</DialogTitle><DialogDescription>Your personal library</DialogDescription><nav className="menu-links" aria-label="Main menu">
-   {[{to:'/add',label:'Add title',icon:Plus},{to:'/statistics',label:'Statistics',icon:BarChart3},{to:'/sources',label:'Sources',icon:Globe},{to:'/settings',label:'Settings & Import',icon:Settings}] .map(n=><Link key={n.to} to={n.to} onClick={()=>setMenu(false)}><n.icon size={19}/>{n.label}</Link>)}
+  <Dialog open={menu} onOpenChange={setMenu}><DialogContent><DialogTitle>Tomeki</DialogTitle><DialogDescription className="sr-only">Navigation and appearance</DialogDescription><nav className="menu-links" aria-label="Main menu">
+   {[{to:'/add',label:'Add title',icon:Plus},{to:'/statistics',label:'Statistics',icon:BarChart3},{to:'/sources',label:'Sources',icon:Globe},{to:'/settings',label:'Settings',icon:Settings}] .map(n=><Link key={n.to} to={n.to} onClick={()=>setMenu(false)}><n.icon size={19}/>{n.label}</Link>)}
    <button type="button" onClick={toggleTheme}>{theme==='dark'?<Sun size={19}/>:<Moon size={19}/>}{theme==='dark'?'Light theme':'Dark theme'}</button>
   </nav></DialogContent></Dialog>
  </div>;

@@ -30,7 +30,7 @@ export function QuickSearch() {
   <Dialog open={open} onOpenChange={setOpen}><DialogContent className="quick-search-dialog">
    <DialogTitle>Quick search</DialogTitle><DialogDescription className="sr-only">Search library titles and source websites.</DialogDescription>
    <Command shouldFilter={false}>
-    <CommandInput aria-label="Quick search query" placeholder="Title, alternative name, or author…" value={query} onValueChange={setQuery}/>
+    <CommandInput aria-label="Quick search query" placeholder="Search titles or authors…" value={query} onValueChange={setQuery}/>
     <CommandList className="quick-search-results">
      <CommandGroup heading={query.trim() ? `Library · ${matches.length}` : 'Recent titles'}>
       {matches.slice(0,20).map(title => <CommandItem key={title.id} value={title.id} onSelect={() => {setOpen(false); navigate({to:'/title/$id',params:{id:title.id}});}}>
@@ -38,7 +38,7 @@ export function QuickSearch() {
        <div className="quick-search-title"><span>{title.name}</span><small>{statusLabels[title.status] ?? title.status} · Ch. {title.progress?.chap ?? 0}</small></div><BookOpen/>
       </CommandItem>)}
      </CommandGroup>
-     {!matches.length && <p className="quick-search-empty">{loading ? 'Opening your library…' : query.trim() ? 'No matching titles in your library.' : 'Your library is empty.'}</p>}
+     {!matches.length && <p className="quick-search-empty">{loading ? 'Loading…' : query.trim() ? 'No titles found.' : 'Your library is empty.'}</p>}
      <CommandGroup><CommandItem value="quick-add-title" onSelect={() => {setDraftName(query.trim());setOpen(false);navigate({to:'/add'});}}><Plus/><span>{query.trim() ? `Add “${query.trim()}”` : 'Add title'}</span></CommandItem></CommandGroup>
     </CommandList>
    </Command>

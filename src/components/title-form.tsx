@@ -32,14 +32,13 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
  const [linkText,setLinkText]=useState('');const [linkNote,setLinkNote]=useState<{ok:boolean;text:string}>();
  function fillFromLink(raw:string,pageTitle?:string) {
   const guess=parseLink(raw,sources,pageTitle);
-  if(!guess){setLinkNote({ok:false,text:'That does not look like a web link. Paste the full address, starting with https://'});return;}
+  if(!guess){setLinkNote({ok:false,text:'Enter a link starting with https://.'});return;}
   autoName.current=guess.name||autoName.current;
   setTitle(t=>applyGuess(t,guess));
   if(guess.chap!==undefined)setOpen(o=>({...o,links:true}));
   if(guess.author)setOpen(o=>({...o,details:true}));
-  const parts=[guess.sourceName??guess.host,guess.name||'no title found in the link',guess.chap!==undefined?`Chapter ${guess.chap}`:''].filter(Boolean);
-  const noTitle=!guess.name&&!title.name.trim();
-  setLinkNote({ok:true,text:noTitle?`Link saved from ${guess.sourceName??guess.host}. The address has only a number, so the title can't be read from it. On the page, long-press the title, tap Copy, then tap Paste title below (or just type it).`:`Filled from link: ${parts.join(' · ')}. Check the details, then save.`});
+   const noTitle=!guess.name&&!title.name.trim();
+  setLinkNote({ok:true,text:noTitle?'Link added. Type or paste the title below.':`Details filled from ${guess.sourceName??guess.host}. Review and save.`});
   setLinkText('');
   if(noTitle)setTimeout(()=>{const el=document.querySelector<HTMLInputElement>('input[aria-label="Title"]');el?.scrollIntoView({block:'center'});el?.focus({preventScroll:true});},60);
  }
@@ -66,7 +65,7 @@ function receiveScript(p:ScriptPayload) {
   if(cleaned?.name)autoName.current=cleaned.name;
   if(p.author||cleaned?.author)setOpen(o=>({...o,details:true}));
   if(p.cover){const cover=p.cover;compressCover(cover).then(setImage).catch(()=>setImage(cover));}
-  setLinkNote({ok:true,text:`Received from the Tomeki userscript: ${[cleaned?.name,p.cover?'cover':''].filter(Boolean).join(' · ')||'link'}. Check the details, then save.`});
+  setLinkNote({ok:true,text:'Details received. Review and save.'});
  }
  useEffect(()=>{
   if(existing)return;
@@ -80,17 +79,17 @@ function receiveScript(p:ScriptPayload) {
  async function pasteTitle() {
   try{
    const text=(await navigator.clipboard.readText()).trim().split('\n')[0]??'';
-   if(!text){setLinkNote({ok:false,text:'The clipboard is empty. Copy the title from the page first, then try again.'});return;}
-   if(extractUrl(text)){setLinkNote({ok:false,text:'That is a link, not a title. Copy the title text from the page instead.'});return;}
+   if(!text){setLinkNote({ok:false,text:'Copy a title first, then try again.'});return;}
+   if(extractUrl(text)){setLinkNote({ok:false,text:'Copy the title text instead of the link.'});return;}
    const c=cleanTitleText(text);
    patch({name:c.name,...(c.author&&!title.author?{author:c.author}:{})});
    if(c.author&&!title.author)setOpen(o=>({...o,details:true}));
-   setLinkNote({ok:true,text:`Title set to “${c.name}”${c.author&&!title.author?` · author ${c.author}`:''}. Check the details, then save.`});
-  }catch{setLinkNote({ok:false,text:'Clipboard access was blocked. Type the title in the Title field instead.'});}
+   setLinkNote({ok:true,text:'Title pasted.'});
+  }catch{setLinkNote({ok:false,text:'Couldn’t paste. Enter the title below.'});}
  }
  async function pasteLink() {
-  try{const text=await navigator.clipboard.readText();if(text.trim())fillFromLink(text);else setLinkNote({ok:false,text:'The clipboard is empty. Copy a link first, then try again.'});}
-  catch{setLinkNote({ok:false,text:'Clipboard access was blocked. Long-press the box below and choose Paste instead.'});}
+  try{const text=await navigator.clipboard.readText();if(text.trim())fillFromLink(text);else setLinkNote({ok:false,text:'Copy a link first, then try again.'});}
+  catch{setLinkNote({ok:false,text:'Couldn’t paste. Paste the link into the field.'});}
  }
  async function upload(file?:File) {
   if(!file)return;if(!file.type.startsWith('image/')){setError('Choose an image file.');return;}if(file.size>15*1024*1024){setError('Choose a cover smaller than 15 MB.');return;}
@@ -98,20 +97,20 @@ function receiveScript(p:ScriptPayload) {
  }
  function clipboardImage(data:DataTransfer){return Array.from(data.items).find(item=>item.kind==='file'&&item.type.startsWith('image/'))?.getAsFile()??Array.from(data.files).find(file=>file.type.startsWith('image/'));}
  async function pasteImage(e:ClipboardEvent<HTMLElement>) {const file=clipboardImage(e.clipboardData);if(!file)return;e.preventDefault();await upload(file);}
- async function pasteArea(e:ClipboardEvent<HTMLDivElement>) {e.preventDefault();e.stopPropagation();const file=clipboardImage(e.clipboardData);if(file)await upload(file);else setError('The clipboard does not contain an image. Copy an image, then try again.');}
+ async function pasteArea(e:ClipboardEvent<HTMLDivElement>) {e.preventDefault();e.stopPropagation();const file=clipboardImage(e.clipboardData);if(file)await upload(file);else setError('Copy an image first, then try again.');}
  async function pasteFromClipboard() {
-  setError('');if(!navigator.clipboard?.read){setShowPasteBox(true);setError('Direct clipboard access is unavailable here. Long-press the paste box and choose Paste, or tap the cover to pick a file.');return;}
+  setError('');if(!navigator.clipboard?.read){setShowPasteBox(true);setError('Paste into the image box, or choose an image file.');return;}
   setReadingClipboard(true);
   try {
    const items=await navigator.clipboard.read();let pasted=false;
    for(const item of items){const type=item.types.find(value=>value.startsWith('image/'));if(!type)continue;const blob=await item.getType(type);await upload(new File([blob],`pasted-cover.${type.split('/')[1]??'png'}`,{type}));pasted=true;break;}
-   if(!pasted){setShowPasteBox(true);setError('The clipboard does not contain an image. Copy an image, then try again.');}
-  } catch {setShowPasteBox(true);setError('Clipboard access was blocked. Allow clipboard access, or long-press the paste box and choose Paste.');} finally {setReadingClipboard(false);}
+   if(!pasted){setShowPasteBox(true);setError('Copy an image first, then try again.');}
+  } catch {setShowPasteBox(true);setError('Couldn’t paste. Use the image box or choose an image file.');} finally {setReadingClipboard(false);}
  }
  async function submit(e:FormEvent) {
   e.preventDefault();setError('');
   if(!title.name.trim()){setError('A title is required.');return;}
-  if(title.url&&!safeUrl(title.url)){setError('The original URL must start with https:// or http://.');return;}
+  if(title.url&&!safeUrl(title.url)){setError('Use a link starting with https:// or http://.');return;}
   if(!Number.isFinite(title.progress?.chap??0)||(title.progress?.chap??0)<0||(title.latest?.chap??0)<0){setError('Chapter numbers must be zero or greater.');return;}
   if(title.rating!==undefined&&(title.rating<0||title.rating>10)){setOpen(o=>({...o,details:true}));setError('Rating must be between 0 and 10.');return;}
   setSaving(true);
@@ -126,7 +125,7 @@ function receiveScript(p:ScriptPayload) {
  function addTag(){const value=tagInput.trim();if(value&&!title.tags.includes(value))patch({tags:[...title.tags,value]});setTagInput('');}
   function sortLinks(links:Title['chapterLinks']){return sortChapterLinks(links??[]);}
   function saveLink(){
-   const parsed=parseChapterInput(chapter);if(!parsed||!safeUrl(chapterUrl)){setError('Enter a chapter number or name (e.g. Special Edition) and an http(s) chapter URL.');return;}
+   const parsed=parseChapterInput(chapter);if(!parsed||!safeUrl(chapterUrl)){setError('Enter a chapter number or name and a valid chapter link.');return;}
    const links=editingLinkId
     ?(title.chapterLinks??[]).map(l=>l.id===editingLinkId?{...l,chap:parsed.chap,label:parsed.label,url:chapterUrl,lang:chapterLang}:l)
     :[...(title.chapterLinks??[]),{id:crypto.randomUUID(),chap:parsed.chap,label:parsed.label,url:chapterUrl,lang:chapterLang}];
@@ -138,9 +137,9 @@ function receiveScript(p:ScriptPayload) {
  const linkCount=title.chapterLinks?.length??0;
  return <div className="title-form"><div className="page-heading"><h1>{existing?'Edit title':'Add title'}</h1><Button variant="ghost" asChild><Link to="/"><ArrowLeft/>Back</Link></Button></div>
   {!existing&&<section className="link-box" aria-label="Add from a link">
-   <div className="link-box-head"><Link2 size={18}/><div><strong>Add from a link</strong><span className="section-note">Paste a chapter or series link. Tomeki only reads the text of the link; nothing is fetched from the site.</span></div></div>
+   <div className="link-box-head"><Link2 size={18}/><div><strong>Add from a link</strong><span className="section-note">Paste a chapter or series link.</span></div></div>
    <div className="link-box-row"><input inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-label="Chapter or series link" placeholder="https://…" value={linkText} onChange={e=>setLinkText(e.target.value)} onPaste={e=>{const text=e.clipboardData.getData('text');if(!text)return;e.preventDefault();fillFromLink(text);}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(linkText.trim())fillFromLink(linkText);}}}/><Button type="button" variant="secondary" onClick={pasteLink}><ClipboardPaste/>Paste</Button><Button type="button" disabled={!linkText.trim()} onClick={()=>fillFromLink(linkText)}>Fill</Button></div>
-   <p className="section-note">On Firefox, Kiwi or desktop? <a className="underline" href="/tomeki.user.js">Install the userscript</a> to add a title with its cover in one tap from the manga page.</p>
+   <details className="section-note"><summary>Add from your browser</summary><p>With a userscript manager installed, <a className="underline" href="/tomeki.user.js">install the Tomeki script</a> to save a title and cover from its page.</p></details>
    {linkNote&&<p role="status" className={linkNote.ok?'success-note':'error-note'}>{linkNote.text}</p>}
    {linkNote?.ok&&!title.name.trim()&&<Button type="button" variant="secondary" onClick={pasteTitle}><ClipboardPaste/>Paste title</Button>}
   </section>}
@@ -160,8 +159,7 @@ function receiveScript(p:ScriptPayload) {
       <label className="field">Type<select value={title.type} onChange={e=>patch({type:e.target.value})}>{[...new Set([...types,title.type])].map(t=><option key={t} value={t}>{t}</option>)}</select></label>
      </div>
     </div>
-    {image&&<span className="success-note">Cover ready — save the title to keep it.</span>}
-    {showPasteBox&&<div className="cover-paste" contentEditable suppressContentEditableWarning role="textbox" aria-label="Paste cover image area" onPaste={pasteArea} onKeyDown={e=>{if(e.key.length===1||e.key==='Backspace'||e.key==='Delete')e.preventDefault();}}><span>Paste into this box</span><small>Mobile: long-press here, then Paste · PC: Ctrl/⌘ + V</small></div>}
+    {showPasteBox&&<div className="cover-paste" contentEditable suppressContentEditableWarning role="textbox" aria-label="Paste cover image area" onPaste={pasteArea} onKeyDown={e=>{if(e.key.length===1||e.key==='Backspace'||e.key==='Delete')e.preventDefault();}}><span>Paste image here</span><small>Long-press to paste, or use Ctrl/⌘ + V</small></div>}
     <div className="form-basics">
      <label className="field">Source<select value={title.siteId??''} onChange={e=>{const source=sources.find(s=>s.id===e.target.value);const previous=sources.find(s=>s.id===title.siteId)?.url;const p:Partial<Title>={siteId:e.target.value};if(source&&(!title.url||title.url===previous))p.url=source.url;patch(p);}}><option value="">No source</option>{sources.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
      <label className="field">Reading status<select value={title.status} onChange={e=>patch({status:e.target.value})}>{Object.entries(statusLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
@@ -170,32 +168,32 @@ function receiveScript(p:ScriptPayload) {
     </div>
    </div>
    <div className="form-collapses">
-    <FormSection id="form-details" title="More details" hint="Alternative titles, author, rating, notes…" open={open.details} onToggle={()=>toggleSection('details')}>
+    <FormSection id="form-details" title="Details" open={open.details} onToggle={()=>toggleSection('details')}>
      <div className="form-fields">
       <label className="field field-wide">Alternative titles (one per line)<textarea rows={3} value={title.altNames.join('\n')} onChange={e=>patch({altNames:e.target.value.split('\n')})}/></label>
       <label className="field">Author / Artist<input value={title.author??''} onChange={e=>patch({author:e.target.value})}/></label>
       <label className="field">Rating / 10<input type="number" min="0" max="10" step="0.5" inputMode="decimal" value={title.rating??''} onChange={e=>patch({rating:e.target.value===''?undefined:Number(e.target.value)})}/></label>
       <label className="field">Publication status<select value={title.pubStatus} onChange={e=>patch({pubStatus:e.target.value})}>{[...new Set(['ongoing','completed','hiatus','cancelled','upcoming','unknown',title.pubStatus])].map(t=><option key={t}>{t}</option>)}</select></label>
-      <label className="field">Translation<select value={title.lang??'en'} onChange={e=>patch({lang:e.target.value})}>{Object.entries(langNames).map(([v,l])=><option key={v} value={v}>{langFlags[v]} {l}</option>)}</select></label>
+      <label className="field">Language<select value={title.lang??'en'} onChange={e=>patch({lang:e.target.value})}>{Object.entries(langNames).map(([v,l])=><option key={v} value={v}>{langFlags[v]} {l}</option>)}</select></label>
       <label className="field field-wide">Categories (comma separated)<input value={title.categories.join(', ')} onChange={e=>patch({categories:e.target.value.split(',').map(s=>s.trim())})}/></label>
       <label className="field field-wide">Notes<textarea rows={3} value={title.notes} onChange={e=>patch({notes:e.target.value})}/></label>
       <div className="form-toggles field-wide"><label className="toggle"><input type="checkbox" checked={title.favorite} onChange={e=>patch({favorite:e.target.checked})}/>Favorite</label><label className="toggle"><input type="checkbox" checked={title.mature} onChange={e=>patch({mature:e.target.checked})}/>Mature content</label></div>
      </div>
     </FormSection>
-    <FormSection id="form-tags" title="Tags" hint={title.tags.length?`${title.tags.length} selected`:'None selected'} open={open.tags} onToggle={()=>toggleSection('tags')}>
+    <FormSection id="form-tags" title="Tags" hint={title.tags.length?`${title.tags.length} selected`:''} open={open.tags} onToggle={()=>toggleSection('tags')}>
      <div className="tags-row">{tags.map(t=>{const on=title.tags.includes(t.name);return <button type="button" key={t.id} className={on?'tag-pill is-on':'tag-pill'} aria-pressed={on} onClick={()=>patch({tags:on?title.tags.filter(x=>x!==t.name):[...title.tags,t.name]})}>{t.name}</button>;})}{title.tags.filter(t=>!tags.some(k=>k.name===t)).map(t=><button type="button" key={t} className="tag-pill is-on" aria-pressed="true" onClick={()=>patch({tags:title.tags.filter(x=>x!==t)})}>{t}</button>)}</div>
      <div className="flex gap-2"><input className="tag-input" aria-label="Add custom tag" placeholder="Add a custom tag…" value={tagInput} onChange={e=>setTagInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addTag();}}}/><Button type="button" variant="secondary" aria-label="Add custom tag" onClick={addTag}><Plus/></Button></div>
     </FormSection>
-    <FormSection id="form-links" title="Chapter links" hint={linkCount?`${linkCount} saved`:'Open a specific chapter straight from Tomeki'} open={open.links} onToggle={()=>toggleSection('links')}>
+    <FormSection id="form-links" title="Chapter links" hint={linkCount?`${linkCount} saved`:''} open={open.links} onToggle={()=>toggleSection('links')}>
      <div className="form-fields">
       <label className="field">Chapter<input type="text" placeholder="12 or Special Edition" value={chapter} onChange={e=>setChapter(e.target.value)}/></label>
-      <label className="field">Translation<select value={chapterLang} onChange={e=>setChapterLang(e.target.value)}>{Object.entries(langNames).map(([v,l])=><option key={v} value={v}>{langFlags[v]} {l}</option>)}</select></label>
-      <label className="field field-wide">Chapter URL<input type="url" value={chapterUrl} onChange={e=>setChapterUrl(e.target.value)} placeholder="https://…"/></label>
+      <label className="field">Language<select value={chapterLang} onChange={e=>setChapterLang(e.target.value)}>{Object.entries(langNames).map(([v,l])=><option key={v} value={v}>{langFlags[v]} {l}</option>)}</select></label>
+      <label className="field field-wide">Chapter link<input type="url" value={chapterUrl} onChange={e=>setChapterUrl(e.target.value)} placeholder="https://…"/></label>
      </div>
      <div className="flex gap-2"><Button type="button" variant="secondary" onClick={saveLink}><Plus/>{editingLinkId?'Update link':'Save link'}</Button>{editingLinkId&&<Button type="button" variant="ghost" onClick={cancelEditLink}>Cancel</Button>}</div>
      {sortLinks(title.chapterLinks).map(link=><div className="distribution-row" key={link.id}><span>{langFlags[link.lang??'en']} Chapter {chapterName(link)}</span><a href={safeUrl(link.url)} target="_blank" rel="noopener noreferrer" className="truncate max-w-80">{link.url}</a><Button type="button" size="icon" variant="ghost" aria-label={`Edit chapter ${chapterName(link)} link`} onClick={()=>editLink(link.id)}><Pencil/></Button><Button type="button" size="icon" variant="ghost" aria-label={`Remove chapter ${chapterName(link)} link`} onClick={()=>{if(editingLinkId===link.id)cancelEditLink();patch({chapterLinks:title.chapterLinks?.filter(l=>l.id!==link.id)});}}><X/></Button></div>)}
     </FormSection>
    </div>
-   <div className="form-actions">{dupes.length>0&&<p role="status" className="duplicate-note"><span>Already in your library:</span> {dupes.map((d,i)=><span key={d.id}>{i>0&&', '}<Link to="/title/$id" params={{id:d.id}} className="underline">{d.name}</Link></span>)}. Saving will {existing?'keep':'add'} {existing?'both':'another copy'}.</p>}{error&&<p role="alert" className="error-note">{error}</p>}<div className="form-actions-row"><Button variant="ghost" type="button" onClick={()=>navigate({to:'/'})}>Cancel</Button><Button type="submit" disabled={saving}><Save/>{saving?'Saving…':dupes.length>0?'Save anyway':'Save title'}</Button></div></div>
+   <div className="form-actions">{dupes.length>0&&<p role="status" className="duplicate-note"><span>Already in your library:</span> {dupes.map((d,i)=><span key={d.id}>{i>0&&', '}<Link to="/title/$id" params={{id:d.id}} className="underline">{d.name}</Link></span>)}. {existing?'Saving keeps both titles.':'Saving adds another copy.'}</p>}{error&&<p role="alert" className="error-note">{error}</p>}<div className="form-actions-row"><Button variant="ghost" type="button" onClick={()=>navigate({to:'/'})}>Cancel</Button><Button type="submit" disabled={saving}><Save/>{saving?'Saving…':dupes.length>0?'Save anyway':'Save title'}</Button></div></div>
   </form></div>;
 }
