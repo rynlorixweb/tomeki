@@ -46,6 +46,8 @@ On the published site a small service worker (`public/sw.js`) saves the app's pa
 
 The status navigation stays unchanged. Statistics hides zero-value cards by default; **Show all statistics** reveals them again, and tag/source breakdowns can expand. Weekly goals are optional. Sources lists websites linked to your library first; **Show other sources** reveals every available website. The Add/Edit form keeps common details visible and puts rarely used Categories and Notes under **Advanced details**. Settings shows used tags first, with a toggle for unused tags. The legacy `monters` spelling is treated as `monster` without removing saved associations. New local recovery snapshots retain the latest three copies.
 
+When a valid nhentai gallery or reader URL is pasted (e.g. `https://nhentai.net/g/704026/1/`), the gallery number `704026` is added once as an alternative title. It remains searchable in the library even if gallery metadata cannot be fetched. Any already entered alternative titles are preserved. The Add form uses concise link feedback and a compact browser-helper link.
+
 ## Existing-tag-only autofill
 
 Gallery autofill and the **Add to Tomeki** browser helper now match tags against your saved catalogue. A tag not already in your catalogue is skipped; no new tag is created from imported metadata. Add/Edit shows lowercase, deduplicated tags and provides a search box instead of a custom-tag creator. New tags can still be explicitly created in **Settings → Tags**. Existing custom tags are not silently deleted from saved titles; unmatched historical tags are listed under a reviewable section when editing.

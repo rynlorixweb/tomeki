@@ -120,10 +120,19 @@ describe('doujin titles and gallery links', () => {
       });
       expect(result.completedAt).toBe(1000);
       expect(result.chapterLinks).toMatchObject([{chap:1,url:'https://nhentai.net/g/704026/1/',read:true}]);
+      expect(result.altNames).toEqual(['704026']);
       expect(result.progress?.chap).toBe(1);
       expect(result.latest?.chap).toBe(1);
       expect(applyGuess(result,guess).chapterLinks).toHaveLength(1);
+      expect(applyGuess(result,guess).altNames).toEqual(['704026']);
     }
+  });
+  it('preserves existing alternative names and never adds the gallery ID twice', () => {
+    const original = {...emptyTitle(),name:'Edited name',altNames:['Previous Name',' 704026 ']};
+    const guess=p('https://nhentai.net/g/704026/1/');
+    expect(applyGuess(original,guess).altNames).toEqual(['Previous Name',' 704026 ']);
+    expect(applyGuess({...original,altNames:['Previous Name']},guess).altNames).toEqual(['Previous Name','704026']);
+    expect(applyGuess(emptyTitle(),p('https://mangafire.to/manga/one-piece.dkw')).altNames).toEqual([]);
   });
   it('leaves unrelated links at their original defaults', () => {
     for (const url of ['https://mangafire.to/manga/one-piece.dkw','https://nhentai.net/','https://nhentai.net/search/?q=example','https://nhentai.net.evil.test/g/704026/1/']) {

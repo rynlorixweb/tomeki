@@ -42,7 +42,7 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
  const [linkText,setLinkText]=useState('');const [linkNote,setLinkNote]=useState<{ok:boolean;text:string}>();
  async function loadGalleryDetails(url:string,request:number) {
   const id=nhentaiGalleryId(url);if(!id)return;
-  setLinkNote({ok:true,text:'Looking up gallery details…'});
+  setLinkNote({ok:true,text:'Loading details…'});
   try {
    const response=await fetch(`/api/gallery-meta?id=${id}`,{signal:AbortSignal.timeout(9000)});
    if(!response.ok) {
@@ -64,11 +64,11 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
    const matched=matchExistingTags(details.tags,known);
    setTitle(t=>applyGalleryMetadata(t,details,known));
    setOpen(o=>({...o,details:true,tags:o.tags||matched.length>0,links:true}));
-   setLinkNote({ok:true,text:'Gallery details filled. Matched '+matched.length+' of '+details.tags.length+' tags in your existing catalog. Review and save.'});
+   setLinkNote({ok:true,text:'Details loaded.'});
   }catch(error) {
    if(request!==galleryRequest.current)return;
    const message=error instanceof Error?error.message:'Gallery lookup is unavailable.';
-   setLinkNote({ok:false,text:`${message} Open the gallery and use the Tomeki browser helper for the full details.`});
+   setLinkNote({ok:false,text:message});
   }
  }
  function fillFromLink(raw:string,pageTitle?:string) {
@@ -80,7 +80,7 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
   if(guess.chap!==undefined)setOpen(o=>({...o,links:true}));
   if(guess.author||guess.nhentaiGallery)setOpen(o=>({...o,details:true,...(guess.nhentaiGallery?{links:true}:{})}));
    const noTitle=!guess.name&&!title.name.trim();
-  setLinkNote({ok:true,text:noTitle?'Link added. Type or paste the title below.':`Details filled from ${guess.sourceName??guess.host}. Review and save.`});
+  setLinkNote({ok:true,text:noTitle?'Link added. Enter a title.':'Link added.'});
   setLinkText('');
   if(guess.nhentaiGallery)void loadGalleryDetails(guess.url,request);
   if(noTitle)setTimeout(()=>{const el=document.querySelector<HTMLInputElement>('input[aria-label="Title"]');el?.scrollIntoView({block:'center'});el?.focus({preventScroll:true});},60);
@@ -119,8 +119,7 @@ async function receiveScript(p:ScriptPayload) {
   if(p.author||cleaned?.author||p.mature)setOpen(o=>({...o,details:true}));
   if(p.tags?.length&&matchExistingTags(p.tags,known).length)setOpen(o=>({...o,tags:true,links:true}));
   if(p.cover){const cover=p.cover;compressCover(cover).then(setImage).catch(()=>setImage(cover));}
-  const matchedCount=matchExistingTags(p.tags??[],known).length;
-  setLinkNote({ok:true,text:'Details received. '+matchedCount+' of '+(p.tags?.length??0)+' tags matched your existing catalog. Review and save.'});
+  setLinkNote({ok:true,text:'Imported.'});
  }
  useEffect(()=>{
   if(existing)return;
@@ -192,11 +191,11 @@ async function receiveScript(p:ScriptPayload) {
  const linkCount=title.chapterLinks?.length??0;
  return <div className="title-form"><div className="page-heading"><h1>{existing?'Edit title':'Add title'}</h1><Button variant="ghost" asChild><Link to="/"><ArrowLeft/>Back</Link></Button></div>
   {!existing&&<section className="link-box" aria-label="Add from a link">
-   <div className="link-box-head"><Link2 size={18}/><div><strong>Add from a link</strong><span className="section-note">Paste a chapter or series link.</span></div></div>
+   <div className="link-box-head"><Link2 size={18}/><div><strong>Add from a link</strong></div></div>
    <div className="link-box-row"><input inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-label="Chapter or series link" placeholder="https://…" value={linkText} onChange={e=>setLinkText(e.target.value)} onPaste={e=>{const text=e.clipboardData.getData('text');if(!text)return;e.preventDefault();fillFromLink(text);}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(linkText.trim())fillFromLink(linkText);}}}/><Button type="button" variant="secondary" onClick={pasteLink}><ClipboardPaste/>Paste</Button><Button type="button" disabled={!linkText.trim()} onClick={()=>fillFromLink(linkText)}>Fill</Button></div>
-   <details className="section-note"><summary>Add from your browser</summary><p>With a userscript manager installed, <a className="underline" href="/tomeki.user.js">install the Tomeki script</a> to save a title and cover from its page.</p></details>
+   <a className="section-note underline" href="/tomeki.user.js">Browser helper</a>
    {linkNote&&<p role="status" className={linkNote.ok?'success-note':'error-note'}>{linkNote.text}</p>}
-   {linkNote&&!linkNote.ok&&nhentaiGalleryId(title.url??'')&&<p className="section-note">Use <a className="underline" href="/tomeki.user.js">Tomeki's browser helper</a> on the <a className="underline" href={title.url} target="_blank" rel="noopener noreferrer">gallery page</a> to fill the title, artist, tags and cover.</p>}
+
    {linkNote?.ok&&!title.name.trim()&&<Button type="button" variant="secondary" onClick={pasteTitle}><ClipboardPaste/>Paste title</Button>}
   </section>}
   <form onSubmit={submit} onPaste={pasteImage}>
@@ -234,7 +233,7 @@ async function receiveScript(p:ScriptPayload) {
       <label className="field">Language<select value={title.lang??'en'} onChange={e=>patch({lang:e.target.value})}>{[...new Set([...Object.keys(langNames),title.lang??'en'])].map(v=><option key={v} value={v}>{languageInfo(v).flag} {languageInfo(v).name}</option>)}</select></label>
       <div className="form-toggles field-wide"><label className="toggle"><input type="checkbox" checked={title.favorite} onChange={e=>patch({favorite:e.target.checked})}/>Favorite</label><label className="toggle"><input type="checkbox" checked={title.mature} onChange={e=>patch({mature:e.target.checked})}/>Mature content</label></div>
       <details className="form-advanced field-wide" open={advancedDetails} onToggle={e=>setAdvancedDetails(e.currentTarget.open)}>
-       <summary><span>Advanced details</span><small>Categories and notes</small></summary>
+       <summary><span>Advanced details</span></summary>
        <div className="form-fields">
         <label className="field field-wide">Categories (comma separated)<input value={title.categories.join(', ')} onChange={e=>patch({categories:e.target.value.split(',').map(s=>s.trim())})}/></label>
         <label className="field field-wide">Notes<textarea rows={3} value={title.notes} onChange={e=>patch({notes:e.target.value})}/></label>
@@ -246,8 +245,8 @@ async function receiveScript(p:ScriptPayload) {
       <label className="field"><span>Find an existing tag</span><input className="tag-input" aria-label="Search existing tags" placeholder="Search your saved tags…" value={tagQuery} onChange={e=>setTagQuery(e.target.value)}/></label>
       <div className="tags-row">{catalogTags.filter(tag=>tag.name.includes(tagQuery.trim().toLowerCase())).map(tag=>{const on=selectedTags.some(name=>tagMatchKey(name)===tagMatchKey(tag.name));return <button type="button" key={tag.id} className={on?'tag-pill is-on':'tag-pill'} aria-pressed={on} onClick={()=>patch({tags:on?selectedTags.filter(name=>tagMatchKey(name)!==tagMatchKey(tag.name)):[...selectedTags,tag.name]})}>{tag.name}</button>;})}</div>
       {!catalogTags.some(tag=>tag.name.includes(tagQuery.trim().toLowerCase()))&&<p className="section-note">No saved tags match that search.</p>}
-      {legacyTags.length>0&&<details className="legacy-tags"><summary>{legacyTags.length} previously saved tags not in your catalog</summary><Button type="button" variant="ghost" size="sm" onClick={()=>patch({tags:selectedTags.filter(name=>catalogNames.some(known=>tagMatchKey(name)===tagMatchKey(known)))})}>Remove all unmatched tags</Button><div className="tags-row">{legacyTags.map(name=><button type="button" className="tag-pill is-on" key={name} title="Remove tag not in catalog" aria-label={'Remove unmatched tag '+name} onClick={()=>patch({tags:selectedTags.filter(tag=>tagMatchKey(tag)!==tagMatchKey(name))})}>{name} ×</button>)}</div></details>}
-      <p className="section-note">Autofill only selects existing tags. To create a new tag manually, use Settings → Tags.</p>
+      {legacyTags.length>0&&<details className="legacy-tags"><summary>{legacyTags.length} unmatched saved tags</summary><Button type="button" variant="ghost" size="sm" onClick={()=>patch({tags:selectedTags.filter(name=>catalogNames.some(known=>tagMatchKey(name)===tagMatchKey(known)))})}>Remove unmatched</Button><div className="tags-row">{legacyTags.map(name=><button type="button" className="tag-pill is-on" key={name} title="Remove tag not in catalog" aria-label={'Remove unmatched tag '+name} onClick={()=>patch({tags:selectedTags.filter(tag=>tagMatchKey(tag)!==tagMatchKey(name))})}>{name} ×</button>)}</div></details>}
+
     </FormSection>
     <FormSection id="form-links" title="Chapters" hint={linkCount?`${linkCount} saved`:''} open={open.links} onToggle={()=>toggleSection('links')}>
      <div className="form-fields">

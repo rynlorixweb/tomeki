@@ -48,6 +48,7 @@ describe('nhentai gallery metadata',()=>{
     expect(result.tags).toEqual([]); // no catalogue was supplied
     expect(applyGalleryMetadata(base,details,['Big Breasts']).tags).toEqual(['big breasts']);
     expect(applyGalleryMetadata(base,details,['BIG BREASTS','Squirting']).tags).toEqual(['big breasts','squirting']);
+    expect(result.altNames).toEqual(['704026']);
     expect(result.chapterLinks).toHaveLength(1);
     expect(result.latest?.chap).toBe(1);
   });
@@ -65,6 +66,8 @@ describe('nhentai gallery metadata',()=>{
     expect(result.tags).toEqual(['big breasts']);
     expect(result.coverUrl).toBe('https://images.example/cover.jpg');
     expect(applyGalleryMetadata(result,details).chapterLinks).toHaveLength(1);
+    expect(applyGalleryMetadata(result,details).altNames).toEqual(['704026']);
+    expect(applyGalleryMetadata({...base,altNames:['Another Title']},details).altNames).toEqual(['Another Title','704026']);
     const other={...base,url:'https://nhentai.net/g/700000/'};
     expect(applyGalleryMetadata(other,details)).toBe(other);
   });

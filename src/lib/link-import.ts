@@ -205,6 +205,8 @@ export function applyGuess(base: Title, guess: LinkGuess, now = Date.now()): Tit
     // A gallery is one saved item; /1/ opens its first reader page (not chapter 1 of a series).
     const id = guess.url.match(/^https:\/\/nhentai\.net\/g\/([1-9]\d{0,9})\/$/)?.[1];
     if (id) {
+      // Gallery numbers are searchable alternative titles, even when metadata lookup fails.
+      if (!t.altNames.some(name => name.trim() === id)) t.altNames = [...t.altNames, id];
       const firstPage = `https://nhentai.net/g/${id}/1/`;
       if (!(t.chapterLinks ?? []).some(link => link.url === firstPage)) {
         t.chapterLinks = [...(t.chapterLinks ?? []), { id: crypto.randomUUID(), chap: 1, url: firstPage, read: true }];

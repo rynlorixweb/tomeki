@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { emptyTitle, initialSources, type Source } from '@/lib/library-types';
+import { applyGuess, parseLink } from '@/lib/link-import';
 import { searchLibrary, searchableSources, sourceSearch } from '@/lib/search-rules';
+import { defaultFilters, filterTitles } from '@/lib/library-rules';
 
 describe('Quick search', () => {
  it('matches title names regardless of case and whitespace', () => {
   const title = {...emptyTitle(), name:'Solo Leveling'};
   expect(searchLibrary([title], [], true, ' SOLO   leveling ')).toEqual([title]);
+ });
+ it('finds an nhentai manga by gallery ID after pasting its reader link', () => {
+  const guess = parseLink('https://nhentai.net/g/704026/1/',initialSources)!;
+  const title = {...applyGuess(emptyTitle(),guess),name:'A completely different title'};
+  expect(title.altNames).toEqual(['704026']);
+  expect(searchLibrary([title],initialSources,true,'704026')).toEqual([title]);
+  expect(searchLibrary([title],initialSources,true,' 704026 ')).toEqual([title]);
+  expect(filterTitles([title],{...defaultFilters,query:'704026'},true,undefined,initialSources)).toEqual([title]);
  });
  it('matches alternative titles and authors', () => {
   const title = {...emptyTitle(), name:'Test', altNames:['Alternative Name'], author:'Jane Lee'};

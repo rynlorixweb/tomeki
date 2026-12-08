@@ -101,9 +101,12 @@ export function applyGalleryMetadata(base: Title, details: GalleryMetadata, know
   const matched = matchExistingTags(details.tags, knownTags);
   const selectedTags = normalizeTagList([...existingTags, ...matched]);
   const hasLink = (base.chapterLinks ?? []).some(chapter => chapter.url === details.chapterUrl);
+  const altNames = base.altNames.some(name => name.trim() === details.id)
+    ? base.altNames : [...base.altNames, details.id];
   return {
     ...base,
     name: base.name.trim() || details.name,
+    altNames,
     author: base.author || details.author,
     tags: selectedTags,
     coverUrl: base.coverRef || base.coverUrl ? base.coverUrl : details.coverUrl,
