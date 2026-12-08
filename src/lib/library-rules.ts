@@ -1,4 +1,4 @@
-import { specificUrl, statusLabels, type Backup, type Title, type Source } from './library-types';
+import { specificUrl, statusLabels, typeLabel, type Backup, type Title, type Source } from './library-types';
 import { normalizeImportedChapterLinks } from './chapter-validation';
 import { normalizeImportedReading } from './imported-reading';
 import { hasUnreadNumberedChapters, isNumberedChapter, reopenUnreadTitle } from './chapter-rules';
@@ -153,7 +153,7 @@ export function activeFilterChips(filters: Filters, options: { baseline?: Filter
  const base = options.baseline ?? defaultFilters;
  const chips: FilterChip[] = [];
  const add = (id: string, label: string, clear: (f: Filters) => Filters) => chips.push({ id, label, clear });
- if (filters.type) add('type', `Type: ${filters.type}`, f => ({ ...f, type: '' }));
+ if (filters.type) add('type', `Type: ${typeLabel(filters.type)}`, f => ({ ...f, type: '' }));
  if (filters.source) add('source', `Source: ${options.sourceName?.(filters.source) ?? filters.source}`, f => ({ ...f, source: '' }));
  if (filters.status) add('status', `Status: ${statusLabels[filters.status] ?? filters.status}`, f => ({ ...f, status: '' }));
  if (filters.publication) add('publication', `Publication: ${filters.publication}`, f => ({ ...f, publication: '' }));

@@ -3,6 +3,19 @@ import type { ImportedReading } from './imported-reading';
 export const statuses = ['reading', 'plan', 'completed', 'on_hold', 'dropped', 'upcoming'] as const;
 export const statusLabels: Record<string, string> = { reading: 'Reading', plan: 'Plan to read', completed: 'Completed', on_hold: 'On hold', dropped: 'Dropped', upcoming: 'Upcoming' };
 export const types = ['manga', 'webtoon', 'manhwa', 'manhua', 'doujinshi', 'other'];
+// Keep stored type IDs stable for existing libraries and backups.
+const typeLabels = new Map<string, string>([
+ ['manga', 'Manga'],
+ ['webtoon', 'Adult Manhwa'],
+ ['manhwa', 'Manhwa'],
+ ['manhua', 'Manhua'],
+ ['doujinshi', 'Doujinshi'],
+ ['other', 'Other'],
+]);
+export function typeLabel(type: string): string {
+ const value = type.trim();
+ return typeLabels.get(value.toLowerCase()) ?? value;
+}
 export interface ChapterPoint { chap: number; ts: number; [key: string]: unknown }
 export interface HistoryPoint { ts: number; chap: number; kind: string; chapterId?: string | undefined; chapterLabel?: string | undefined; chapters?: number | undefined; [key: string]: unknown }
 export interface ChapterLink { id: string; chap: number; url?: string | undefined; lang?: string | undefined; label?: string | undefined; name?: string | undefined; read?: boolean | undefined; bookmarked?: boolean | undefined; readAt?: number | undefined; lastPageRead?: number | undefined; [key: string]: unknown }

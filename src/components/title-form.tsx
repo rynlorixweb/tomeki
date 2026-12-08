@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { useLibrary } from './library-provider';
 import { Cover } from './cover';
-import { emptyTitle, safeUrl, statusLabels, types, langFlags, langNames, chapterName, parseChapterInput, sortChapterLinks, type Title } from '@/lib/library-types';
+import { emptyTitle, safeUrl, statusLabels, types, typeLabel, langFlags, langNames, chapterName, parseChapterInput, sortChapterLinks, type Title } from '@/lib/library-types';
 import { changeProgress, changeStatus } from '@/lib/library-rules';
 import { saveTitle } from '@/lib/library-db';
 import { compressCover } from '@/lib/image-tools';
@@ -156,7 +156,7 @@ function receiveScript(p:ScriptPayload) {
      </div>
      <div className="hero-fields">
       <label className="field field-title">Title *<input required aria-label="Title" value={title.name} onChange={e=>patch({name:e.target.value})}/></label>
-      <label className="field">Type<select value={title.type} onChange={e=>patch({type:e.target.value})}>{[...new Set([...types,title.type])].map(t=><option key={t} value={t}>{t}</option>)}</select></label>
+      <label className="field">Type<select value={title.type} onChange={e=>patch({type:e.target.value})}>{[...new Set([...types,title.type])].map(t=><option key={t} value={t}>{typeLabel(t)}</option>)}</select></label>
      </div>
     </div>
     {showPasteBox&&<div className="cover-paste" contentEditable suppressContentEditableWarning role="textbox" aria-label="Paste cover image area" onPaste={pasteArea} onKeyDown={e=>{if(e.key.length===1||e.key==='Backspace'||e.key==='Delete')e.preventDefault();}}><span>Paste image here</span><small>Long-press to paste, or use Ctrl/⌘ + V</small></div>}

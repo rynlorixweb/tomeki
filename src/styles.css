@@ -109,11 +109,12 @@
   --overlay: oklch(0.13 0.01 285 / .88);
   --success: oklch(0.76 0.13 171);
   --rating: oklch(0.82 0.14 85);
-  --type-manhua: oklch(0.606 0.219 292.7);
+  --type-manhua: oklch(0.920063415 0.236344972 126.695660254); /* #BBFF00 */
   --tag-idle: oklch(0.32 0.025 275);
-  --type-manhwa: oklch(0.887 0.182 95.3);
-  --type-manga: oklch(0.696 0.149 162.5);
-  --type-doujinshi: oklch(0.586 0.222 17.6);
+  --type-manhwa: oklch(0.741874439 0.228645822 142.834802076); /* #32CD32 */
+  --type-manga: oklch(0.568589606 0.202266161 259.667694271); /* #1F6FEB */
+  --type-doujinshi: oklch(0.627955361 0.257683308 29.233885192); /* #FF0000 */
+  --type-adult-manhwa: oklch(0.632979156 0.307892620 317.408258306); /* #D000FF */
   --chart-1: var(--primary);
   --chart-2: var(--brand-accent);
   --chart-3: var(--muted-foreground);
@@ -201,7 +202,12 @@
 .cover-hidden { width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; color:var(--muted-foreground); background:var(--card); }
 .cover-hidden span { font-size:10px; }
 .type-badge { position:absolute; top:8px; left:8px; display:flex; align-items:center; gap:5px; max-width:calc(100% - 52px); padding:3px 8px; border-radius:999px; background:var(--cover-overlay); color:oklch(.98 0 0); font-size:10px; line-height:1.4; text-transform:capitalize; }
-.type-dot { display:none; }
+.type-dot { width:6px; height:6px; flex:none; border-radius:50%; background:var(--muted-foreground); }
+.type-badge[data-type="doujinshi"] .type-dot { background:var(--type-doujinshi); }
+.type-badge[data-type="manhwa"] .type-dot { background:var(--type-manhwa); }
+.type-badge[data-type="manga"] .type-dot { background:var(--type-manga); }
+.type-badge[data-type="manhua"] .type-dot { background:var(--type-manhua); }
+.type-badge[data-type="webtoon"] .type-dot { background:var(--type-adult-manhwa); }
 .title-info { min-width:0; }
 .title-meta { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:10px; color:var(--muted-foreground); font-size:10px; line-height:1.5; font-variant-numeric:tabular-nums; }
 .title-meta > span:last-child { flex:none; }

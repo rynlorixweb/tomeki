@@ -46,7 +46,7 @@ describe('active filter chips', () => {
       { ...defaultFilters, type: 'manhwa', source: 'asura', status: 'reading', tags: ['Elf', 'Magic'], rating: 7, favorite: true, mature: 'general' },
       { sourceName: id => (id === 'asura' ? 'Asura Scans' : id) },
     );
-    expect(chips.map(c => c.label)).toEqual(['Type: manhwa', 'Source: Asura Scans', 'Status: Reading', 'Tag: Elf', 'Tag: Magic', 'Rating ≥ 7', 'Favorites only', 'General']);
+    expect(chips.map(c => c.label)).toEqual(['Type: Manhwa', 'Source: Asura Scans', 'Status: Reading', 'Tag: Elf', 'Tag: Magic', 'Rating ≥ 7', 'Favorites only', 'General']);
   });
   it('removing a chip clears only that filter', () => {
     const f = { ...defaultFilters, type: 'manga', tags: ['Elf', 'Magic'] };

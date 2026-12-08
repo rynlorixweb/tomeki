@@ -15,7 +15,7 @@ import { changeStatus } from '@/lib/library-rules';
 import { finishChapter,isFinalChapter,resumeTitles,startReading } from '@/lib/reading-flow';
 import { offerUndo } from '@/lib/undo';
 import { shortcutOrder } from '@/lib/search-rules';
-import { safeUrl,statusLabels,types,type Title } from '@/lib/library-types';
+import { safeUrl,statusLabels,types,typeLabel,type Title } from '@/lib/library-types';
 import { toast } from 'sonner';
 export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
  const {titles,sources,settings,updateSettings,tags,loading}=useLibrary();
@@ -74,7 +74,7 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
   {open&&<section className="filter-panel" aria-label="Sort and filter">
    <label className="field">Sort by<select value={filters.sort} onChange={e=>update('sort',e.target.value)}>{Object.entries(sortLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
    <label className="field">Order<select value={String(filters.descending)} onChange={e=>update('descending',e.target.value==='true')}><option value="false">Ascending</option><option value="true">Descending</option></select></label>
-   <label className="field">Type<select value={filters.type} onChange={e=>update('type',e.target.value)}><option value="">All types</option>{types.map(t=><option key={t} value={t}>{t}</option>)}</select></label>
+   <label className="field">Type<select value={filters.type} onChange={e=>update('type',e.target.value)}><option value="">All types</option>{types.map(t=><option key={t} value={t}>{typeLabel(t)}</option>)}</select></label>
    <label className="field">Source<select value={filters.source} onChange={e=>update('source',e.target.value)}><option value="">All sources</option>{sources.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
    <label className="field">Reading status<select value={filters.status} onChange={e=>update('status',e.target.value)}><option value="">All statuses</option>{Object.entries(statusLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
    <label className="field">Publication<select value={filters.publication} onChange={e=>update('publication',e.target.value)}><option value="">All publication statuses</option>{['ongoing','completed','hiatus','cancelled','upcoming','unknown'].map(t=><option key={t}>{t}</option>)}</select></label>

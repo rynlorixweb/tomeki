@@ -7,7 +7,7 @@ import { Cover } from './cover';
 import { updateTitle } from '@/lib/library-updates';
 import { readingProgress } from '@/lib/library-rules';
 import { readingTarget } from '@/lib/reading-flow';
-import type { Title } from '@/lib/library-types';
+import { typeLabel, type Title } from '@/lib/library-types';
 
 const LONG_PRESS_MS = 450;
 const MOVE_TOLERANCE = 10;
@@ -124,8 +124,8 @@ export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCar
         <Link to="/title/$id" params={{ id: title.id }} className="cover-wrap">
           <Cover refId={title.coverRef} url={title.coverUrl} name={title.name} hidden={coverHidden} />
           {titleType && <span className="type-badge" data-type={titleType.toLowerCase()}>
-            <span className="type-dot" />
-            {titleType}
+            <span className="type-dot" aria-hidden="true" />
+            {typeLabel(titleType)}
           </span>}
           {total > 0 && (
             <>
