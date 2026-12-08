@@ -198,7 +198,7 @@ describe("backup runtime validation", () => {
       added: 1,
     });
     const output = await exportLibrary(db);
-    expect(output.tags).toContainEqual({ id: "valid-tag", name: "Custom" });
+    expect(output.tags).toContainEqual({ id: "valid-tag", name: "custom" });
     expect(output.settings).toMatchObject({
       layout: "grid",
       density: "comfortable",

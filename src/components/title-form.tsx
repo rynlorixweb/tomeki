@@ -8,11 +8,12 @@ import { Cover } from './cover';
 import { LanguageFlag } from './language-flag';
 import { emptyTitle, safeUrl, statusLabels, types, typeLabel, languageInfo, langNames, chapterName, parseChapterInput, sortChapterLinks, type Title } from '@/lib/library-types';
 import { changeProgress, changeStatus } from '@/lib/library-rules';
-import { saveTitle } from '@/lib/library-db';
+import { getDB, initialize, saveTitle } from '@/lib/library-db';
 import { compressCover } from '@/lib/image-tools';
 import { offerUndo } from '@/lib/undo';
 import { applyGuess, cleanTitleText, extractUrl, parseLink } from '@/lib/link-import';
 import { applyGalleryMetadata, nhentaiGalleryId, type GalleryMetadata } from '@/lib/nhentai-metadata';
+import { matchExistingTags, normalizeTagList, normalizeTagName } from '@/lib/tag-utils';
 import { findDuplicates } from '@/lib/duplicates';
 import { parseScriptMessage, READY_MESSAGE, type ScriptPayload } from '@/lib/script-bridge';
 /** Optional details worth showing open when editing a title that already has some. */
@@ -83,8 +84,12 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
   navigate({to:'/add',search:{},replace:true});
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
-function receiveScript(p:ScriptPayload) {
-  galleryRequest.current++;
+async function receiveScript(p:ScriptPayload) {
+  const request=++galleryRequest.current;
+  // The userscript can reply before the provider has loaded tags. Match against the
+  // stored catalogue, not an initially empty render or a list from another device.
+  const known=await initialize().then(()=>getDB().tags.toArray()).then(rows=>rows.map(row=>row.name)).catch(()=>tags.map(tag=>tag.name));
+  if(request!==galleryRequest.current)return;
   const {sources:src}=live.current;
   const cleaned=p.name?cleanTitleText(p.name):undefined;
   const guess=p.url?parseLink(p.url,src):undefined;
@@ -95,9 +100,8 @@ function receiveScript(p:ScriptPayload) {
    if(author&&!n.author)n={...n,author};
    if(p.mature)n={...n,mature:true};
    if(p.tags?.length) {
-    const existing=new Set(n.tags.map(tag=>tag.toLowerCase().replace(/[\s_-]+/g,'')));
-    const incoming=p.tags.filter(tag=>{const key=tag.toLowerCase().replace(/[\s_-]+/g,'');if(existing.has(key))return false;existing.add(key);return true;}).map(tag=>tags.find(known=>known.name.toLowerCase().replace(/[\s_-]+/g,'')===tag.toLowerCase().replace(/[\s_-]+/g,''))?.name??tag);
-    n={...n,tags:[...n.tags,...incoming]};
+    const matched=matchExistingTags(p.tags,known);
+    n={...n,tags:normalizeTagList([...n.tags,...matched])};
    }
    return n;
   });
@@ -109,7 +113,7 @@ function receiveScript(p:ScriptPayload) {
  }
  useEffect(()=>{
   if(existing)return;
-  const onMessage=(e:MessageEvent)=>{const p=parseScriptMessage(e.data);if(p)receiveScript(p);};
+  const onMessage=(e:MessageEvent)=>{const p=parseScriptMessage(e.data);if(p)void receiveScript(p);};
   window.addEventListener('message',onMessage);
   // Tell the page that opened this tab (the userscript) that the form is ready for its data.
   try{window.opener?.postMessage({type:READY_MESSAGE,v:1},'*');}catch{/* no opener */}
@@ -162,7 +166,7 @@ function receiveScript(p:ScriptPayload) {
    await saveTitle(next,image);if(existing)offerUndo('Title updated',existing);else toast.success('Title added');navigate({to:'/title/$id',params:{id:next.id}});
   }catch(e){setError(String(e));}finally{setSaving(false);}
  }
- function addTag(){const value=tagInput.trim();if(value&&!title.tags.includes(value))patch({tags:[...title.tags,value]});setTagInput('');}
+ function addTag(){const value=normalizeTagName(tagInput);if(value&&!title.tags.includes(value))patch({tags:normalizeTagList([...title.tags,value])});setTagInput('');}
   function sortLinks(links:Title['chapterLinks']){return sortChapterLinks(links??[]);}
   function saveLink(){
    const parsed=parseChapterInput(chapter);const url=chapterUrl.trim();if(!parsed){setError('Enter a chapter number or name.');return;}if(url&&!safeUrl(url)){setError('Use a link starting with https:// or http://.');return;}

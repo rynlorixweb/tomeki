@@ -1,5 +1,6 @@
 import { cleanTitleText } from './link-import';
 import { safeUrl, type Title } from './library-types';
+import { matchExistingTags, normalizeTagList } from './tag-utils';
 
 export interface GalleryMetadata {
   id: string;
@@ -96,20 +97,15 @@ export function parseGalleryMetadata(value: unknown, requestedId: string): Galle
 /** Only add missing metadata: never discard edits already made in the form. */
 export function applyGalleryMetadata(base: Title, details: GalleryMetadata, knownTags: readonly string[] = []): Title {
   if (nhentaiGalleryId(base.url || '') !== details.id) return base;
-  const existingTags = [...base.tags];
-  const keys = new Set(existingTags.map(tag => tag.toLowerCase().replace(/[\s_-]+/g, '')));
-  for (const tag of details.tags) {
-    const key = tag.toLowerCase().replace(/[\s_-]+/g, '');
-    if (!key || keys.has(key)) continue;
-    keys.add(key);
-    existingTags.push(knownTags.find(name => name.toLowerCase().replace(/[\s_-]+/g, '') === key) ?? tag);
-  }
+  const existingTags = normalizeTagList(base.tags);
+  const matched = matchExistingTags(details.tags, knownTags);
+  const selectedTags = normalizeTagList([...existingTags, ...matched]);
   const hasLink = (base.chapterLinks ?? []).some(chapter => chapter.url === details.chapterUrl);
   return {
     ...base,
     name: base.name.trim() || details.name,
     author: base.author || details.author,
-    tags: existingTags,
+    tags: selectedTags,
     coverUrl: base.coverRef || base.coverUrl ? base.coverUrl : details.coverUrl,
     lang: base.lang || details.lang,
     chapterLinks: hasLink

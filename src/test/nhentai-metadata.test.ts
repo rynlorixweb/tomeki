@@ -45,8 +45,9 @@ describe('nhentai gallery metadata',()=>{
     expect(result.name).toBe('Example Doujin');
     expect(result.author).toBe('Example Artist');
     expect(result.coverUrl).toBe(details.coverUrl);
-    expect(result.tags).toEqual(['big breasts','squirting']);
-    expect(applyGalleryMetadata(base,details,['Big Breasts','Squirting']).tags).toEqual(['Big Breasts','Squirting']);
+    expect(result.tags).toEqual([]); // no catalogue was supplied
+    expect(applyGalleryMetadata(base,details,['Big Breasts']).tags).toEqual(['big breasts']);
+    expect(applyGalleryMetadata(base,details,['BIG BREASTS','Squirting']).tags).toEqual(['big breasts','squirting']);
     expect(result.chapterLinks).toHaveLength(1);
     expect(result.latest?.chap).toBe(1);
   });
@@ -61,7 +62,7 @@ describe('nhentai gallery metadata',()=>{
     const result=applyGalleryMetadata(base,details);
     expect(result.name).toBe('My name');
     expect(result.author).toBe('My artist');
-    expect(result.tags).toEqual(['Big Breasts','squirting']);
+    expect(result.tags).toEqual(['big breasts']);
     expect(result.coverUrl).toBe('https://images.example/cover.jpg');
     expect(applyGalleryMetadata(result,details).chapterLinks).toHaveLength(1);
     const other={...base,url:'https://nhentai.net/g/700000/'};

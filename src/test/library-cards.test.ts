@@ -82,7 +82,7 @@ describe('undo', () => {
     expect(await db.titles.get('t1')).toBeUndefined();
     await restoreTitles([before], db);
     const back = await db.titles.get('t1');
-    expect(back).toMatchObject({ name: 'Solo Leveling', coverRef: 'image:1', tags: ['Elf'] });
+    expect(back).toMatchObject({ name: 'Solo Leveling', coverRef: 'image:1', tags: ['elf'] });
     expect(back?.tagIds?.length).toBe(1);
   });
   it('restores the earlier version of an edited title', async () => {
