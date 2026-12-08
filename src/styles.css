@@ -714,3 +714,19 @@ a.chapter-title:hover .chapter-label { color:var(--brand-accent); }
   .saved-chapter-row button:nth-last-child(2) { grid-column:2; }
   .saved-chapter-row button:last-child { grid-column:3; }
 }
+
+/* Simplified advanced fields and expandable settings/source groups. */
+.form-advanced { border-top:1px solid var(--border); margin-top:4px; padding-top:14px; min-width:0; }
+.form-advanced summary { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; cursor:pointer; list-style:none; color:var(--foreground); font-size:13px; font-weight:600; }
+.form-advanced summary::-webkit-details-marker { display:none; }
+.form-advanced summary::before { content:'▸'; color:var(--muted-foreground); margin-right:4px; }
+.form-advanced[open] summary::before { content:'▾'; }
+.form-advanced summary small { margin-left:auto; color:var(--muted-foreground); font-size:11px; font-weight:400; }
+.form-advanced > .form-fields { margin-top:14px; }
+.form-advanced summary:focus-visible { outline:2px solid var(--ring); outline-offset:4px; border-radius:4px; }
+.source-more { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:18px 0 0; }
+.tag-manager-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; width:100%; }
+@media(max-width:600px){
+ .form-advanced > .form-fields { grid-template-columns:minmax(0,1fr); }
+ .source-more { align-items:flex-start; flex-direction:column; }
+}

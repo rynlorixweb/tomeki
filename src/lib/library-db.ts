@@ -52,11 +52,13 @@ export async function initialize(db=getDB()) {
   }
  });
  // Run once per browser library, serially across tabs. All title links remain intact.
- if (!(await db.settings.get('preferences'))?.tagsLowercase) {
+ const preferences=await db.settings.get('preferences');
+ if (!preferences?.tagsLowercase || !preferences?.tagAliasesV2) {
   await db.transaction('rw',db.settings,db.tags,db.titles, async()=>{
-   if ((await db.settings.get('preferences'))?.tagsLowercase) return;
+   const current=await db.settings.get('preferences');
+   if (current?.tagsLowercase && current?.tagAliasesV2)return;
    await normalizeStoredTags(db);
-   await db.settings.update('preferences',{tagsLowercase:true});
+   await db.settings.update('preferences',{tagsLowercase:true,tagAliasesV2:true});
   });
  }
 }
@@ -64,7 +66,12 @@ export async function exportLibrary(db=getDB()): Promise<Backup> {
  const [titles,sources,images,settings,tags,metadata]=await Promise.all([db.titles.toArray(),db.sources.toArray(),db.images.toArray(),db.settings.get('preferences'),db.tags.toArray(),db.metadata.get('backup-extra')]);
  return {...metadata?.value,app:'tomeki',version:1,exportedAt:new Date().toISOString(),titles,sources,settings:{...settings},tags,imgs:Object.fromEntries(images.map(i=>[i.ref,i.data]))};
 }
-export async function snapshot(label:string,db=getDB()) { return db.snapshots.add({label,createdAt:Date.now(),backup:await exportLibrary(db)}); }
+/** Keep only the three most recent local recovery backups to limit storage use. */
+export async function snapshot(label:string,db=getDB()) {
+ const id=await db.snapshots.add({label,createdAt:Date.now(),backup:await exportLibrary(db)});
+ await pruneSnapshots(3,db);
+ return id;
+}
 export async function syncTags(titles:Title[],db=getDB()) {
  const tags=await db.tags.toArray();
  const byName=new Map(tags.map(tag=>[normalizeTagName(tag.name),tag]));
@@ -118,7 +125,7 @@ export async function importLibrary(backup:Backup,policy:DuplicatePolicy,replace
   // Keep original blobs for other titles and Undo; only save remapped collisions that were accepted.
   await db.images.bulkPut(incoming.images.filter(image=>!incoming.remappedRefs.has(image.ref)||usedCovers.has(image.ref)));
   const old=await db.settings.get('preferences');
-  await db.settings.put({layout:'grid',density:'comfortable',showMature:true,hideMatureCovers:true,...old,...backup.settings,id:'preferences',tagsLowercase:true,lastImportAt:Date.now()});
+  await db.settings.put({layout:'grid',density:'comfortable',showMature:true,hideMatureCovers:true,...old,...backup.settings,id:'preferences',tagsLowercase:true,tagAliasesV2:true,lastImportAt:Date.now()});
   const {titles,sources,settings,imgs,tags,app,version,exportedAt,...extra}=backup;
   const previous=await db.metadata.get('backup-extra');await db.metadata.put({id:'backup-extra',value:{...previous?.value,...extra}});
   return {added:result.added,updated:result.updated,skipped:result.skipped};

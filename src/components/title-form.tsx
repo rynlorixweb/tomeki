@@ -28,6 +28,7 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
  const [image,setImage]=useState<string>();const [tagInput,setTagInput]=useState('');const [revealCover,setRevealCover]=useState(false);
   const [chapter,setChapter]=useState('');const [chapterUrl,setChapterUrl]=useState('');const [chapterLang,setChapterLang]=useState('');const [editingLinkId,setEditingLinkId]=useState<string>();const [error,setError]=useState('');const [saving,setSaving]=useState(false);const [readingClipboard,setReadingClipboard]=useState(false);const [showPasteBox,setShowPasteBox]=useState(false);
   const [open,setOpen]=useState(()=>({details:!!existing&&hasDetails(existing),tags:!!existing&&existing.tags.length>0,links:!!existing&&(existing.chapterLinks?.length??0)>0}));
+  const [advancedDetails,setAdvancedDetails]=useState(()=>!!existing&&(existing.categories.some(Boolean)||!!existing.notes.trim()));
   const toggleSection=(key:'details'|'tags'|'links')=>setOpen(o=>({...o,[key]:!o[key]}));
  function patch(p:Partial<Title>){setTitle(t=>({...t,...p}));}
  const dupes=useMemo(()=>findDuplicates(titles,{name:title.name,altNames:title.altNames,urls:[title.url,...(title.chapterLinks??[]).map(l=>l.url)],excludeId:existing?.id}),[titles,title.name,title.altNames,title.url,title.chapterLinks,existing?.id]);
@@ -222,9 +223,14 @@ async function receiveScript(p:ScriptPayload) {
       <label className="field">Rating / 10<input type="number" min="0" max="10" step="0.5" inputMode="decimal" value={title.rating??''} onChange={e=>patch({rating:e.target.value===''?undefined:Number(e.target.value)})}/></label>
       <label className="field">Publication status<select value={title.pubStatus} onChange={e=>patch({pubStatus:e.target.value})}>{[...new Set(['ongoing','completed','hiatus','cancelled','upcoming','unknown',title.pubStatus])].map(t=><option key={t}>{t}</option>)}</select></label>
       <label className="field">Language<select value={title.lang??'en'} onChange={e=>patch({lang:e.target.value})}>{[...new Set([...Object.keys(langNames),title.lang??'en'])].map(v=><option key={v} value={v}>{languageInfo(v).flag} {languageInfo(v).name}</option>)}</select></label>
-      <label className="field field-wide">Categories (comma separated)<input value={title.categories.join(', ')} onChange={e=>patch({categories:e.target.value.split(',').map(s=>s.trim())})}/></label>
-      <label className="field field-wide">Notes<textarea rows={3} value={title.notes} onChange={e=>patch({notes:e.target.value})}/></label>
       <div className="form-toggles field-wide"><label className="toggle"><input type="checkbox" checked={title.favorite} onChange={e=>patch({favorite:e.target.checked})}/>Favorite</label><label className="toggle"><input type="checkbox" checked={title.mature} onChange={e=>patch({mature:e.target.checked})}/>Mature content</label></div>
+      <details className="form-advanced field-wide" open={advancedDetails} onToggle={e=>setAdvancedDetails(e.currentTarget.open)}>
+       <summary><span>Advanced details</span><small>Categories and notes</small></summary>
+       <div className="form-fields">
+        <label className="field field-wide">Categories (comma separated)<input value={title.categories.join(', ')} onChange={e=>patch({categories:e.target.value.split(',').map(s=>s.trim())})}/></label>
+        <label className="field field-wide">Notes<textarea rows={3} value={title.notes} onChange={e=>patch({notes:e.target.value})}/></label>
+       </div>
+      </details>
      </div>
     </FormSection>
     <FormSection id="form-tags" title="Tags" hint={title.tags.length?`${title.tags.length} selected`:''} open={open.tags} onToggle={()=>toggleSection('tags')}>

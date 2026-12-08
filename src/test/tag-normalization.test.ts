@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { exportLibrary, importLibrary, initialize, LibraryDB, renameTag, saveTitle } from '@/lib/library-db';
+import { exportLibrary, importLibrary, initialize, LibraryDB, renameTag, saveTitle, snapshot } from '@/lib/library-db';
 import { emptyTitle, type Backup, type Title } from '@/lib/library-types';
 import { matchExistingTags, normalizeTagList, normalizeTagName } from '@/lib/tag-utils';
 
@@ -70,6 +70,29 @@ describe('tag normalization and matching',()=>{
   expect(imported?.tagIds?.length).toBe(2);
   expect((await db.tags.toArray()).filter(tag=>tag.name==='custom')).toHaveLength(1);
   expect((await exportLibrary(db)).titles.find(t=>t.id==='imported')?.tags).toEqual(['custom','elf']);
+ });
+ it('merges the legacy monters typo into monster, even after lowercase migration',async()=>{
+  const db=database();
+  await db.settings.put({id:'preferences',layout:'grid',density:'comfortable',showMature:true,hideMatureCovers:true,tagsLowercase:true});
+  await db.tags.bulkPut([{id:'misspelled',name:'monters'},{id:'correct',name:'monster'}]);
+  const original=title('old',['Monters','Monster']);
+  await db.titles.put({...original,tagIds:['misspelled','correct']});
+  await initialize(db);
+  expect((await db.titles.get('old'))?.tags).toEqual(['monster']);
+  expect((await db.titles.get('old'))?.tagIds).toEqual(['correct']);
+  expect(await db.tags.toArray()).toEqual([{id:'correct',name:'monster'}]);
+  expect((await db.settings.get('preferences'))?.tagAliasesV2).toBe(true);
+  expect(normalizeTagName('  MONTERS  ')).toBe('monster');
+ });
+ it('keeps the last three recovery snapshots instead of filling browser storage',async()=>{
+  const db=database();await initialize(db);
+  for(let i=1;i<=5;i++) {
+   await snapshot(`Before edit ${i}`,db);
+   // Distinct timestamp order is not required for this check; primary keys break ties.
+  }
+  const saved=await db.snapshots.toArray();
+  expect(saved).toHaveLength(3);
+  expect(saved.map(s=>s.label).sort()).toEqual(['Before edit 3','Before edit 4','Before edit 5']);
  });
  it('lowercases renamed tags and preserves linked titles',async()=>{
   const db=database();await initialize(db);

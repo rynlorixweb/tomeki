@@ -1,6 +1,8 @@
 /** Saved tags are lowercase; matching also accepts spaces, hyphens and underscores. */
 export function normalizeTagName(name: string): string {
-  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+  const value = name.trim().replace(/\s+/g, ' ').toLowerCase();
+  // Historical default tag typo. Keep existing titles linked to the correct tag.
+  return value === 'monters' ? 'monster' : value;
 }
 
 export function tagMatchKey(name: string): string {

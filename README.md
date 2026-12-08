@@ -42,6 +42,10 @@ Tomeki is an installable web app. In Chrome on Android use the menu, then **Inst
 
 On the published site a small service worker (`public/sw.js`) saves the app's pages and files after the first visit, so the whole app opens without a connection. Your library lives in the browser's own database, so it is never part of that cache. Pages try the network first, so a new publish shows up as soon as you are online. Offline use can be switched off in Settings. It does nothing in the editor preview or the dev server.
 
+## Simpler library controls
+
+The status navigation stays unchanged. Statistics hides zero-value cards by default; **Show all statistics** reveals them again, and tag/source breakdowns can expand. Weekly goals are optional. Sources lists websites linked to your library first; **Show other sources** reveals every available website. The Add/Edit form keeps common details visible and puts rarely used Categories and Notes under **Advanced details**. Settings shows used tags first, with a toggle for unused tags. The legacy `monters` spelling is treated as `monster` without removing saved associations. New local recovery snapshots retain the latest three copies.
+
 ## Duplicates and reading goals
 
 The Add and Edit forms warn when the title (or an alternative title, or the link) matches something already in your library, and the button changes to **Save anyway**. Statistics shows chapters per week for the last 8 weeks, your reading streak with your best streak, and an optional weekly goal.
