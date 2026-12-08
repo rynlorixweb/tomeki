@@ -7,7 +7,7 @@ import { Cover } from './cover';
 import { updateTitle } from '@/lib/library-updates';
 import { readingProgress } from '@/lib/library-rules';
 import { readingTarget } from '@/lib/reading-flow';
-import { langFlags, type Title } from '@/lib/library-types';
+import type { Title } from '@/lib/library-types';
 
 const LONG_PRESS_MS = 450;
 const MOVE_TOLERANCE = 10;
@@ -15,7 +15,7 @@ const MOVE_TOLERANCE = 10;
 interface TitleCardProps {
   title: Title;
   coverHidden: boolean;
-  /** On a status page the meta row shows the next chapter instead of "read / latest". */
+  /** On a status page the meta row shows the reading target instead of "read / total". */
   statusCard: boolean;
   selecting: boolean;
   picked: boolean;
@@ -29,10 +29,7 @@ export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCar
   // Nothing left to read in a finished series, so there is nothing to continue.
   const canContinue = !!target.url && !(caughtUp && title.pubStatus === 'completed');
   const hasRead = read > 0;
-  const flags = [...new Set([title.lang ?? 'en', ...(title.chapterLinks ?? []).map(l => l.lang ?? 'en')])]
-    .slice(0, 2)
-    .map(l => langFlags[l])
-    .join('');
+  const titleType = (title.type ?? '').trim();
 
   // Touch devices have no hover: a long-press on the cover reveals the quick action.
   const [active, setActive] = useState(false);
@@ -126,10 +123,10 @@ export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCar
       >
         <Link to="/title/$id" params={{ id: title.id }} className="cover-wrap">
           <Cover refId={title.coverRef} url={title.coverUrl} name={title.name} hidden={coverHidden} />
-          <span className="type-badge" data-type={(title.type ?? '').trim().toLowerCase()}>
+          {titleType && <span className="type-badge" data-type={titleType.toLowerCase()}>
             <span className="type-dot" />
-            {title.type}
-          </span>
+            {titleType}
+          </span>}
           {total > 0 && (
             <>
               <span className="cover-progress" aria-hidden="true" title={`Ch. ${read} / ${total}`}>
@@ -143,20 +140,20 @@ export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCar
         </Link>
         {canContinue && !selecting && <div className="card-quick">{continueButton('continue-btn')}</div>}
       </div>
-      <div>
+      <div className="title-info">
         <div className="title-meta">
           <span className="meta-left">
             {statusCard ? (
               <span className={caughtUp ? 'card-chapter is-latest' : 'card-chapter is-next'}>
-                {flags} Ch. {caughtUp ? total : read + 1}
+                {caughtUp ? title.pubStatus === 'completed' ? `Ch. ${total}` : 'Caught up' : continueLabel}
               </span>
             ) : (
               <span>
-                {flags} Ch. {read} / {title.latest?.chap ?? '—'}
+                Ch. {read} / {total || '—'}
               </span>
             )}
           </span>
-          <span>{title.updatedAt ? new Date(title.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '—'}</span>
+          <span title={title.updatedAt ? `Updated ${new Date(title.updatedAt).toLocaleString()}` : 'Update date unknown'}>{title.updatedAt ? new Date(title.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '—'}</span>
         </div>
         <Link to="/title/$id" params={{ id: title.id }} className="title-name">
           {title.name}

@@ -1,4 +1,5 @@
-import { Play } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { ArrowRight, Play } from 'lucide-react';
 import { Cover } from './cover';
 import { readingProgress } from '@/lib/library-rules';
 import { readingTarget } from '@/lib/reading-flow';
@@ -15,7 +16,10 @@ export function ContinueStrip({ titles, coverHidden, onContinue }: ContinueStrip
   if (!titles.length) return null;
   return (
     <section className="continue-strip" aria-label="Continue reading">
-      <h2>Continue</h2>
+      <div className="section-heading">
+        <h2>Continue reading</h2>
+        <Link to="/reading" className="section-link">View all<ArrowRight size={16} aria-hidden="true" /></Link>
+      </div>
       <div className="continue-list">
         {titles.map(title => {
           const target = readingTarget(title);

@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, ArrowDownWideNarrow, SlidersHorizontal, LayoutGrid, List, Plus, Upload, BookOpen, Heart, RotateCcw, X, CheckSquare, ShieldAlert, ChevronDown, EyeOff } from 'lucide-react';
+import { ArrowUpRight, SlidersHorizontal, LayoutGrid, List, Plus, Upload, BookOpen, Heart, RotateCcw, X, CheckSquare, ShieldAlert, ChevronDown, EyeOff } from 'lucide-react';
 import { Button } from './ui/button';
 import { Skeleton } from './ui/skeleton';
 import { useLibrary } from './library-provider';
@@ -62,10 +62,9 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
  },[]);
  const backupDays=daysSinceBackup(settings.lastBackupAt);
  return <>
-  {!status&&<section className="source-strip" aria-label="Sources"><span className="source-strip-label">Sources</span><div className="source-strip-list">{visibleSources.slice(0,10).map(s=><a className="source-chip" key={s.id} href={safeUrl(s.url)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${s.name}`}><SourceLogo id={s.id}/><span>{s.name}</span></a>)}</div><Link to="/sources" className="source-strip-all">All<ArrowUpRight size={13}/></Link></section>}
   {!status&&!loading&&needsBackupReminder(settings.lastBackupAt,titles.length)&&<div className="backup-reminder" role="status"><ShieldAlert size={18}/><span>{backupDays===null?'No backup yet.':`Last backup: ${backupDays} days ago.`}</span><Button size="sm" asChild><Link to="/settings">Back up</Link></Button></div>}
   {!status&&!query&&!selecting&&!loading&&chips.length===0&&<ContinueStrip titles={resumable} coverHidden={coverHiddenFor} onContinue={continueReading}/>}
-  <div className="library-toolbar"><div className="flex items-center gap-4"><h1>{status?statusLabels[status]:'Library'}</h1><span className="entries-label"><ArrowDownWideNarrow size={14}/>{found.length}<span className="entries-word"> {found.length===1?'title':'titles'}</span></span></div><div className="toolbar-group">
+  <div className="library-toolbar"><div className="library-heading"><h1>{query.trim()?'Search results':status?statusLabels[status]:'Your library'}</h1><span className="entries-label">{found.length}<span className="entries-word"> {found.length===1?'title':'titles'}</span></span></div><div className="toolbar-group">
    <Button variant="secondary" onClick={()=>setOpen(!open)} aria-expanded={open}><SlidersHorizontal/><span className="btn-label">Sort & filter</span>{filterCount>0&&<span className="btn-count">{filterCount}</span>}</Button>
    <Button variant={selecting?'default':'secondary'} onClick={()=>selecting?stopSelecting():setSelecting(true)} aria-pressed={selecting}><CheckSquare/><span className={selecting?undefined:'btn-label'}>{selecting?'Done':'Select'}</span></Button>
    <div className="view-switch"><Button aria-label="Grid view" variant={settings.layout==='grid'?'secondary':'ghost'} size="icon" onClick={()=>updateSettings({layout:'grid'})}><LayoutGrid/></Button><Button aria-label="List view" variant={settings.layout==='list'?'secondary':'ghost'} size="icon" onClick={()=>updateSettings({layout:'list'})}><List/></Button></div>
@@ -96,5 +95,6 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
    })}</div>
    {found.length>limit&&<div className="flex justify-center mt-8"><Button variant="secondary" onClick={()=>setLimit(l=>l+48)}>Show more<ChevronDown/></Button></div>}
   </>:<div className="empty-library"><div className="empty-symbol">{titles.length?<BookOpen size={32}/>:<img src="/tomeki-mark.png" alt="" width={30} height={37}/>}</div><h2>{titles.length?'No matching titles':'Your library is empty'}</h2>{titles.length>0&&<p>Try changing or clearing your filters.</p>}<div className="empty-actions"><Button asChild><Link to="/add"><Plus/>Add a title</Link></Button><Button variant="outline" asChild><Link to="/settings"><Upload/>Import library</Link></Button></div>{!settings.showMature&&hidden>0&&<p className="mt-5 flex items-center gap-2"><EyeOff size={14}/>{hidden} mature titles hidden</p>}</div>}
+  {!status&&<section className="source-strip" aria-label="Your sources"><h2 className="source-strip-label">Your sources</h2><div className="source-strip-list">{visibleSources.slice(0,10).map(s=><a className="source-chip" key={s.id} href={safeUrl(s.url)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${s.name}`}><SourceLogo id={s.id}/><span>{s.name}</span></a>)}</div><Link to="/sources" className="source-strip-all">All<ArrowUpRight size={13}/></Link></section>}
  </>;
 }
