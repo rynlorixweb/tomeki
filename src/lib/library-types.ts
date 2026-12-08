@@ -30,7 +30,14 @@ export interface Title {
 }
 export interface Source { id: string; name: string; url: string; category: string; enabled: boolean; adult: boolean; builtin?: boolean | undefined; /** When on, the Library lists only titles saved with this site. */ focus?: boolean | undefined; [key: string]: unknown }
 export interface Tag { id: string; name: string }
-export interface Settings { id: string; lastBackupAt?: number | undefined; layout: 'grid' | 'list'; density: string; showMature: boolean; hideMatureCovers: boolean; [key: string]: unknown }
+/** Missing type preferences mean visible, preserving old libraries. */
+export function isTypeVisible(type: string, visibleTypes?: Record<string,boolean>): boolean {
+ return visibleTypes?.[type.trim().toLowerCase()] !== false;
+}
+export function withVisibleTypes<T extends {type:string}>(titles:T[], visibleTypes?:Record<string,boolean>): T[] {
+ return titles.filter(title=>isTypeVisible(title.type,visibleTypes));
+}
+export interface Settings { visibleTypes?: Record<string,boolean> | undefined; id: string; lastBackupAt?: number | undefined; layout: 'grid' | 'list'; density: string; showMature: boolean; hideMatureCovers: boolean; [key: string]: unknown }
 export interface Backup { app: string; version: number; exportedAt?: string | undefined; titles: Title[]; sources: Source[]; settings: Record<string, unknown>; imgs: Record<string, string>; tags?: Tag[] | undefined; [key: string]: unknown }
 export const initialTags = 'Anal, Apocalypse, Bestiality, Big Breasts, Cultivation, Dark-Skin, Delinquent, Demon, Demon Girl, Dog, Double-Penetration, Drama, Elf, Futanari, Ghost, Goblin, Gore, Group, Gyaru, Harem, Horror, Horse, Impregnation, Incest, Isekai, Mafia, Magic, Martial Art, Mature, Milf, Monters, Multi-Work Series, Murim, Netorare, Netorase, Netori, Pregnant, Prostitution, PublicUse, Rape, Regressors, Reincarnation, Revenge, Romance, School Life, Schoolgirl-Uniform, Shotacon, Slave, Sleeping, Small Breasts, Sole Female, Squirting, System, Threesome, Time Travel, Transmigration, Violence'.split(', ');
 const sourceRows: [string,string,string,string][] = [

@@ -15,14 +15,14 @@ import { changeStatus } from '@/lib/library-rules';
 import { finishChapter,isFinalChapter,resumeTitles,startReading } from '@/lib/reading-flow';
 import { offerUndo } from '@/lib/undo';
 import { shortcutOrder } from '@/lib/search-rules';
-import { safeUrl,statusLabels,types,typeLabel,type Title } from '@/lib/library-types';
+import { safeUrl,statusLabels,types,typeLabel,withVisibleTypes,type Title } from '@/lib/library-types';
 import { toast } from 'sonner';
 export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
  const {titles,sources,settings,updateSettings,tags,loading}=useLibrary();
  const baseFilters=useMemo<Filters>(()=>({...defaultFilters,...(status==='upcoming'?{sort:'releaseDate',descending:false}:{})}),[status]);
  const [filters,setFilters]=useState<Filters>(baseFilters);
  const [open,setOpen]=useState(false);const [limit,setLimit]=useState(48);
- const scoped=useMemo(()=>scopeToSources(titles,sources),[titles,sources]);
+ const scoped=useMemo(()=>withVisibleTypes(scopeToSources(titles,sources),settings.visibleTypes),[titles,sources,settings.visibleTypes]);
  const onlySources=sources.filter(s=>s.focus===true);
  const found=useMemo(()=>filterTitles(scoped,{...filters,query},settings.showMature,status,sources),[scoped,filters,query,settings.showMature,status,sources]);
  const visibleSources=sources.filter(s=>s.enabled&&(settings.showMature||!s.adult)).sort((a,b)=>{const ai=shortcutOrder.indexOf(a.id),bi=shortcutOrder.indexOf(b.id);return (ai<0?99:ai)-(bi<0?99:bi);});
