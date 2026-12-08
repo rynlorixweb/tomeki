@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Bookmark, Check, Circle, MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
+import { LanguageFlag } from "./language-flag";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,10 +32,8 @@ export function ChapterPanel({
 }) {
   const [filter, setFilter] = useState<ChapterFilter>("all");
   const [limit, setLimit] = useState(100);
+  const languageId = useId();
   const chapters = sortChapterLinks(title.chapterLinks ?? []);
-  const showLanguage = chapters.some(
-    (chapter) => chapter.lang && chapter.lang !== (title.lang ?? "en"),
-  );
   const readCount = chapters.filter((chapter) => isChapterRead(title, chapter)).length;
   const filtered = chapters.filter((chapter) =>
     filter === "unread"
@@ -108,7 +107,8 @@ export function ChapterPanel({
             ))}
           </div>
           <ul className="chapter-list">
-            {filtered.slice(0, limit).map((chapter) => {
+            {filtered.slice(0, limit).map((chapter, index) => {
+              const flagId = `${languageId}-${index}`;
               const read = isChapterRead(title, chapter);
               const label = chapter.label || `Chapter ${chapter.chap}`;
               const url = safeUrl(chapter.url);
@@ -128,10 +128,8 @@ export function ChapterPanel({
               const content = (
                 <>
                   <span className="chapter-label">
+                    <LanguageFlag id={flagId} language={chapter.lang} fallback={title.lang} />
                     {label}
-                    {showLanguage && chapter.lang && (
-                      <small className="chapter-language">{chapter.lang.toUpperCase()}</small>
-                    )}
                     {url && <ArrowUpRight size={13} aria-hidden="true" />}
                   </span>
                   {((name && name.toLowerCase() !== label.toLowerCase()) || scanlator) && (
@@ -156,6 +154,7 @@ export function ChapterPanel({
                     size="icon"
                     className="chapter-read"
                     aria-label={`Mark ${label} ${read ? "unread" : "read"}`}
+                    aria-describedby={flagId}
                     aria-pressed={read}
                     title={read ? "Mark unread" : "Mark read"}
                     onClick={() => void changeChapter(chapter.id, "read")}
@@ -170,6 +169,7 @@ export function ChapterPanel({
                       rel="noopener noreferrer"
                       title={url}
                       aria-label={`Open ${label}`}
+                      aria-describedby={flagId}
                       onClick={() => onOpen(chapter)}
                     >
                       {content}
@@ -185,6 +185,7 @@ export function ChapterPanel({
                     size="icon"
                     className="chapter-bookmark"
                     aria-label={`${chapter.bookmarked ? "Remove bookmark from" : "Bookmark"} ${label}`}
+                    aria-describedby={flagId}
                     aria-pressed={!!chapter.bookmarked}
                     title={chapter.bookmarked ? "Remove bookmark" : "Bookmark"}
                     onClick={() => void changeChapter(chapter.id, "bookmark")}
@@ -198,6 +199,7 @@ export function ChapterPanel({
                         variant="ghost"
                         size="icon"
                         aria-label={`More actions for ${label}`}
+                        aria-describedby={flagId}
                         disabled={!hasPrevious}
                       >
                         <MoreHorizontal />

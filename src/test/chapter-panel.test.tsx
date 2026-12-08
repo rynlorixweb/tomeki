@@ -95,6 +95,49 @@ describe("chapter panel", () => {
     );
   });
 
+  it("shows each chapter language before its label and describes row actions without changing their names", () => {
+    title.lang = " JA_jp ";
+    title.chapterLinks = [
+      { id: "english variant", chap: 1, lang: "en", read: false, url: "https://example.com/en/1" },
+      { id: "inherited", chap: 2, lang: " ", read: false },
+      { id: "regional", chap: 3, lang: "ES_mx", read: false, url: "https://example.com/mx/3" },
+      { id: "unknown", chap: 4, lang: "xx-ZZ", read: false, url: "https://example.com/unknown/4" },
+      { id: "unsupported-region", chap: 5, lang: "zh-TW", read: false, url: "https://example.com/tw/5" },
+    ];
+    const onOpen = vi.fn();
+    render(<ChapterPanel title={title} onOpen={onOpen} />);
+    const rows = screen.getAllByRole("listitem");
+    const descriptions = ["English", "Japanese", "Spanish (Mexico)", "XX-ZZ", "ZH-TW"];
+    for (const [index, row] of rows.entries()) {
+      const description = descriptions[index]!;
+      const indicator =
+        index >= 3
+          ? within(row).getByText(description)
+          : within(row).getByRole("img", { name: description });
+      expect(row.querySelector(".chapter-label")?.firstChild).toBe(indicator);
+      expect(indicator.nextSibling).toHaveTextContent(`Chapter ${index + 1}`);
+      expect(
+        within(row).getByRole("button", { name: `Mark Chapter ${index + 1} read` }),
+      ).toHaveAccessibleDescription(description);
+      expect(
+        within(row).getByRole("button", { name: `Bookmark Chapter ${index + 1}` }),
+      ).toHaveAccessibleDescription(description);
+      expect(
+        within(row).getByRole("button", { name: `More actions for Chapter ${index + 1}` }),
+      ).toHaveAccessibleDescription(description);
+      if (index !== 1) {
+        expect(
+          within(row).getByRole("link", { name: `Open Chapter ${index + 1}` }),
+        ).toHaveAccessibleDescription(description);
+      }
+    }
+    expect(screen.queryByRole("link", { name: "Open Chapter 2" })).not.toBeInTheDocument();
+    expect(within(rows[3]!).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(rows[4]!).queryByRole("img")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "Open Chapter 3" }));
+    expect(onOpen).toHaveBeenCalledWith(title.chapterLinks[2]);
+  });
+
   it("filters unread holes and bookmarks independently of the aggregate progress", () => {
     render(<ChapterPanel title={title} onOpen={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Unread" }));
@@ -275,7 +318,8 @@ describe("chapter integration", () => {
     expect((await saved()).history.at(-1)).toMatchObject({ chapterId: "unread" });
   });
 
-  it("allows editing and adding chapters without URLs while retaining imported state", async () => {
+  it("keeps inherited and imported locale strings when editing and adding chapters without URLs", async () => {
+    title.lang = "ja";
     title.chapterLinks = [
       {
         id: "two",
@@ -286,19 +330,35 @@ describe("chapter integration", () => {
         name: "Imported name",
         custom: { keep: true },
       },
+      { id: "regional", chap: 4, lang: "ES_mx", read: false },
+      { id: "unknown", chap: 5, lang: "xx-CUSTOM", read: false },
     ];
     await getDB().titles.put(title);
     render(<TitleForm existing={title} />);
-    fireEvent.click(screen.getByRole("button", { name: "Edit chapter 2 link" }));
-    fireEvent.click(screen.getByRole("button", { name: "Update chapter" }));
     const form = document.getElementById("form-links")!;
+    const language = within(form).getByRole("combobox", { name: "Language" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit chapter 2 link" }));
+    expect(language).toHaveValue("");
+    expect(language).toHaveDisplayValue("Same as title (Japanese)");
+    fireEvent.click(screen.getByRole("button", { name: "Update chapter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit chapter 4 link" }));
+    expect(language).toHaveValue("ES_mx");
+    expect(language).toHaveDisplayValue(/Spanish \(Mexico\)/);
+    fireEvent.click(screen.getByRole("button", { name: "Update chapter" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit chapter 5 link" }));
+    expect(language).toHaveValue("xx-CUSTOM");
+    expect(language).toHaveDisplayValue(/XX-CUSTOM/);
+    fireEvent.click(screen.getByRole("button", { name: "Update chapter" }));
+    expect(language).toHaveValue("");
     fireEvent.change(within(form).getByRole("textbox", { name: "Chapter" }), {
       target: { value: "3" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Add chapter" }));
     fireEvent.click(screen.getByRole("button", { name: "Save title" }));
     await waitFor(() => expect(offerUndo).toHaveBeenCalled());
-    expect((await saved()).chapterLinks?.[0]).toMatchObject({
+    const current = await saved();
+    expect(current.lang).toBe("ja");
+    expect(current.chapterLinks?.[0]).toMatchObject({
       id: "two",
       read: false,
       bookmarked: true,
@@ -306,7 +366,13 @@ describe("chapter integration", () => {
       name: "Imported name",
       custom: { keep: true },
     });
-    expect((await saved()).chapterLinks?.[1]).toMatchObject({ chap: 3 });
-    expect((await saved()).chapterLinks?.every((chapter) => !chapter.url)).toBe(true);
+    expect(current.chapterLinks?.[0]?.lang).toBeUndefined();
+    expect(current.chapterLinks?.[1]).toMatchObject({ chap: 3 });
+    expect(current.chapterLinks?.[1]?.lang).toBeUndefined();
+    expect(current.chapterLinks?.find((chapter) => chapter.id === "regional")?.lang).toBe("ES_mx");
+    expect(current.chapterLinks?.find((chapter) => chapter.id === "unknown")?.lang).toBe(
+      "xx-CUSTOM",
+    );
+    expect(current.chapterLinks?.every((chapter) => !chapter.url)).toBe(true);
   });
 });

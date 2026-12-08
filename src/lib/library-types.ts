@@ -46,8 +46,27 @@ const sourceRows: [string,string,string,string][] = [
  ['stonescape','Stonescape','https://stonescape.xyz/','Scanlation'],
 ];
 export const initialSources: Source[] = sourceRows.map(([id,name,url,category]) => ({id,name,url,category,enabled:true,adult:['nhentai','toongod','toonily2'].includes(id),builtin:true}));
-export const langFlags: Record<string,string> = { en:'🇬🇧', ja:'🇯🇵', zh:'🇨🇳' };
-export const langNames: Record<string,string> = { en:'English', ja:'Japanese', zh:'Chinese' };
+export const langFlags: Record<string,string> = { en:'🇬🇧', ja:'🇯🇵', zh:'🇨🇳', ko:'🇰🇷', es:'🇪🇸', 'es-MX':'🇲🇽' };
+export const langNames: Record<string,string> = { en:'English', ja:'Japanese', zh:'Chinese', ko:'Korean', es:'Spanish', 'es-MX':'Spanish (Mexico)' };
+const languages = new Map(Object.keys(langNames).map(code => [code.toLowerCase(), { name: langNames[code]!, flag: langFlags[code]! }]));
+const languageRegions = new Map([['en', 'gb'], ['ja', 'jp'], ['zh', 'cn'], ['ko', 'kr'], ['es', 'es']]);
+/** Resolve display metadata without changing saved locale strings. */
+export function languageInfo(language?: string, fallback?: string): { code: string; name: string; flag?: string } {
+ const code = language?.trim() || fallback?.trim() || 'en';
+ const normalized = code.toLowerCase().replaceAll('_', '-');
+ let known = languages.get(normalized);
+ if (!known) {
+  try {
+   const locale = new Intl.Locale(normalized);
+   const region = locale.region?.toLowerCase();
+   // A regional translation must not acquire a different country's flag.
+   known = region
+    ? languages.get(`${locale.language}-${region}`) ?? (languageRegions.get(locale.language) === region ? languages.get(locale.language) : undefined)
+    : !locale.script ? languages.get(locale.language) : undefined;
+  } catch { /* Keep unrecognized imported language codes visible. */ }
+ }
+ return known ? { code, ...known } : { code, name: code.toUpperCase() };
+}
 export function safeUrl(value?: string): string | undefined {
  try { const url = new URL(value || ''); return ['http:', 'https:'].includes(url.protocol) ? url.href : undefined; } catch { return undefined; }
 }

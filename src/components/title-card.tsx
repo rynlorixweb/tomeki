@@ -1,9 +1,10 @@
 import { Link } from '@tanstack/react-router';
-import { memo, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { memo, useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import { Check, Heart, Play } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { Cover } from './cover';
+import { LanguageFlag } from './language-flag';
 import { updateTitle } from '@/lib/library-updates';
 import { readingProgress } from '@/lib/library-rules';
 import { readingTarget } from '@/lib/reading-flow';
@@ -26,10 +27,12 @@ interface TitleCardProps {
 export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCard, selecting, picked, onTogglePick, onContinue }: TitleCardProps) {
   const { read, total, ratio, caughtUp, tone } = readingProgress(title);
   const target = readingTarget(title);
+  const targetLanguage = title.chapterLinks?.find(chapter => chapter.id === target.chapterId)?.lang;
   // Nothing left to read in a finished series, so there is nothing to continue.
   const canContinue = !!target.url && !(caughtUp && title.pubStatus === 'completed');
   const hasRead = read > 0;
   const titleType = (title.type ?? '').trim();
+  const languageId = useId();
 
   // Touch devices have no hover: a long-press on the cover reveals the quick action.
   const [active, setActive] = useState(false);
@@ -85,6 +88,7 @@ export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCar
         target="_blank"
         rel="noopener noreferrer"
         aria-label={`${hasRead ? 'Continue' : 'Start'} reading ${title.name}${target.chap !== null ? ` from chapter ${target.chap}` : ''}`}
+        aria-describedby={`${languageId}-${className}`}
         onClick={() => {
           setActive(false);
           onContinue(title, target.chap, target.chapterId);
@@ -92,7 +96,7 @@ export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCar
       >
         <Play />
         <span className="continue-text">{hasRead ? 'Continue' : 'Start'}</span>
-        <span className="continue-chap">{continueLabel}</span>
+        <span className="continue-chap"><LanguageFlag id={`${languageId}-${className}`} language={targetLanguage} fallback={title.lang} /> {continueLabel}</span>
       </a>
     </Button>
   );
@@ -143,6 +147,7 @@ export const TitleCard = memo(function TitleCard({ title, coverHidden, statusCar
       <div className="title-info">
         <div className="title-meta">
           <span className="meta-left">
+            <LanguageFlag language={statusCard ? targetLanguage : title.lang} fallback={title.lang} />{' '}
             {statusCard ? (
               <span className={caughtUp ? 'card-chapter is-latest' : 'card-chapter is-next'}>
                 {caughtUp ? title.pubStatus === 'completed' ? `Ch. ${total}` : 'Caught up' : continueLabel}

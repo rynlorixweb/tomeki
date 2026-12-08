@@ -65,6 +65,63 @@ describe("catalogue card presentation", () => {
   });
 
   it.each([
+    {
+      scenario: "the selected chapter's language",
+      chapterLanguage: "en",
+      titleLanguage: "ja",
+      expected: "English",
+    },
+    {
+      scenario: "the title language when the chapter has none",
+      chapterLanguage: undefined,
+      titleLanguage: "ja",
+      expected: "Japanese",
+    },
+    {
+      scenario: "the English default when neither has a language",
+      chapterLanguage: undefined,
+      titleLanguage: undefined,
+      expected: "English",
+    },
+  ])(
+    "shows $scenario for the exact reading target",
+    ({ chapterLanguage, titleLanguage, expected }) => {
+      const record = title({
+        lang: titleLanguage,
+        progress: { chap: 5, ts: 0 },
+        latest: { chap: 10, ts: 0 },
+        chapterLinks: [
+          { id: "already-read", chap: 5, lang: "ja", read: true, url: "https://example.com/ja/5" },
+          {
+            id: "unread-variant",
+            chap: 5,
+            lang: chapterLanguage,
+            read: false,
+            url: "https://example.com/translation/5",
+          },
+        ],
+      });
+      const { container, onContinue } = renderCard(record);
+      const metadata = container.querySelector<HTMLElement>(".meta-left")!;
+      const flag = within(metadata).getByRole("img", { name: expected });
+      expect(container.querySelector(".card-chapter")?.previousElementSibling).toBe(flag);
+      expect(container.querySelector(".card-chapter")).toHaveTextContent(/^Ch\. 5$/);
+
+      const links = screen.getAllByRole("link", {
+        name: "Continue reading A title from chapter 5",
+      });
+      for (const link of links) {
+        expect(within(link).getByRole("img", { name: expected })).toBeInTheDocument();
+        expect(link).toHaveAccessibleDescription(expected);
+        expect(link).toHaveAttribute("href", "https://example.com/translation/5");
+        fireEvent.click(link);
+      }
+      expect(onContinue).toHaveBeenCalledTimes(links.length);
+      expect(onContinue).toHaveBeenLastCalledWith(record, 5, "unread-variant");
+    },
+  );
+
+  it.each([
     { read: 0, label: "Start" },
     { read: 4, label: "Continue" },
   ])("uses $label when the website link has no known chapter", ({ read, label }) => {
@@ -89,6 +146,27 @@ describe("catalogue card presentation", () => {
 
     expect(container.querySelector(".meta-left")).toHaveTextContent(/^Ch\. 4 \/ 20$/);
     expect(screen.getByText("Read 4 of 20 chapters")).toBeInTheDocument();
+  });
+
+  it("uses the title language for aggregate progress and the chapter language for its reading action", () => {
+    const record = title({
+      lang: "ja",
+      progress: { chap: 4, ts: 0 },
+      latest: { chap: 10, ts: 0 },
+      chapterLinks: [
+        { id: "english-five", chap: 5, lang: "en", read: false, url: "https://example.com/en/5" },
+      ],
+    });
+    const { container } = renderCard(record, { statusCard: false });
+    const metadata = container.querySelector<HTMLElement>(".meta-left")!;
+    const flag = within(metadata).getByRole("img", { name: "Japanese" });
+    expect(flag.nextElementSibling).toHaveTextContent(/^Ch\. 4 \/ 10$/);
+    expect(within(metadata).queryByRole("img", { name: "English" })).not.toBeInTheDocument();
+    for (const link of screen.getAllByRole("link", {
+      name: "Continue reading A title from chapter 5",
+    })) {
+      expect(within(link).getByRole("img", { name: "English" })).toBeInTheDocument();
+    }
   });
 
   it("keeps unknown totals distinct from zero chapters", () => {
@@ -129,7 +207,7 @@ describe("catalogue card presentation", () => {
     expect(onContinue).not.toHaveBeenCalled();
   });
 
-  it("labels the saved edit date and keeps the title below metadata without flags or an empty type badge", () => {
+  it("labels the saved edit date and keeps the title below its language and chapter metadata without an empty type badge", () => {
     const updatedAt = new Date("2026-05-06T12:00:00Z").getTime();
     const { container } = renderCard(
       title({ updatedAt, releaseDate: "2027-02-01", type: " ", lang: "ja" }),
@@ -141,7 +219,10 @@ describe("catalogue card presentation", () => {
       new Date(updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
     );
     expect(info?.lastElementChild).toBe(screen.getByRole("link", { name: "A title" }));
-    expect(container.querySelector(".title-meta")).not.toHaveTextContent("🇯🇵");
+    const flag = within(container.querySelector<HTMLElement>(".title-meta")!).getByRole("img", {
+      name: "Japanese",
+    });
+    expect(container.querySelector(".card-chapter")?.previousElementSibling).toBe(flag);
     expect(container.querySelector(".type-badge")).not.toBeInTheDocument();
   });
 });

@@ -5,7 +5,8 @@ import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { useLibrary } from './library-provider';
 import { Cover } from './cover';
-import { emptyTitle, safeUrl, statusLabels, types, typeLabel, langFlags, langNames, chapterName, parseChapterInput, sortChapterLinks, type Title } from '@/lib/library-types';
+import { LanguageFlag } from './language-flag';
+import { emptyTitle, safeUrl, statusLabels, types, typeLabel, languageInfo, langNames, chapterName, parseChapterInput, sortChapterLinks, type Title } from '@/lib/library-types';
 import { changeProgress, changeStatus } from '@/lib/library-rules';
 import { saveTitle } from '@/lib/library-db';
 import { compressCover } from '@/lib/image-tools';
@@ -23,7 +24,7 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
  const [title,setTitle]=useState<Title>(()=>existing?structuredClone(existing):{...emptyTitle(),name:draftName});
  useEffect(()=>{if(!existing)setDraftName('');},[existing,setDraftName]);
  const [image,setImage]=useState<string>();const [tagInput,setTagInput]=useState('');
-  const [chapter,setChapter]=useState('');const [chapterUrl,setChapterUrl]=useState('');const [chapterLang,setChapterLang]=useState('en');const [editingLinkId,setEditingLinkId]=useState<string>();const [error,setError]=useState('');const [saving,setSaving]=useState(false);const [readingClipboard,setReadingClipboard]=useState(false);const [showPasteBox,setShowPasteBox]=useState(false);
+  const [chapter,setChapter]=useState('');const [chapterUrl,setChapterUrl]=useState('');const [chapterLang,setChapterLang]=useState('');const [editingLinkId,setEditingLinkId]=useState<string>();const [error,setError]=useState('');const [saving,setSaving]=useState(false);const [readingClipboard,setReadingClipboard]=useState(false);const [showPasteBox,setShowPasteBox]=useState(false);
   const [open,setOpen]=useState(()=>({details:!!existing&&hasDetails(existing),tags:!!existing&&existing.tags.length>0,links:!!existing&&(existing.chapterLinks?.length??0)>0}));
   const toggleSection=(key:'details'|'tags'|'links')=>setOpen(o=>({...o,[key]:!o[key]}));
  function patch(p:Partial<Title>){setTitle(t=>({...t,...p}));}
@@ -127,12 +128,12 @@ function receiveScript(p:ScriptPayload) {
   function saveLink(){
    const parsed=parseChapterInput(chapter);const url=chapterUrl.trim();if(!parsed){setError('Enter a chapter number or name.');return;}if(url&&!safeUrl(url)){setError('Use a link starting with https:// or http://.');return;}
    const links=editingLinkId
-    ?(title.chapterLinks??[]).map(l=>l.id===editingLinkId?{...l,chap:parsed.chap,label:parsed.label,url:url||undefined,lang:chapterLang}:l)
-    :[...(title.chapterLinks??[]),{id:crypto.randomUUID(),chap:parsed.chap,label:parsed.label,url:url||undefined,lang:chapterLang}];
-   patch({chapterLinks:sortLinks(links)});setChapter('');setChapterUrl('');setChapterLang('en');setEditingLinkId(undefined);setError('');
+    ?(title.chapterLinks??[]).map(l=>l.id===editingLinkId?{...l,chap:parsed.chap,label:parsed.label,url:url||undefined,lang:chapterLang||undefined}:l)
+    :[...(title.chapterLinks??[]),{id:crypto.randomUUID(),chap:parsed.chap,label:parsed.label,url:url||undefined,lang:chapterLang||undefined}];
+   patch({chapterLinks:sortLinks(links)});setChapter('');setChapterUrl('');setChapterLang('');setEditingLinkId(undefined);setError('');
   }
-  function editLink(id:string){const link=title.chapterLinks?.find(l=>l.id===id);if(!link)return;setChapter(chapterName(link));setChapterUrl(link.url??'');setChapterLang(link.lang??'en');setEditingLinkId(id);setError('');}
-  function cancelEditLink(){setChapter('');setChapterUrl('');setChapterLang('en');setEditingLinkId(undefined);}
+  function editLink(id:string){const link=title.chapterLinks?.find(l=>l.id===id);if(!link)return;setChapter(chapterName(link));setChapterUrl(link.url??'');setChapterLang(link.lang??'');setEditingLinkId(id);setError('');}
+  function cancelEditLink(){setChapter('');setChapterUrl('');setChapterLang('');setEditingLinkId(undefined);}
  const hasCover=!!image||!!title.coverRef||!!title.coverUrl;
  const linkCount=title.chapterLinks?.length??0;
  return <div className="title-form"><div className="page-heading"><h1>{existing?'Edit title':'Add title'}</h1><Button variant="ghost" asChild><Link to="/"><ArrowLeft/>Back</Link></Button></div>
@@ -174,7 +175,7 @@ function receiveScript(p:ScriptPayload) {
       <label className="field">Author / Artist<input value={title.author??''} onChange={e=>patch({author:e.target.value})}/></label>
       <label className="field">Rating / 10<input type="number" min="0" max="10" step="0.5" inputMode="decimal" value={title.rating??''} onChange={e=>patch({rating:e.target.value===''?undefined:Number(e.target.value)})}/></label>
       <label className="field">Publication status<select value={title.pubStatus} onChange={e=>patch({pubStatus:e.target.value})}>{[...new Set(['ongoing','completed','hiatus','cancelled','upcoming','unknown',title.pubStatus])].map(t=><option key={t}>{t}</option>)}</select></label>
-      <label className="field">Language<select value={title.lang??'en'} onChange={e=>patch({lang:e.target.value})}>{Object.entries(langNames).map(([v,l])=><option key={v} value={v}>{langFlags[v]} {l}</option>)}</select></label>
+      <label className="field">Language<select value={title.lang??'en'} onChange={e=>patch({lang:e.target.value})}>{[...new Set([...Object.keys(langNames),title.lang??'en'])].map(v=><option key={v} value={v}>{languageInfo(v).flag} {languageInfo(v).name}</option>)}</select></label>
       <label className="field field-wide">Categories (comma separated)<input value={title.categories.join(', ')} onChange={e=>patch({categories:e.target.value.split(',').map(s=>s.trim())})}/></label>
       <label className="field field-wide">Notes<textarea rows={3} value={title.notes} onChange={e=>patch({notes:e.target.value})}/></label>
       <div className="form-toggles field-wide"><label className="toggle"><input type="checkbox" checked={title.favorite} onChange={e=>patch({favorite:e.target.checked})}/>Favorite</label><label className="toggle"><input type="checkbox" checked={title.mature} onChange={e=>patch({mature:e.target.checked})}/>Mature content</label></div>
@@ -187,11 +188,11 @@ function receiveScript(p:ScriptPayload) {
     <FormSection id="form-links" title="Chapters" hint={linkCount?`${linkCount} saved`:''} open={open.links} onToggle={()=>toggleSection('links')}>
      <div className="form-fields">
       <label className="field">Chapter<input type="text" placeholder="12 or Special Edition" value={chapter} onChange={e=>setChapter(e.target.value)}/></label>
-      <label className="field">Language<select value={chapterLang} onChange={e=>setChapterLang(e.target.value)}>{Object.entries(langNames).map(([v,l])=><option key={v} value={v}>{langFlags[v]} {l}</option>)}</select></label>
+      <label className="field">Language<select value={chapterLang} onChange={e=>setChapterLang(e.target.value)}><option value="">Same as title ({languageInfo(title.lang).name})</option>{[...new Set([...Object.keys(langNames),...(chapterLang?[chapterLang]:[])])].map(v=><option key={v} value={v}>{languageInfo(v).flag} {languageInfo(v).name}</option>)}</select></label>
       <label className="field field-wide">Chapter link (optional)<input type="url" value={chapterUrl} onChange={e=>setChapterUrl(e.target.value)} placeholder="https://…"/></label>
      </div>
      <div className="flex gap-2"><Button type="button" variant="secondary" onClick={saveLink}><Plus/>{editingLinkId?'Update chapter':'Add chapter'}</Button>{editingLinkId&&<Button type="button" variant="ghost" onClick={cancelEditLink}>Cancel</Button>}</div>
-     {sortLinks(title.chapterLinks).map(link=><div className="distribution-row" key={link.id}><span>{langFlags[link.lang??'en']} Chapter {chapterName(link)}</span>{safeUrl(link.url)?<a href={safeUrl(link.url)} target="_blank" rel="noopener noreferrer" className="truncate max-w-80">{link.url}</a>:<span>No link</span>}<Button type="button" size="icon" variant="ghost" aria-label={`Edit chapter ${chapterName(link)} link`} onClick={()=>editLink(link.id)}><Pencil/></Button><Button type="button" size="icon" variant="ghost" aria-label={`Remove chapter ${chapterName(link)} link`} onClick={()=>{if(editingLinkId===link.id)cancelEditLink();patch({chapterLinks:title.chapterLinks?.filter(l=>l.id!==link.id)});}}><X/></Button></div>)}
+     {sortLinks(title.chapterLinks).map(link=><div className="distribution-row" key={link.id}><span><LanguageFlag language={link.lang} fallback={title.lang} /> Chapter {chapterName(link)}</span>{safeUrl(link.url)?<a href={safeUrl(link.url)} target="_blank" rel="noopener noreferrer" className="truncate max-w-80">{link.url}</a>:<span>No link</span>}<Button type="button" size="icon" variant="ghost" aria-label={`Edit chapter ${chapterName(link)} link`} onClick={()=>editLink(link.id)}><Pencil/></Button><Button type="button" size="icon" variant="ghost" aria-label={`Remove chapter ${chapterName(link)} link`} onClick={()=>{if(editingLinkId===link.id)cancelEditLink();patch({chapterLinks:title.chapterLinks?.filter(l=>l.id!==link.id)});}}><X/></Button></div>)}
     </FormSection>
    </div>
    <div className="form-actions">{dupes.length>0&&<p role="status" className="duplicate-note"><span>Already in your library:</span> {dupes.map((d,i)=><span key={d.id}>{i>0&&', '}<Link to="/title/$id" params={{id:d.id}} className="underline">{d.name}</Link></span>)}. {existing?'Saving keeps both titles.':'Saving adds another copy.'}</p>}{error&&<p role="alert" className="error-note">{error}</p>}<div className="form-actions-row"><Button variant="ghost" type="button" onClick={()=>navigate({to:'/'})}>Cancel</Button><Button type="submit" disabled={saving}><Save/>{saving?'Saving…':dupes.length>0?'Save anyway':'Save title'}</Button></div></div>
