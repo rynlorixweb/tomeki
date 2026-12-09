@@ -11,8 +11,8 @@ android {
     }
     kotlinOptions { jvmTarget = "21" }
     defaultConfig {
-        applicationId "com.rynlorixweb.tomeki"
-        manifestPlaceholders = [tomekiLabel: '@string/app_name']
+        // Keep the recent Android build’s package ID so V10.12 can update it in place.
+        applicationId "com.rynlorixweb.tomeki.preview"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1012
@@ -24,12 +24,6 @@ android {
         }
     }
     buildTypes {
-        debug {
-            if (project.hasProperty('tomekiPreview')) {
-                applicationIdSuffix '.preview'
-                manifestPlaceholders = [tomekiLabel: 'Tomeki Preview']
-            }
-        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

@@ -123,12 +123,17 @@ The combined Android application is distributed under GPL-3.0. Kuroha informed t
 - [Exact Kotatsu parser source and license](https://github.com/KotatsuApp/kotatsu-parsers/tree/4d1e521aef7e4d9f41c65adda5e274509e93807c)
 - [Kuroha reference](https://github.com/xrnix/Kuroha)
 
-To build a debug preview alongside an existing installation, run:
+## Android release
+
+Build the Android release APK from the web assets and sign it with the key used for the recent Android builds.
 
 ```sh
 npm run android:sync
 cd android
-./gradlew -PtomekiPreview :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+./gradlew :app:assembleRelease :app:testDebugUnitTest :app:lintRelease
+apksigner sign --ks "$TOMEKI_KEYSTORE" --ks-key-alias "$TOMEKI_KEY_ALIAS" \
+  --out 'Tomeki V10.12.apk' app/build/outputs/apk/release/app-release-unsigned.apk
+apksigner verify --verbose 'Tomeki V10.12.apk'
 ```
 
-The preview uses package `com.rynlorixweb.tomeki.preview` and a separate local library. Export from the existing app, then import the backup into **Tomeki Preview**. The default debug build retains the original package ID and needs the original signing key for an in-place update.
+Tomeki V10.12 uses package `com.rynlorixweb.tomeki.preview` to upgrade the recent Android builds in place and keep their library. To migrate from the older `com.rynlorixweb.tomeki` package, export its library and import the backup into V10.12.
