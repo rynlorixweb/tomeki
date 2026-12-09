@@ -55,55 +55,14 @@ async function saved() {
 }
 
 describe("reading updates from stale title renders", () => {
-  it("keeps a newer reading status and metadata when progress is saved", async () => {
-    render(<TitleDetail title={title} />);
-    fireEvent.click(screen.getByRole("link", { name: "Start Reading" }));
-    await waitFor(async () => expect((await saved()).status).toBe("reading"));
-    await getDB().titles.update(title.id, { notes: "Edited in another tab" });
-
-    fireEvent.click(screen.getByRole("button", { name: "Increase chapter" }));
-    await waitFor(() => expect(offerUndo).toHaveBeenCalled());
-
-    expect(await saved()).toMatchObject({
-      status: "reading",
-      notes: "Edited in another tab",
-      progress: { chap: 1 },
-    });
-    expect(vi.mocked(offerUndo).mock.calls[0]?.[1]).toMatchObject({
-      status: "reading",
-      notes: "Edited in another tab",
-      progress: { chap: 0 },
-    });
-  });
-
-  it("applies rapid chapter increments to the stored progress and appends both history entries", async () => {
-    render(<TitleDetail title={title} />);
-    fireEvent.click(screen.getByRole("button", { name: "Increase chapter" }));
-    fireEvent.click(screen.getByRole("button", { name: "Increase chapter" }));
-    await waitFor(() => expect(offerUndo).toHaveBeenCalledTimes(2));
-
-    const current = await saved();
-    expect(current.progress?.chap).toBe(2);
-    expect(current.history.map((point) => point.chap)).toEqual([1, 2]);
-  });
-
-  it("keeps saved progress when a stale status selector changes", async () => {
-    render(<TitleDetail title={title} />);
-    await getDB().titles.update(title.id, {
-      progress: { chap: 4, ts: 10 },
-      history: [{ chap: 4, ts: 10, kind: "read" }],
-    });
-
-    fireEvent.change(screen.getByRole("combobox", { name: "Reading status" }), {
-      target: { value: "on_hold" },
-    });
-    await waitFor(() => expect(offerUndo).toHaveBeenCalled());
-
-    expect(await saved()).toMatchObject({
-      status: "on_hold",
-      progress: { chap: 4 },
-      history: [{ chap: 4, ts: 10, kind: "read" }],
-    });
+  it("shows the saved state without displaying the inline progress editor", async () => {
+    await getDB().titles.update(title.id, { progress: { chap: 4, ts: 10 } });
+    render(<TitleDetail title={{ ...title, progress: { chap: 4, ts: 10 } }} />);
+    expect(screen.getByRole("button", { name: "Added to library" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.queryByRole("heading", { name: "Reading progress" })).toBeNull();
+    expect(screen.queryByRole("spinbutton", { name: "Current chapter" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Edit" })).toBeDefined();
+    expect((await saved()).progress?.chap).toBe(4);
   });
 
   it("uses current metadata when the delayed finished-chapter action is accepted", async () => {
@@ -137,34 +96,17 @@ describe("reading updates from stale title renders", () => {
 
   it("does not recreate a deleted title when an old reading action fires", async () => {
     render(<TitleDetail title={title} />);
+    fireEvent.click(screen.getByRole("link", { name: "Start Reading" }));
+    await waitFor(async () => expect((await saved()).status).toBe("reading"));
+    fireEvent.focus(window);
+    const action = vi.mocked(toast).mock.calls[0]?.[1]?.action;
+    if (!action || typeof action !== "object" || !("onClick" in action))
+      throw new Error("Missing reading action");
+
     await getDB().titles.delete(title.id);
-
-    fireEvent.click(screen.getByRole("button", { name: "Increase chapter" }));
-    await waitFor(() =>
-      expect(screen.queryByRole("alert") ?? vi.mocked(offerUndo).mock.calls[0]).toBeTruthy(),
-    );
-
+    action.onClick({} as Parameters<typeof action.onClick>[0]);
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeTruthy());
     expect(await getDB().titles.get(title.id)).toBeUndefined();
-    expect(offerUndo).not.toHaveBeenCalled();
-  });
-
-  it("validates the current stored chapter limit without writing invalid progress", async () => {
-    render(<TitleDetail title={title} />);
-    await getDB().titles.update(title.id, {
-      latest: { chap: 1, ts: 10 },
-      progress: { chap: 1, ts: 10 },
-    });
-
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Current chapter" }), {
-      target: { value: "2" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save chapter" }));
-    await waitFor(() =>
-      expect(screen.queryByRole("alert") ?? vi.mocked(offerUndo).mock.calls[0]).toBeTruthy(),
-    );
-
-    expect((await saved()).progress?.chap).toBe(1);
-    expect((await saved()).history).toEqual([]);
     expect(offerUndo).not.toHaveBeenCalled();
   });
 

@@ -185,6 +185,41 @@ export function DiscoveryCatalog({ saved, native }: { saved?: ParserTitle; nativ
           )}
           {manga && !saved && (
             <>
+              <TitleActionBar>
+                {savedTitle ? (
+                  <Button variant="secondary" asChild>
+                    <Link
+                      to="/title/$id"
+                      params={{ id: savedTitle.id }}
+                      onClick={() => setOpen(false)}
+                    >
+                      <Check />
+                      Added to library
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={save}
+                    disabled={saving || loading || libraryLoading}
+                  >
+                    <Plus />
+                    {saving ? "Adding…" : "Add to library"}
+                  </Button>
+                )}
+                {first && !native ? (
+                  <Button variant="secondary" asChild>
+                    <a href={first.url} target="_blank" rel="noopener noreferrer">
+                      <BookOpen />
+                      Read first
+                    </a>
+                  </Button>
+                ) : (
+                  <Button variant="secondary" disabled={!first} onClick={() => first && read(first)}>
+                    <BookOpen />
+                    Read first
+                  </Button>
+                )}
+              </TitleActionBar>
               <div className="discovered-summary">
                 <div className="discovered-cover" key={manga.id}>
                   <Cover
@@ -202,42 +237,6 @@ export function DiscoveryCatalog({ saved, native }: { saved?: ParserTitle; nativ
                   )}
                 </div>
               </div>
-              <TitleActionBar>
-                {savedTitle ? (
-                  <Button variant="ghost" asChild>
-                    <Link
-                      to="/title/$id"
-                      params={{ id: savedTitle.id }}
-                      onClick={() => setOpen(false)}
-                    >
-                      <Check />
-                      In library
-                    </Link>
-                  </Button>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    onClick={save}
-                    disabled={saving || loading || libraryLoading}
-                  >
-                    <Plus />
-                    {saving ? "Adding…" : "Add to library"}
-                  </Button>
-                )}
-                {first && !native ? (
-                  <Button asChild>
-                    <a href={first.url} target="_blank" rel="noopener noreferrer">
-                      <BookOpen />
-                      Read first
-                    </a>
-                  </Button>
-                ) : (
-                  <Button disabled={!first} onClick={() => first && read(first)}>
-                    <BookOpen />
-                    Read first
-                  </Button>
-                )}
-              </TitleActionBar>
             </>
           )}
           {loading && <p role="status">Loading…</p>}
