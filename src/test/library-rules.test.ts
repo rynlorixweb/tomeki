@@ -20,7 +20,7 @@ describe('Library data protection',()=>{
  it('preserves unknown backup and title metadata',()=>{const b={...backup(),custom:{nested:true}};const p=parseBackup(JSON.stringify(b));expect(p.backup['custom']).toEqual({nested:true});expect(p.backup.titles[0]?.['unknownMetadata']).toEqual({keep:true});});
  it('mature titles are excluded when visibility is disabled',()=>expect(filterTitles(backup().titles,defaultFilters,false)).toHaveLength(0));
  it('combined filters require every selected tag',()=>{const original=backup().titles.at(0);if(!original)throw new Error('Missing fixture');const t={...original,tags:['Elf','Magic']};expect(filterTitles([t],{...defaultFilters,tags:['Elf','Magic'],type:'manga'},true)).toHaveLength(1);expect(filterTitles([t],{...defaultFilters,tags:['Elf','Horror']},true)).toHaveLength(0);});
- it('initial tags keep the exact unusual spellings',()=>{expect(initialTags).toContain('Monters');expect(initialTags).toContain('PublicUse');expect(initialTags).toContain('Martial Art');});
+ it('initial tags use normalized catalogue spellings',()=>{expect(initialTags).toContain('monster');expect(initialTags).toContain('publicuse');expect(initialTags).toContain('martial art');});
  it('external URLs cannot use executable protocols',()=>expect(safeUrl('javascript:alert(1)')).toBeUndefined());
  it('same site and same link counts as the same title whatever the URL spelling',()=>{
   const t={...emptyTitle(),id:'a',name:'Same manga',siteId:'nhentai',url:'https://nhentai.net/g/497386/'};

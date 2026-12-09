@@ -61,6 +61,23 @@ describe('Add and edit title: chapter redesign',()=>{
   expect(screen.getByRole('textbox',{name:'Chapter'})).toBeInTheDocument();
   expect(screen.queryByText(/each gallery has its own title and cover/)).not.toBeInTheDocument();
  });
+ it('saves different title and cover links on individual nhentai chapters',async()=>{
+  render(<TitleForm existing={existing({siteId:'nhentai',chapterLinks:[{
+   id:'zenpen',chap:-1,label:'Zenpen',url:'https://nhentai.net/g/100/',name:'First volume',
+   coverUrl:'https://images.example/first.webp',read:true,
+  }]})}/>);
+  fireEvent.change(screen.getByRole('textbox',{name:/^Chapter$/}),{target:{value:'Kouhen'}});
+  fireEvent.change(screen.getByRole('textbox',{name:'Chapter title'}),{target:{value:'Second volume'}});
+  fireEvent.change(screen.getByRole('textbox',{name:'Chapter link'}),{target:{value:'https://nhentai.net/g/200/'}});
+  fireEvent.change(screen.getByRole('textbox',{name:'Cover link'}),{target:{value:'https://images.example/second.webp'}});
+  fireEvent.click(screen.getByRole('button',{name:'Add chapter'}));
+  fireEvent.click(screen.getByRole('button',{name:'Save title'}));
+  await waitFor(()=>expect(saveTitle).toHaveBeenCalledTimes(1));
+  expect(saveTitle.mock.calls[0]?.[0].chapterLinks).toEqual(expect.arrayContaining([
+   expect.objectContaining({name:'First volume',coverUrl:'https://images.example/first.webp',read:true}),
+   expect.objectContaining({label:'Kouhen',name:'Second volume',coverUrl:'https://images.example/second.webp',url:'https://nhentai.net/g/200/'}),
+  ]));
+ });
  it('lets an edited saved chapter switch from Range to Single instead of overwriting it',()=>{
   render(<TitleForm existing={existing({chapterLinks:[{
    id:'original',chap:7,url:'https://example.com/chapter/7',read:true,bookmarked:true,

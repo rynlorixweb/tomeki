@@ -69,11 +69,11 @@ describe('chapter bulk editor',()=>{
   expect(prepareChapterRange(1,30,'https://asurascans.com/comics/my-title').error).toMatch(/reusable chapter number/);
   expect(prepareChapterRange(1,30).drafts[0]?.url).toBeUndefined();
  });
- it('treats nhentai galleries as separate titles, never a generated series',()=>{
+ it('keeps nhentai gallery links out of bulk chapter entry',()=>{
   const gallery='https://nhentai.net/g/704026/1/';
   expect(isNhentaiGallery(gallery)).toBe(true);
   expect(chapterUrlPattern(gallery)).toBeUndefined();
-  expect(prepareChapterRange(1,15,gallery).error).toMatch(/separate titles/);
+  expect(prepareChapterRange(1,15,gallery).error).toMatch(/individually under Single/);
   const paste=preparePastedChapters(gallery+'\nhttps://example.com/chapter/2',1);
   expect(paste.drafts).toHaveLength(1);
   expect(paste.ignored).toBe(1);
@@ -134,5 +134,13 @@ describe('chapter bulk editor',()=>{
   });
   expect(parsed.backup.titles[0]?.chapterLinks).toHaveLength(30);
   expect(parsed.backup.titles[0]?.history).toEqual(title.history);
+ });
+ it('accepts many links on one line and avoids chapter numbers already present in the paste',()=>{
+  const links=Array.from({length:35},(_,i)=>`https://example.com/reader/opaque-${i}`);
+  const input=[...links,'https://example.com/chapter/2'].join(' ');
+  const {drafts}=preparePastedChapters(input,1);
+  expect(drafts).toHaveLength(36);
+  expect(drafts.slice(0,3).map(draft=>draft.chap)).toEqual([1,3,4]);
+  expect(drafts.at(-1)).toMatchObject({chap:2,url:'https://example.com/chapter/2'});
  });
 });

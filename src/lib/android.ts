@@ -1,0 +1,75 @@
+import { App } from "@capacitor/app";
+import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Directory, Filesystem } from "@capacitor/filesystem";
+import { toast } from "sonner";
+
+const nativeFiles = registerPlugin<{
+  saveBackup(options: {
+    path: string;
+    name: string;
+    mimeType: string;
+  }): Promise<{ saved: boolean }>;
+  openExternal(options: { url: string }): Promise<void>;
+}>("TomekiAndroid");
+
+export function isAndroidApp() {
+  return Capacitor.getPlatform() === "android";
+}
+
+export function openExternal(url: string) {
+  if (!isAndroidApp()) {
+    window.open(url, "_blank", "noopener,noreferrer");
+    return;
+  }
+  void nativeFiles.openExternal({ url }).catch(() => toast.error("Could not open the link."));
+}
+
+export function installAndroidNavigation(back: () => void) {
+  const listener = App.addListener("backButton", () => {
+    if (
+      document.querySelector(
+        ':is([role="dialog"], [role="alertdialog"], [role="menu"])[data-state="open"]',
+      )
+    ) {
+      (document.activeElement ?? document.body).dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+      return;
+    }
+    back();
+  });
+
+  function followExternalLink(event: MouseEvent) {
+    if (event.defaultPrevented || !(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLAnchorElement>("a[href]");
+    if (!link || !/^https?:$/.test(link.protocol) || link.origin === location.origin) return;
+    event.preventDefault();
+    openExternal(link.href);
+  }
+
+  window.addEventListener("click", followExternalLink);
+  return () => {
+    window.removeEventListener("click", followExternalLink);
+    void listener.then((handle) => handle.remove());
+  };
+}
+
+export async function saveAndroidBackup(blob: Blob, name: string) {
+  const data = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",", 2)[1] ?? "");
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+  const path = `tomeki-backup-${crypto.randomUUID()}`;
+  try {
+    await Filesystem.writeFile({ path, directory: Directory.Cache, data });
+    return (await nativeFiles.saveBackup({ path, name, mimeType: blob.type })).saved;
+  } finally {
+    await Filesystem.deleteFile({ path, directory: Directory.Cache }).catch(() => {});
+  }
+}
+
+export function minimizeAndroidApp() {
+  void App.minimizeApp();
+}

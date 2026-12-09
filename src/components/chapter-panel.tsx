@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Bookmark, Check, Circle, MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
+import { Cover } from "./cover";
 import { LanguageFlag } from "./language-flag";
 import {
   DropdownMenu,
@@ -26,9 +27,11 @@ type ChapterFilter = "all" | "unread" | "bookmarked";
 export function ChapterPanel({
   title,
   onOpen,
+  hideCovers = false,
 }: {
   title: Title;
   onOpen: (chapter: ChapterLink) => void;
+  hideCovers?: boolean;
 }) {
   const [filter, setFilter] = useState<ChapterFilter>("all");
   const [limit, setLimit] = useState(100);
@@ -84,7 +87,7 @@ export function ChapterPanel({
           )}
         </h2>
         <Button variant="ghost" size="sm" asChild>
-          <Link to="/title/$id/edit" params={{ id: title.id }}>
+          <Link to="/title/$id/edit" params={{ id: title.id }} hash="form-links">
             {chapters.length ? "Edit chapters" : "Add chapters"}
           </Link>
         </Button>
@@ -113,6 +116,7 @@ export function ChapterPanel({
               const label = chapter.label || `Chapter ${chapter.chap}`;
               const url = safeUrl(chapter.url);
               const name = chapter.name?.trim();
+              const coverUrl = safeUrl(chapter.coverUrl);
               const scanlator =
                 typeof chapter["scanlator"] === "string" ? chapter["scanlator"].trim() : "";
               const hasPrevious =
@@ -127,6 +131,11 @@ export function ChapterPanel({
                 );
               const content = (
                 <>
+                  {coverUrl && (
+                    <span className="chapter-cover" aria-hidden="true">
+                      <Cover url={coverUrl} name="" hidden={hideCovers} />
+                    </span>
+                  )}
                   <span className="chapter-label">
                     <LanguageFlag id={flagId} language={chapter.lang} fallback={title.lang} />
                     {label}

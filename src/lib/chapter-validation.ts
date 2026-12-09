@@ -23,6 +23,7 @@ function validCore(value: unknown): value is ChapterLink {
 
 const optionalFields: Record<string, (value: unknown) => boolean> = {
   name: (value) => typeof value === "string",
+  coverUrl: (value) => typeof value === "string",
   read: (value) => typeof value === "boolean",
   bookmarked: (value) => typeof value === "boolean",
   readAt: (value) => numberedChapter(value) && value <= 8.64e15,

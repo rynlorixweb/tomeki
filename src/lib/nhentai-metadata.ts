@@ -78,7 +78,7 @@ export function parseGalleryMetadata(value: unknown, requestedId: string): Galle
     seen.add(normalized);
     return true;
   }).slice(0, 80);
-  const language = tagNames('language').find(tag => languageCode(tag));
+  const language = tagNames('language').map(languageCode).find(Boolean);
   const cover = coverUrl(data['cover'] ?? (record(data['images']) ? data['images']['cover'] : undefined),
     data['media_id'],
     record(data['images']) ? data['images']['cover'] : undefined);
@@ -90,7 +90,7 @@ export function parseGalleryMetadata(value: unknown, requestedId: string): Galle
     ...(artists.length || cleaned.author ? { author: artists.join(', ') || cleaned.author } : {}),
     tags: savedTags,
     ...(cover ? { coverUrl: cover } : {}),
-    ...(language && languageCode(language) ? { lang: languageCode(language) } : {}),
+    ...(language ? { lang: language } : {}),
   };
 }
 

@@ -69,7 +69,7 @@ export async function initialize(db=getDB()) {
  await db.transaction('rw',db.settings,db.tags,db.titles, async()=>{
   await normalizeStoredTags(db);
   const pref=await db.settings.get('preferences');
-  if(!pref?.tagsLowercase||!pref?.tagAliasesV2||!pref?.catalogRepairV3)
+  if(!pref?.['tagsLowercase']||!pref?.['tagAliasesV2']||!pref?.['catalogRepairV3'])
    await db.settings.update('preferences',{tagsLowercase:true,tagAliasesV2:true,catalogRepairV3:true});
  });
 }
@@ -239,7 +239,3 @@ export async function optimizeCovers(compress:(data:string)=>Promise<string>,db=
  return {before,after,removed};
 }
 export async function pruneSnapshots(keep=3,db=getDB()) { const ids=(await db.snapshots.orderBy('createdAt').reverse().primaryKeys()).slice(keep);await db.snapshots.bulkDelete(ids as number[]);return ids.length; }
-export function downloadBackup(backup:Backup) {
- const url=URL.createObjectURL(new Blob([JSON.stringify(backup)],{type:'application/json'}));
- const a=document.createElement('a');a.href=url;a.download=`Tomeki-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-}

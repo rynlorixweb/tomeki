@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it } from 'vitest';
 import { gzipSync } from 'node:zlib';
 import { compactBackupCovers, backupDownloadBlob } from '@/lib/compact-backup';
@@ -20,7 +22,7 @@ describe('compact backups',()=>{
    return data==='short'?'worse-and-longer':'small';
   });
   expect(optimized.imgs).toEqual({img1:'small',img2:'short',img3:'damaged'});
-  expect(backup.imgs.img1).toBe('large-image-data');
+  expect(backup.imgs['img1']).toBe('large-image-data');
   expect(optimized.titles).toEqual(backup.titles);
   expect(optimized.tags).toEqual(backup.tags);
   expect(calls).toEqual([3]);

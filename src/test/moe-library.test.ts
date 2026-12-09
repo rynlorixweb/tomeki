@@ -64,6 +64,26 @@ describe('MoeLibrary JSON imports',()=>{
   expect(preview.backup.titles[0]?.coverRef).toBe('moe:local:0.webp');
   expect(parseBackup(JSON.stringify(backup)).detected).toBe(379);
  });
+ it('restores recognized legacy addresses and preserves unknown source metadata',()=>{
+  const originalRecord={id:'asura',siteId:'asura',name:'A series',slug:'series-slug',lang:'en',
+   progress:{chap:4,slug:'/comics/series-slug/chapter/4',ts:200},
+   next:{chap:5,slug:'5'},trackers:{sample:11}};
+  const backup=convertMoeLibrary({version:1,imgs:{},entries:[
+   originalRecord,
+   {id:'fire',siteId:'mangafire',name:'Another series',slug:'a-series.123',cLang:'en',next:{chap:2,slug:'chapter-2'}},
+   {id:'custom',siteId:'old-unlisted-source',name:'An unlisted series',slug:'a-series'},
+  ]},[]);
+  expect(backup.titles[0]).toMatchObject({
+   url:'https://asurascans.com/comics/series-slug/',lang:'en',moeOriginalRecord:originalRecord,
+   chapterLinks:[{url:'https://asurascans.com/comics/series-slug/chapter/4',read:true},{url:'https://asurascans.com/comics/series-slug/chapter/5',read:false}],
+  });
+  expect(backup.titles[1]).toMatchObject({
+   url:'https://mangafire.to/manga/a-series.123/',
+   chapterLinks:[{url:'https://mangafire.to/read/a-series.123/en/chapter-2'}],
+  });
+  expect(backup.titles[2]?.url).toBeUndefined();
+  expect(backup.titles[2]?.['moeOriginalRecord']).toMatchObject({slug:'a-series'});
+ });
  it('keeps stable title IDs across imports and rejects invalid format',()=>{
   const first=convertMoeLibrary(original,initialSources);
   const again=convertMoeLibrary(original,initialSources);

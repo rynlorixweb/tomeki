@@ -125,8 +125,9 @@ describe("import cover isolation", () => {
       cover: oldCover,
       "cover:import:1": "cmVzZXJ2ZWQ=",
       "cover:import:2": "b3RoZXI=",
-      orphan: "b3JwaGFu",
     });
+    expect(output.imgs["orphan"]).toBeUndefined();
+    expect(await db.images.get("orphan")).toEqual({ ref: "orphan", data: "b3JwaGFu" });
     expect(output.imgs[importedRef]).toBe(newCover);
   });
 
@@ -208,7 +209,8 @@ describe("import cover isolation", () => {
     const output = await exportLibrary(db);
     expect(output.titles).toHaveLength(1);
     expect(output.titles[0]).toMatchObject({ id: "replacement", coverRef: "cover" });
-    expect(output.imgs).toEqual(input.imgs);
+    expect(output.imgs).toEqual({ cover: newCover });
+    expect(await db.images.get("orphan")).toEqual({ ref: "orphan", data: "b3JwaGFu" });
     expect((await db.snapshots.toArray())[0]).toMatchObject({
       label: "Before replacement",
       backup: { titles: [existing], imgs: { cover: oldCover } },

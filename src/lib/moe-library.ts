@@ -1,4 +1,4 @@
-import { emptyTitle, safeUrl, type Backup, type ChapterLink, type Source, type Title } from './library-types';
+import { emptyTitle, initialSources, safeUrl, type Backup, type ChapterLink, type Source, type Title } from './library-types';
 
 const record = (value:unknown): value is Record<string,unknown> =>
   value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -22,27 +22,48 @@ const statuses:Record<number,string> = {
 function siteOf(entry:Record<string,unknown>):string {
   return string(entry['siteId']).toLowerCase();
 }
-function titleUrl(entry:Record<string,unknown>):string|undefined {
-  const given=safeUrl(string(entry['url']));
-  if(given)return given;
-  const site=siteOf(entry);
-  const slug=string(entry['slug']).replace(/^\/+|\/+$/g,'');
-  if(!slug || !/^[a-zA-Z0-9/._-]+$/.test(slug))return undefined;
-  if(site==='toongod')return safeUrl('https://www.toongod.org/webtoon/'+slug+'/');
-  if(site==='toonily2')return safeUrl('https://toonily.com/serie/'+slug+'/');
-  if(site==='webtoonscan.com')return safeUrl('https://webtoonscan.com/'+slug+'/');
+const additionalSources: Source[] = [
+  { id:'mangadex', name:'MangaDex', url:'https://mangadex.org/', category:'Manga aggregator', enabled:true, adult:false },
+  { id:'webtoonscan.com', name:'WebtoonScan', url:'https://webtoonscan.com/', category:'Webtoons', enabled:true, adult:false },
+];
+const seriesPaths: Record<string,string> = {
+  mangafire:'manga/', mangadex:'title/', asura:'comics/', drake:'series/comic/',
+  toongod:'webtoon/', toonily2:'serie/', 'webtoonscan.com':'',
+};
+function titleUrl(entry:Record<string,unknown>,source?:Source):string|undefined {
+  const slug=string(entry['slug']);
+  const absolute=safeUrl(string(entry['url']))??safeUrl(slug);
+  if(absolute)return absolute;
+  if(!source||!slug||slug.startsWith('//'))return undefined;
+  const prefix=seriesPaths[source.id];
+  if(slug.startsWith('/'))return safeUrl(new URL(slug,source.url).href);
+  if(prefix===undefined||!/^[a-zA-Z0-9._-]+$/.test(slug))return undefined;
+  return safeUrl(new URL('/'+prefix+slug+'/',source.url).href);
+}
+function linkFor(entry:Record<string,unknown>,base:string|undefined,source:Source|undefined,point:Record<string,unknown>):string|undefined {
+  const path=string(point['url'])||string(point['slug']);
+  const absolute=safeUrl(path);
+  if(absolute)return absolute;
+  const origin=source?.url??base;
+  if(!origin||!path||path.startsWith('//'))return undefined;
+  if(path.startsWith('/'))return safeUrl(new URL(path,origin).href);
+  const slug=string(entry['slug']);
+  const site=source?.id;
+  if(site==='mangadex'&&/^[a-f\d-]{36}$/i.test(path))return safeUrl(new URL('/chapter/'+path,origin).href);
+  if(site==='mangafire'&&/^[a-z\d._-]+$/i.test(slug)&&/^(?:chapter-)?\d+(?:\.\d+)?$/i.test(path)){
+    const lang=string(point['lang'])||string(entry['cLang'])||'en';
+    const chapter=/^chapter-/i.test(path)?path:'chapter-'+path;
+    return safeUrl(new URL('/read/'+slug+'/'+encodeURIComponent(lang.toLowerCase())+'/'+chapter,origin).href);
+  }
+  if(site==='asura'&&base&&/^\d+(?:\.\d+)?$/.test(path))return safeUrl(new URL('chapter/'+path,base).href);
+  if(base&&(site==='toonily2'||site==='toongod'||site==='webtoonscan.com')&&/^[a-z\d._/-]+$/i.test(path))
+    return safeUrl(new URL(path,base).href);
   return undefined;
 }
-function linkFor(base:string|undefined,point:unknown):string|undefined {
-  if(!base||!record(point))return undefined;
-  const path=string(point['slug']);
-  if(!path)return undefined;
-  try{return safeUrl(new URL(path,base).href);}catch{return undefined;}
-}
-function chapterFor(base:string|undefined,point:unknown,read:boolean,kind:string):ChapterLink|undefined {
+function chapterFor(entry:Record<string,unknown>,base:string|undefined,source:Source|undefined,point:unknown,read:boolean,kind:string):ChapterLink|undefined {
   if(!record(point))return undefined;
   const chap=nonnegative(point['chap']);
-  const url=linkFor(base,point);
+  const url=linkFor(entry,base,source,point);
   if(chap===undefined||!url)return undefined;
   const link:ChapterLink={id:'moe-'+kind+'-'+String(chap),chap,url,read};
   const ts=timestamp(point['ts']);
@@ -61,13 +82,6 @@ function localImage(entry:Record<string,unknown>,images:Record<string,unknown>,r
   result[ref]=data;
   return ref;
 }
-function addMissingSources(sources:Source[],titles:Title[]):Source[] {
-  const copy=[...sources];
-  if(titles.some(t=>t.siteId==='webtoonscan.com')&&!copy.some(s=>s.id==='webtoonscan.com'))
-    copy.push({id:'webtoonscan.com',name:'WebtoonScan',url:'https://webtoonscan.com/',category:'Webtoons',enabled:true,adult:false});
-  return copy;
-}
-
 /** Converts an uploaded MoeLibrary file; never changes or uploads the source file. */
 export function convertMoeLibrary(value:unknown,sources:Source[]):Backup {
   if(!isMoeLibrary(value)||!record(value))throw new Error('Invalid MoeLibrary backup.');
@@ -76,6 +90,7 @@ export function convertMoeLibrary(value:unknown,sources:Source[]):Backup {
   const titles:Title[]=[];
   const imgs:Record<string,string>={};
   const seen=new Set<string>();
+  const sourceById=new Map([...initialSources,...additionalSources,...sources].filter(source=>safeUrl(source.url)).map(source=>[source.id,source]));
   for(const [index,item] of rawEntries.entries()){
     if(!record(item))continue;
     const name=string(item['name']);
@@ -85,11 +100,12 @@ export function convertMoeLibrary(value:unknown,sources:Source[]):Backup {
     const id='moe:'+site+':'+unique;
     if(seen.has(id))continue;
     seen.add(id);
-    const base=titleUrl(item);
+    const source=sourceById.get(site);
+    const base=titleUrl(item,source);
     const now=Date.now();
     const createdAt=timestamp(item['createTs'])??now;
     const updatedAt=timestamp(item['ts'])??createdAt;
-    const savedType=(site==='toongod'||site==='toonily2')?'webtoon':'manhwa';
+    const savedType=site==='toongod'||site==='toonily2'?'webtoon':site==='mangafire'||site==='mangadex'?'manga':'manhwa';
     const status=statuses[Number(item['folder'])]??'plan';
     const originalIds=[string(item['titleId']),string(item['rawId'])].filter(Boolean);
     const altNames=[...new Set(originalIds)];
@@ -100,13 +116,14 @@ export function convertMoeLibrary(value:unknown,sources:Source[]):Backup {
       mature:site==='toongod'||site==='toonily2',
       createdAt,updatedAt,
       notes:string(item['note']),
-      lang:string(item['cLang'])||undefined,
+      lang:string(item['cLang'])||string(item['lang'])||undefined,
       history:[],
       rating:nonnegative(item['score']),
       tags:[],
       categories:[],
       moeTagIds:Array.isArray(item['tags'])?item['tags'].filter(n=>typeof n==='number'&&Number.isInteger(n)):[],
       moeOriginalFolder:item['folder'],
+      moeOriginalRecord:item,
     };
     if(base)t.url=base;
     const cover=localImage(item,rawImages,imgs);
@@ -123,15 +140,17 @@ export function convertMoeLibrary(value:unknown,sources:Source[]):Backup {
     if(start)t.startedAt=start;
     if(end)t.completedAt=end;
     const chapterLinks=[
-      chapterFor(base,progress,true,'read'),
-      chapterFor(base,item['next'],false,'next'),
+      chapterFor(item,base,source,progress,true,'read'),
+      chapterFor(item,base,source,item['next'],false,'next'),
+      chapterFor(item,base,source,latest,false,'latest'),
     ].filter((chapter):chapter is ChapterLink=>!!chapter);
     t.chapterLinks=chapterLinks.filter((chapter,index)=>chapterLinks.findIndex(other=>other.url===chapter.url)===index);
     titles.push(t);
   }
   if(!titles.length)throw new Error('No titles found in this MoeLibrary file.');
+  const usedSources=new Set(titles.map(title=>title.siteId));
   return {
     app:'tomeki',version:1,exportedAt:new Date().toISOString(),
-    titles,sources:addMissingSources(sources,titles),settings:{},tags:[],imgs,importedFrom:'MoeLibrary',
+    titles,sources:[...sourceById.values()].filter(source=>!additionalSources.some(extra=>extra.id===source.id)||usedSources.has(source.id)||sources.some(saved=>saved.id===source.id)),settings:{},tags:[],imgs,importedFrom:'MoeLibrary',
   };
 }

@@ -112,7 +112,7 @@ describe('tag normalization and matching',()=>{
   expect((await db.titles.get('old'))?.tags).toEqual(['monster']);
   expect((await db.titles.get('old'))?.tagIds).toEqual(['correct']);
   expect(await db.tags.toArray()).toEqual([{id:'correct',name:'monster'}]);
-  expect((await db.settings.get('preferences'))?.tagAliasesV2).toBe(true);
+  expect((await db.settings.get('preferences'))?.['tagAliasesV2']).toBe(true);
   expect(normalizeTagName('  MONTERS  ')).toBe('monster');
  });
  it('keeps the last three recovery snapshots instead of filling browser storage',async()=>{

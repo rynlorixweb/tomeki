@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Tomeki</string>
+    <string name="title_activity_main">Tomeki</string>
+    <string name="package_name">com.rynlorixweb.tomeki</string>
+    <string name="custom_url_scheme">com.rynlorixweb.tomeki</string>
+</resources>

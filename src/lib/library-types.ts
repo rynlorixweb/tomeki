@@ -18,7 +18,7 @@ export function typeLabel(type: string): string {
 }
 export interface ChapterPoint { chap: number; ts: number; [key: string]: unknown }
 export interface HistoryPoint { ts: number; chap: number; kind: string; chapterId?: string | undefined; chapterLabel?: string | undefined; chapters?: number | undefined; [key: string]: unknown }
-export interface ChapterLink { id: string; chap: number; url?: string | undefined; lang?: string | undefined; label?: string | undefined; name?: string | undefined; read?: boolean | undefined; bookmarked?: boolean | undefined; readAt?: number | undefined; lastPageRead?: number | undefined; [key: string]: unknown }
+export interface ChapterLink { id: string; chap: number; url?: string | undefined; lang?: string | undefined; label?: string | undefined; name?: string | undefined; coverUrl?: string | undefined; read?: boolean | undefined; bookmarked?: boolean | undefined; readAt?: number | undefined; lastPageRead?: number | undefined; [key: string]: unknown }
 export interface Title {
  id: string; name: string; siteId?: string | undefined; altNames: string[]; author?: string | undefined;
  type: string; pubStatus: string; status: string; favorite: boolean; notes: string; lang?: string | undefined;

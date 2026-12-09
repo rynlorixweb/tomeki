@@ -1,3 +1,4 @@
+import { openExternal } from '@/lib/android';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { Menu, Globe, Search, Plus, BarChart3, Settings, ArrowUpRight, X, Library, BookOpen, Sun, Moon } from 'lucide-react';
 import { applyTheme, getTheme, type Theme } from '@/lib/theme';
@@ -33,7 +34,7 @@ export function AppShell({children}:{children:ReactNode}) {
    setActiveIndex(i=>e.key==='ArrowDown'?(i+1)%n:(i<=0?n-1:i-1));return;
   }
   if(e.key==='Enter'&&suggestOpen&&activeIndex>=0&&suggestions[activeIndex]){
-   e.preventDefault();window.open(suggestions[activeIndex].url,'_blank','noopener,noreferrer');setSuggestOpen(false);setActiveIndex(-1);
+   e.preventDefault();openExternal(suggestions[activeIndex].url);setSuggestOpen(false);setActiveIndex(-1);
   }
  }
  // "/" jumps to the search box, unless the person is already typing somewhere or a dialog is open.

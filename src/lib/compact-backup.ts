@@ -1,3 +1,4 @@
+import { isAndroidApp, saveAndroidBackup } from './android';
 import type { Backup } from './library-types';
 import { compressCover } from './image-tools';
 
@@ -31,11 +32,16 @@ export async function backupDownloadBlob(backup:Backup):Promise<{blob:Blob;exten
   return {blob:new Blob([json],{type:'application/json'}),extension:'.json'};
  }
 }
-export function downloadCompactBackup(blob:Blob,extension:string):void {
+export async function downloadBackupFile(blob:Blob,extension:string):Promise<boolean> {
+ const name='Tomeki-'+new Date().toISOString().slice(0,10)+extension;
+ if(isAndroidApp())return saveAndroidBackup(blob,name);
  const url=URL.createObjectURL(blob);
  const a=document.createElement('a');
  a.href=url;
- a.download='Tomeki-'+new Date().toISOString().slice(0,10)+extension;
+ a.download=name;
+ document.body.append(a);
  a.click();
- setTimeout(()=>URL.revokeObjectURL(url),1000);
+ a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),30_000);
+ return true;
 }

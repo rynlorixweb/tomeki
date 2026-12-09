@@ -7,8 +7,8 @@ This project was built with [Lovable](https://lovable.dev).
 Tomeki stores your library in IndexedDB on the current browser and device. There is no account, cloud database, scraping, or automatic chapter syncing. Changing browser, browser profile, device, or website origin creates a separate local library. Export backups to move between them.
 
 ### Import and restore
-1. Open **Settings & Import**, choose Merge or Replace, and select a JSON backup.
-2. Review the detected title, source, cover, duplicate, and warning counts.
+1. Open **Settings → Import backup**, choose Merge or Replace, and select your backup file. Use Merge to keep your current library.
+2. Review the detected title, source, cover, duplicate, and warning counts. Tomeki supports older MangaShelf and Manga Management version 1 exports, MoeLibrary JSON, and compressed Tomeki backups.
 3. Choose Skip, Update, or Separate for duplicates; then confirm import. Replace requires an extra confirmation.
 4. A complete local recovery snapshot is saved before import, title deletion, or reset. Restore or download snapshots in Settings.
 5. **Export library** downloads all records, covers, history, sources, tags, preferences, and additional supported metadata. Keep this file outside browser storage.
@@ -22,7 +22,7 @@ Run focused protection tests with `bunx vitest run src/test/library-rules.test.t
 
 ## Add from a link
 
-On the Add page, paste a chapter or series link (or tap **Paste**). Tomeki picks the source from the domain, guesses the title from the address, reads the chapter number, and fills the form for you to check. For nhentai gallery links, Tomeki also tries to fetch the title, tags, artist and cover URL from a server-side gallery lookup. This depends on nhentai being reachable from the host; when it is not, the link and gallery's first reader page still fill in, and you can use the browser userscript or enter details manually. Other links are parsed locally without fetching.
+On the Add page, tap the link icon to open the optional link field, then paste a chapter or series link. Tomeki picks the source from the domain, guesses the title from the address, reads the chapter number, and fills the form for you to check. For nhentai gallery links, Tomeki also tries to fetch the title, tags, artist and cover URL from a server-side gallery lookup. This depends on nhentai being reachable from the host; when it is not, the link and gallery's first reader page still fill in, and you can use the browser userscript or enter details manually. Other links are parsed locally without fetching.
 
 To share links straight from your phone, install Tomeki as an app (Chrome on Android: menu, then **Install app**). It then appears in the Share sheet. iPhone Safari does not support sharing into web apps, so use **Paste** there.
 
@@ -69,11 +69,33 @@ Existing libraries keep working after the rename: the IndexedDB database is stil
 
 Add/Edit title → **Chapters** supports **Range**, **Paste links**, and **Single** for non-nhentai sources.
 
-- **Range**: choose 1–10, 1–30, 1–100, or any 500-chapter range. Chapter numbers work without a URL. One real, sequentially numbered chapter URL (such as /chapter/105) can produce the chapter links for that range; preview these generated URLs first, because Tomeki cannot verify that every page exists. Links with randomized chapter IDs are never guessed.
-- **Paste links**: paste a multiline list once, including plain URLs, lines such as "Chapter 4 | https://…", or Markdown links. Unlabelled/random-ID URLs are numbered in their pasted order. Repeated links and existing chapter numbers are skipped; missing URLs on existing chapters can be filled without changing their read/bookmarked state.
+- **Range**: choose a preset or enter up to 500 chapters. Paste one predictable chapter URL (such as /chapter/105) to generate and preview the links. You can also enter a pattern with `{chapter}` in the URL path. Leave the example empty to add numbers only.
+- **Links**: paste plain URLs, lines such as "Chapter 4 | https://…", or Markdown links. URLs without chapter numbers take the next free numbers from the chosen start. Repeated links and existing chapter numbers are skipped; missing URLs on existing chapters can be filled without changing their read/bookmarked state.
 - **Single**: edit an existing chapter or add named specials.
 
-Pasting multiple URLs into the **Add from a link** field opens **Paste links** automatically. nhentai gallery IDs are excluded from bulk modes: separate galleries may have distinct titles, covers, and labels and should be saved separately. Adding chapters changes the saved chapter inventory and may advance the latest-known chapter, but never marks chapters read or adds reading history.
+The optional link field also accepts a list and opens **Links**. For nhentai, use **Single** to enter each gallery link, chapter label, title, and cover URL independently. Adding chapters changes the saved chapter inventory and may advance the latest-known chapter, but never marks chapters read or adds reading history.
+
+## Android debug APK
+
+Install Node.js 22 or newer, JDK 21, and Android SDK Platform 36 with build tools.
+Set `ANDROID_HOME` to the SDK location or open `android/` in Android Studio so it can configure the SDK path.
+Use an up-to-date Android System WebView on the test device.
+
+```sh
+npm ci
+npm run android:sync   # Build the TanStack Start SPA shell and sync it to Capacitor
+npm run android:debug  # Sync again and run Gradle assembleDebug
+```
+
+The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
+Use `adb install -r android/app/build/outputs/apk/debug/app-debug.apk` on a connected device or emulator.
+The Android build bundles `dist/client` and uses the same routes as the website.
+
+Android keeps its library in the app's own IndexedDB. Move an existing browser library through **Settings → Import backup**. Tomeki has no account or login.
+Use the Android file picker to import backups and choose the destination for exports.
+External reading links open in the browser or the associated Android app. The Android shell runs without the web server, so paste gallery details manually there.
+Use Back to dismiss a dialog or return to the previous screen.
+
 
 ## Compact backups and cover performance
 

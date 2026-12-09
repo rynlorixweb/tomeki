@@ -82,7 +82,7 @@ export function prepareChapterRange(
  if(end-start+1>MAX_BULK_CHAPTERS)
   return {drafts:[],linked:0,error:'Add up to 500 chapters at a time.'};
  if(sampleUrl.trim()&&isNhentaiGallery(sampleUrl))
-  return {drafts:[],linked:0,error:'nhentai galleries need separate titles.'};
+  return {drafts:[],linked:0,error:'Add nhentai gallery links individually under Single.'};
  const pattern=chapterUrlPattern(sampleUrl);
  if(sampleUrl.trim()&&!pattern)
   return {drafts:[],linked:0,error:'That link has no reusable chapter number. Clear it to add numbers only, or paste a list of real chapter links.'};
@@ -111,19 +111,31 @@ export function preparePastedChapters(
  if(lines.length>MAX_BULK_CHAPTERS)
   return {drafts:[],linked:0,error:'Paste 500 links or fewer at a time.'};
  const drafts:ChapterDraft[]=[];
- let ignored=0,unnumbered=0;
+ let ignored=0;
  for(const line of lines){
-  const markdown=/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/i.exec(line);
-  const hit=markdown?markdown[2]:/https?:\/\/[^\s<>"']+/i.exec(line)?.[0];
-  const raw=hit?.replace(/[),;!?]+$/g,'');
-  const url=raw&&safeUrl(raw);
-  if(!url||isNhentaiGallery(url)){ignored++;continue;}
-  const caption=markdown?markdown[1]:(line.replace(hit??'','').replace(/^[\s|:–—-]+|[\s|:–—-]+$/g,'').trim());
-  const explicit=explicitChapter(caption);
-  const inferred=chapterNumberFromUrl(url);
-  const chap=explicit??inferred??start+unnumbered++;
-  if(!Number.isFinite(chap)||chap<0){ignored++;continue;}
-  drafts.push({chap,url,...(lang?{lang}:{})});
+  const markdown=[...line.matchAll(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/gi)];
+  const links=markdown.length
+   ?markdown.map(match=>({raw:match[2]!,caption:match[1]!}))
+   :[...line.matchAll(/https?:\/\/[^\s<>"']+/gi)].map(match=>({raw:match[0],caption:''}));
+  if(links.length===0){ignored++;continue;}
+  if(markdown.length===0&&links.length===1){
+   links[0]!.caption=line.replace(links[0]!.raw,'').replace(/^[\s|:–—-]+|[\s|:–—-]+$/g,'').trim();
+  }
+  for(const link of links){
+   const url=safeUrl(link.raw.replace(/[),;]+$/g,''));
+   if(!url||isNhentaiGallery(url)){ignored++;continue;}
+   const chap=explicitChapter(link.caption)??chapterNumberFromUrl(url)??-1;
+   drafts.push({chap,url,...(lang?{lang}:{})});
+   if(drafts.length>MAX_BULK_CHAPTERS)return {drafts:[],linked:0,error:'Paste 500 links or fewer at a time.'};
+  }
+ }
+ const numbered=new Set(drafts.map(draft=>draft.chap));
+ let next=start;
+ for(const draft of drafts){
+  if(draft.chap!==-1)continue;
+  while(numbered.has(next))next++;
+  if(!Number.isSafeInteger(next))return {drafts:[],linked:0,error:'Enter a lower starting chapter.'};
+  draft.chap=next++;
  }
  return {drafts,linked:drafts.length,ignored};
 }
@@ -138,7 +150,12 @@ export function mergeChapterDrafts(
  defaultLang='en',idFactory:()=>string=()=>crypto.randomUUID(),
 ):MergeChaptersResult {
  const chapters=[...previous];
- const byChapter=new Map<string,number>(chapters.map((chapter,index):[string,number]=>[chapterKey(chapter,defaultLang),index]));
+ const byChapter=new Map<string,number>();
+ chapters.forEach((chapter,index)=>{
+  const key=chapterKey(chapter,defaultLang);
+  const previous=byChapter.get(key);
+  if(previous===undefined||!chapter.url)byChapter.set(key,index);
+ });
  const seenUrls=new Set(chapters.map(chapter=>chapter.url?safeUrl(chapter.url):undefined).filter(Boolean));
  let added=0,linked=0,skipped=0;
  for(const draft of drafts){

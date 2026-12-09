@@ -19,6 +19,7 @@ import { Route as ReadingRouteImport } from './routes/reading'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SourcesRouteImport } from './routes/sources'
 import { Route as StatisticsRouteImport } from './routes/statistics'
+import { Route as ApiGalleryMetaRouteImport } from './routes/api.gallery-meta'
 import { Route as TitleIdRouteImport } from './routes/title.$id'
 import { Route as TitleIdEditRouteImport } from './routes/title.$id_.edit'
 
@@ -72,6 +73,11 @@ const StatisticsRoute = StatisticsRouteImport.update({
   path: '/statistics',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGalleryMetaRoute = ApiGalleryMetaRouteImport.update({
+  id: '/api/gallery-meta',
+  path: '/api/gallery-meta',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TitleIdRoute = TitleIdRouteImport.update({
   id: '/title/$id',
   path: '/title/$id',
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/sources': typeof SourcesRoute
   '/statistics': typeof StatisticsRoute
+  '/api/gallery-meta': typeof ApiGalleryMetaRoute
   '/title/$id': typeof TitleIdRoute
   '/title/$id/edit': typeof TitleIdEditRoute
 }
@@ -108,6 +115,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/sources': typeof SourcesRoute
   '/statistics': typeof StatisticsRoute
+  '/api/gallery-meta': typeof ApiGalleryMetaRoute
   '/title/$id': typeof TitleIdRoute
   '/title/$id/edit': typeof TitleIdEditRoute
 }
@@ -123,6 +131,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/sources': typeof SourcesRoute
   '/statistics': typeof StatisticsRoute
+  '/api/gallery-meta': typeof ApiGalleryMetaRoute
   '/title/$id': typeof TitleIdRoute
   '/title/$id_/edit': typeof TitleIdEditRoute
 }
@@ -139,6 +148,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sources'
     | '/statistics'
+    | '/api/gallery-meta'
     | '/title/$id'
     | '/title/$id/edit'
   fileRoutesByTo: FileRoutesByTo
@@ -153,6 +163,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sources'
     | '/statistics'
+    | '/api/gallery-meta'
     | '/title/$id'
     | '/title/$id/edit'
   id:
@@ -167,6 +178,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sources'
     | '/statistics'
+    | '/api/gallery-meta'
     | '/title/$id'
     | '/title/$id_/edit'
   fileRoutesById: FileRoutesById
@@ -182,6 +194,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SourcesRoute: typeof SourcesRoute
   StatisticsRoute: typeof StatisticsRoute
+  ApiGalleryMetaRoute: typeof ApiGalleryMetaRoute
   TitleIdRoute: typeof TitleIdRoute
   TitleIdEditRoute: typeof TitleIdEditRoute
 }
@@ -258,6 +271,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StatisticsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gallery-meta': {
+      id: '/api/gallery-meta'
+      path: '/api/gallery-meta'
+      fullPath: '/api/gallery-meta'
+      preLoaderRoute: typeof ApiGalleryMetaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/title/$id': {
       id: '/title/$id'
       path: '/title/$id'
@@ -286,6 +306,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SourcesRoute: SourcesRoute,
   StatisticsRoute: StatisticsRoute,
+  ApiGalleryMetaRoute: ApiGalleryMetaRoute,
   TitleIdRoute: TitleIdRoute,
   TitleIdEditRoute: TitleIdEditRoute,
 }

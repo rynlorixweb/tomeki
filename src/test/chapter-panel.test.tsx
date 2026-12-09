@@ -336,8 +336,8 @@ describe("chapter integration", () => {
     await getDB().titles.put(title);
     render(<TitleForm existing={title} />);
     const form = document.getElementById("form-links")!;
-    const language = within(form).getByRole("combobox", { name: "Language" });
     fireEvent.click(screen.getByRole("button", { name: "Edit chapter 2 link" }));
+    const language = within(form).getByRole("combobox", { name: "Language" });
     expect(language).toHaveValue("");
     expect(language).toHaveDisplayValue("Same as title (Japanese)");
     fireEvent.click(screen.getByRole("button", { name: "Update chapter" }));

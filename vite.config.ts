@@ -9,10 +9,24 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
-export default defineConfig({
+const webConfig = {
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
   },
-});
+};
+
+export default (env: import("vite").ConfigEnv) =>
+  defineConfig(
+    env.mode === "android" || process.env["TSS_PRERENDERING"] === "true"
+      ? {
+          vite: { preview: { host: "127.0.0.1" } },
+          tanstackStart: {
+            ...webConfig.tanstackStart,
+            spa: { enabled: true, prerender: { outputPath: "/index.html" } },
+          },
+          nitro: false,
+        }
+      : webConfig,
+  )(env);

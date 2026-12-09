@@ -17,6 +17,7 @@ import { AppShell } from '@/components/app-shell';
 import { Toaster } from '@/components/ui/sonner';
 import { themeScript } from '@/lib/theme';
 import { registerServiceWorker } from '@/lib/pwa';
+import { installAndroidNavigation, isAndroidApp, minimizeAndroidApp } from '@/lib/android';
 
 function NotFoundComponent() {
   return (
@@ -84,7 +85,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" },
       { name: "theme-color", content: "#080e18" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
@@ -130,7 +131,36 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  useEffect(() => { registerServiceWorker(); }, []);
+  const router = useRouter();
+  useEffect(() => {
+    if (!isAndroidApp()) {
+      registerServiceWorker();
+      return;
+    }
+    return installAndroidNavigation(() => {
+      if (router.history.canGoBack()) router.history.back();
+      else if (router.state.location.pathname !== "/") void router.navigate({ to: "/", replace: true });
+      else minimizeAndroidApp();
+    });
+  }, [router]);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const root = document.documentElement;
+    function update() {
+      if (!viewport || viewport.scale > 1.05) return;
+      root.style.setProperty("--visible-height", `${viewport.height}px`);
+      root.style.setProperty("--visible-top", `${viewport.offsetTop}px`);
+      root.toggleAttribute("data-keyboard-overlay", root.clientHeight - viewport.height > 120);
+    }
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    update();
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
