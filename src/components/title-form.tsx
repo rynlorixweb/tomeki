@@ -321,7 +321,7 @@ async function receiveScript(p:ScriptPayload) {
       {legacyTags.length>0&&<details className="legacy-tags"><summary>{legacyTags.length} unmatched saved tags</summary><Button type="button" variant="ghost" size="sm" onClick={()=>patch({tags:selectedTags.filter(name=>catalogNames.some(known=>tagMatchKey(name)===tagMatchKey(known)))})}>Remove unmatched</Button><div className="tags-row">{legacyTags.map(name=><button type="button" className="tag-pill is-on" key={name} title="Remove tag not in catalog" aria-label={'Remove unmatched tag '+name} onClick={()=>patch({tags:selectedTags.filter(tag=>tagMatchKey(tag)!==tagMatchKey(name))})}>{name} ×</button>)}</div></details>}
 
     </FormSection>
-    <FormSection id="form-links" title="Chapters" headingRef={chapterHeading} hint={linkCount?String(linkCount):''} open={open.links} onToggle={()=>toggleSection('links')}>
+    <FormSection id="form-links" title="Chapters" headingRef={chapterHeading} hint={!open.links&&linkCount?String(linkCount):''} open={open.links} onToggle={()=>toggleSection('links')}>
      {!nhentaiOnly&&<div className="chapter-entry-modes" role="group" aria-label="Chapter entry method">
       {([{id:'range',name:'Range'},{id:'paste',name:'Links'},{id:'single',name:'Single'}] as const).map(mode=><button type="button" key={mode.id} aria-pressed={chapterMode===mode.id} onClick={()=>{setChapterMode(mode.id);setChapterNotice('');if(editingLinkId&&mode.id!=='single')cancelEditLink();}}>{mode.name}</button>)}
      </div>}

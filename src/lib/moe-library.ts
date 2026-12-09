@@ -105,7 +105,7 @@ export function convertMoeLibrary(value:unknown,sources:Source[]):Backup {
     const now=Date.now();
     const createdAt=timestamp(item['createTs'])??now;
     const updatedAt=timestamp(item['ts'])??createdAt;
-    const savedType=site==='toongod'||site==='toonily2'?'webtoon':site==='mangafire'||site==='mangadex'?'manga':'manhwa';
+    const savedType=site==='toongod'||site==='toonily2'?'webtoon':'manhwa';
     const status=statuses[Number(item['folder'])]??'plan';
     const originalIds=[string(item['titleId']),string(item['rawId'])].filter(Boolean);
     const altNames=[...new Set(originalIds)];

@@ -77,7 +77,7 @@ The optional link field also accepts a list and opens **Links**. For nhentai, us
 
 ## Android debug APK
 
-Install Node.js 22 or newer, JDK 21, and Android SDK Platform 36 with build tools.
+Install Node.js 22 or newer, JDK 21, Android SDK Platform 36, and Android SDK Build-Tools 35.0.0.
 Set `ANDROID_HOME` to the SDK location or open `android/` in Android Studio so it can configure the SDK path.
 Use an up-to-date Android System WebView on the test device.
 
