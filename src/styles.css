@@ -741,3 +741,8 @@ a.chapter-title:hover .chapter-label { color:var(--brand-accent); }
 .tag-manager-item > span { min-width:0; overflow-wrap:anywhere; }
 .tag-manager-item > div { flex:none; }
 @media(max-width:680px){ .tag-manager { grid-template-columns:minmax(0,1fr); } }
+
+/* Compact, multi-select backup types dialog */
+.backup-type-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 16px; }
+.backup-type-all { grid-column:1 / -1; padding-bottom:12px; border-bottom:1px solid var(--border); }
+.backup-type-grid .field-check { min-width:0; cursor:pointer; }

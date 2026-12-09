@@ -196,6 +196,10 @@ export function applyGuess(base: Title, guess: LinkGuess, now = Date.now()): Tit
   let t: Title = { ...base };
   if (guess.name && !t.name.trim()) t.name = guess.name;
   if (guess.siteId && !t.siteId) t.siteId = guess.siteId;
+  if (guess.siteId === 'toongod' || guess.siteId === 'toonily2') {
+    t.type = 'webtoon'; // Displayed as Adult Manhwa.
+    t.mature = true;
+  }
   if (guess.author && !t.author) t.author = guess.author;
   if (guess.nhentaiGallery) {
     t.type = 'doujinshi';

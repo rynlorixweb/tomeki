@@ -85,6 +85,15 @@ describe('applyGuess', () => {
     expect(twice.name).toBe('My own name');
     expect(twice.chapterLinks).toHaveLength(1);
   });
+  it('selects Adult Manhwa and mature content for ToonGod and Toonily links', () => {
+    for(const url of ['https://www.toongod.org/webtoon/secret-class/','https://toonily.com/serie/my-story/']) {
+      const title=applyGuess(emptyTitle(),p(url));
+      expect(title.type).toBe('webtoon');
+      expect(title.mature).toBe(true);
+      expect(title.status).toBe('plan');
+    }
+    expect(applyGuess(emptyTitle(),p('https://mangafire.to/manga/one-piece.dkw')).type).toBe('manga');
+  });
   it('puts a series link in the website field and leaves status alone', () => {
     const t = applyGuess(emptyTitle(), p('https://mangafire.to/manga/one-piece.dkw'));
     expect(t).toMatchObject({ name: 'One Piece', url: 'https://mangafire.to/manga/one-piece.dkw', status: 'plan' });
