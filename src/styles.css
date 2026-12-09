@@ -826,3 +826,7 @@ a.chapter-title:hover .chapter-label { color:var(--brand-accent); }
   .saved-chapter-row .saved-chapter-open {width:36px;height:40px;}
   .saved-chapter-row button {min-width:36px;width:36px;height:40px;}
 }
+
+/* Add from link stays hidden behind a compact icon by default. */
+.title-form-heading-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0;}
+.title-form-heading-actions [aria-controls="form-link-import"]{flex:none;}

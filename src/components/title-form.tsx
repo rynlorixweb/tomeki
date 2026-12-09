@@ -44,7 +44,7 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
  const autoName=useRef('');const live=useRef({sources,titles});live.current={sources,titles};
  const galleryRequest=useRef(0);
  useEffect(()=>()=>{galleryRequest.current++;},[]);
- const [linkText,setLinkText]=useState('');const [linkNote,setLinkNote]=useState<{ok:boolean;text:string}>();
+ const [linkText,setLinkText]=useState('');const [showLinkImport,setShowLinkImport]=useState(false);const [linkNote,setLinkNote]=useState<{ok:boolean;text:string}>();
  async function loadGalleryDetails(url:string,request:number) {
   const id=nhentaiGalleryId(url);if(!id)return;
   setLinkNote({ok:true,text:'Loading details…'});
@@ -232,9 +232,11 @@ async function receiveScript(p:ScriptPayload) {
   }else setChapterNotice('Already saved.');
  }
 
- return <div className="title-form"><div className="page-heading"><h1>{existing?'Edit title':'Add title'}</h1><Button variant="ghost" asChild><Link to="/"><ArrowLeft/>Back</Link></Button></div>
-  {!existing&&<section className="link-box" aria-label="Add from a link">
-   <div className="link-box-head"><Link2 size={18}/><div><strong>Add from a link</strong></div></div>
+ return <div className="title-form"><div className="page-heading"><h1>{existing?'Edit title':'Add title'}</h1><div className="title-form-heading-actions">
+   {!existing&&<Button type="button" variant="ghost" size="icon" aria-label={showLinkImport?'Hide link input':'Paste link'} aria-expanded={showLinkImport} aria-controls="form-link-import" title="Paste link" onClick={()=>setShowLinkImport(open=>!open)}><Link2 size={18}/></Button>}
+   <Button variant="ghost" asChild><Link to="/"><ArrowLeft/>Back</Link></Button>
+  </div></div>
+  {!existing&&showLinkImport&&<section id="form-link-import" className="link-box" aria-label="Paste link">
    <div className="link-box-row"><input inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-label="Chapter or series link" placeholder="https://…" value={linkText} onChange={e=>setLinkText(e.target.value)} onPaste={e=>{const text=e.clipboardData.getData('text');if(!text)return;e.preventDefault();fillFromLink(text);}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(linkText.trim())fillFromLink(linkText);}}}/><Button type="button" variant="secondary" onClick={pasteLink}><ClipboardPaste/>Paste</Button><Button type="button" disabled={!linkText.trim()} onClick={()=>fillFromLink(linkText)}>Fill</Button></div>
    <a className="section-note underline" href="/tomeki.user.js">Browser helper</a>
    {linkNote&&<p role="status" className={linkNote.ok?'success-note':'error-note'}>{linkNote.text}</p>}

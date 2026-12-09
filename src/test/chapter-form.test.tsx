@@ -85,8 +85,23 @@ describe('Add and edit title: chapter redesign',()=>{
   expect(icon).toHaveAttribute('href',stored.chapterLinks![0]!.url);
   expect(icon.textContent).not.toContain('https://');
  });
+ it('hides the link importer by default and restores it on demand',()=>{
+  render(<TitleForm/>);
+  expect(screen.queryByText('Add from a link')).not.toBeInTheDocument();
+  expect(screen.queryByRole('region',{name:'Paste link'})).not.toBeInTheDocument();
+  const open=screen.getByRole('button',{name:'Paste link'});
+  expect(open).toHaveAttribute('aria-expanded','false');
+  fireEvent.click(open);
+  expect(screen.getByRole('region',{name:'Paste link'})).toBeInTheDocument();
+  const close=screen.getByRole('button',{name:'Hide link input'});
+  expect(close).toHaveAttribute('aria-expanded','true');
+  fireEvent.click(close);
+  expect(screen.queryByRole('region',{name:'Paste link'})).not.toBeInTheDocument();
+ });
  it('routes multiple pasted links from the main field into Paste links',()=>{
   render(<TitleForm/>);
+  expect(screen.queryByRole('textbox',{name:'Chapter or series link'})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Paste link'}));
   const top=screen.getByRole('textbox',{name:'Chapter or series link'});
   const paste=['Chapter 1 | https://asurascans.com/comics/a/chapter/1','Chapter 2 | https://asurascans.com/comics/a/chapter/2'].join('\n');
   fireEvent.paste(top,{clipboardData:{getData:()=>paste}});
