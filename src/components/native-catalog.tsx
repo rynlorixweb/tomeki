@@ -33,7 +33,7 @@ export function NativeCatalog({saved}:{saved?:ParserTitle}) {
     setLoading(true);setError('');
     const task=manga?catalog.chapters({source:manga.source,manga}).then(x=>{if(active)setChapters(x.items);})
       :site?catalog.titles({source:site.id,query:search,offset}).then(x=>{if(active){setTitles(old=>offset?[...old,...x.items.filter(t=>!old.some(o=>o.id===t.id))]:x.items);setMore(x.items.length>0);}})
-      :catalog.catalog().then(x=>{if(active)setSites(x.items);});
+      :catalog.catalog().then(x=>{if(active)setSites([...x.items].sort((a,b)=>Number(a.broken)-Number(b.broken)||a.name.localeCompare(b.name)));});
     task.catch(()=>{if(active)setError('Source unavailable. Try again.');}).finally(()=>{if(active)setLoading(false);});
     return ()=>{active=false;};
   },[open,site,manga,search,retry,offset]);

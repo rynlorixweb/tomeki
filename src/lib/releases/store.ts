@@ -21,10 +21,17 @@ export async function refreshTracked(
   db: LibraryDB = getDB(),
 ) {
   const found: Release[] = [];
-  const titles = await db.titles.toArray();
+  const [titles, settings, sources] = await Promise.all([
+    db.titles.toArray(),
+    db.settings.get("preferences"),
+    db.sources.toArray(),
+  ]);
+  const hiddenSources = new Set(sources.filter((s) => s.adult).map((s) => s.id));
   let failed = 0,
     checked = 0;
   for (const title of titles) {
+    if (settings?.showMature === false && (title.mature || hiddenSources.has(title.siteId ?? "")))
+      continue;
     const sub = subscription(title);
     if (!sub) continue;
     const now = Date.now(),

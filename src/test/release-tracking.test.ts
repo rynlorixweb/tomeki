@@ -75,6 +75,7 @@ describe("release checks", () => {
     expect((await refreshTracked(async () => [item("new baseline")], true, db)).found).toEqual([]);
   });
   it("rejects incomplete responses and reads stable RSS/Atom IDs", async () => {
+    expect(() => feedItems("<rss/>", title.releaseFeed)).toThrow();
     expect(() => feedItems("<html/>", title.releaseFeed)).toThrow();
     expect(
       feedItems(

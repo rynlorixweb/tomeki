@@ -43,7 +43,11 @@ export function subscription(title: Title): Subscription | undefined {
 export function feedItems(text: string, base: string): Item[] {
   const xml = new DOMParser().parseFromString(text, "application/xml");
   const root = xml.documentElement.localName;
-  if (xml.querySelector("parsererror") || !["rss", "feed", "RDF"].includes(root))
+  if (
+    xml.querySelector("parsererror") ||
+    !["rss", "feed", "RDF"].includes(root) ||
+    (root === "rss" && !xml.querySelector("rss > channel"))
+  )
     throw new Error("Invalid feed");
   const nodes =
     root === "feed"
