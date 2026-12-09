@@ -4,4 +4,12 @@
     <string name="title_activity_main">Tomeki</string>
     <string name="package_name">com.rynlorixweb.tomeki</string>
     <string name="custom_url_scheme">com.rynlorixweb.tomeki</string>
+    <string name="browser_back">Back</string>
+    <string name="browser_forward">Forward</string>
+    <string name="browser_reload">Reload</string>
+    <string name="browser_menu">Browser menu</string>
+    <string name="browser_home">Source home</string>
+    <string name="browser_external">Open in external browser</string>
+    <string name="browser_close">Close browser</string>
+    <string name="browser_unavailable">No external browser available</string>
 </resources>

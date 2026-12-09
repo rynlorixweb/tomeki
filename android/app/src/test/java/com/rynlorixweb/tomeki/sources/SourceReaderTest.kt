@@ -28,6 +28,13 @@ class SourceReaderTest {
             }
         }
     }
+    @Test fun mangaFireAnnouncementFilterUsesExactHosts() {
+        assertTrue(BrowserActivity.isMangaFireHost("mangafire.to"))
+        assertTrue(BrowserActivity.isMangaFireHost("WWW.MANGAFIRE.TO"))
+        assertFalse(BrowserActivity.isMangaFireHost("mangafire.to.example"))
+        assertFalse(BrowserActivity.isMangaFireHost("other.mangafire.to"))
+        assertFalse(BrowserActivity.isMangaFireHost(null))
+    }
     @Test fun adHostBoundariesPreserveImagesAndLogin() {
         assertTrue(BrowserActivity.isAdHost("ads.doubleclick.net"))
         assertFalse(BrowserActivity.isAdHost("doubleclick.net.images.example"))
