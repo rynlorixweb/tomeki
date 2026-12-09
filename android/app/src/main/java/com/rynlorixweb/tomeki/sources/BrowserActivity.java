@@ -29,9 +29,9 @@ import java.util.Scanner;
 
 /** Remote pages run in a WebView without access to the Capacitor bridge. */
 public class BrowserActivity extends ComponentActivity {
-    private static final int CHROME = Color.rgb(35, 37, 48);
-    private static final int ADDRESS = Color.rgb(52, 55, 70);
-    private static final int INK = Color.rgb(246, 244, 252);
+    private static final int CHROME = 0xFF232530;
+    private static final int ADDRESS = 0xFF343746;
+    private static final int INK = 0xFFF6F4FC;
 
     private WebView web;
     private ImageButton forward;
