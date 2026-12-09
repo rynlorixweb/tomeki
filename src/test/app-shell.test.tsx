@@ -63,6 +63,10 @@ describe("catalogue shell", () => {
       within(screen.getByRole("banner")).getByRole("link", { name: "Add title" }),
     ).toHaveAttribute("href", "/add");
     const tabs = within(screen.getByRole("navigation", { name: "Library status" }));
+    expect(tabs.getAllByRole("link").map(link => link.textContent)).toEqual([
+      "Library", "Reading", "Plan to read", "Completed", "On hold", "Dropped",
+    ]);
+    expect(tabs.queryByText(/^[0-9]+$/)).not.toBeInTheDocument();
     expect(tabs.getByRole("link", { name: /^Library/ })).toHaveAttribute("href", "/");
     expect(tabs.getByRole("link", { name: /^Reading/ })).toHaveAttribute("aria-current", "page");
     expect(tabs.getByRole("link", { name: /^Library/ })).not.toHaveAttribute("aria-current");

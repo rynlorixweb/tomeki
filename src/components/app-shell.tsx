@@ -8,10 +8,10 @@ import { useLibrary } from './library-provider';
 import { QuickSearch } from './quick-search';
 import { WebsiteSuggest } from './website-suggest';
 import { websiteSuggestions } from '@/lib/search-rules';
-const nav=[{to:'/',label:'Library',status:''},{to:'/reading',label:'Reading',status:'reading'},{to:'/plan-to-read',label:'Plan to read',status:'plan'},{to:'/completed',label:'Completed',status:'completed'},{to:'/on-hold',label:'On hold',status:'on_hold'},{to:'/dropped',label:'Dropped',status:'dropped'}] as const;
+const nav=[{to:'/',label:'Library'},{to:'/reading',label:'Reading'},{to:'/plan-to-read',label:'Plan to read'},{to:'/completed',label:'Completed'},{to:'/on-hold',label:'On hold'},{to:'/dropped',label:'Dropped'}] as const;
 export function AppShell({children}:{children:ReactNode}) {
  const [menu,setMenu]=useState(false);const location=useLocation();const navigate=useNavigate();
- const {titles,sources,settings,error}=useLibrary();const search=location.search as {q?:string};const [theme,setTheme]=useState<Theme>('dark');useEffect(()=>setTheme(getTheme()),[]);
+ const {sources,settings,error}=useLibrary();const search=location.search as {q?:string};const [theme,setTheme]=useState<Theme>('dark');useEffect(()=>setTheme(getTheme()),[]);
  function toggleTheme(){const next:Theme=theme==='dark'?'light':'dark';applyTheme(next);setTheme(next);}
  const [query,setQuery]=useState('');const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const searchInput=useRef<HTMLInputElement>(null);
@@ -48,7 +48,6 @@ export function AppShell({children}:{children:ReactNode}) {
  },[]);
  useEffect(()=>()=>clearTimeout(timer.current),[]);
  function go(q:string,immediate=false){clearTimeout(timer.current);if(immediate){navigate({to:'/',search:{q},replace:true});return;}timer.current=setTimeout(()=>navigate({to:'/',search:{q},replace:true}),200);}
- const visible=titles.filter(t=>settings.showMature||(!t.mature&&!sources.find(s=>s.id===t.siteId)?.adult));
  return <div className="app-shell">
   <div className="app-top">
   <header className="app-header">
@@ -65,7 +64,7 @@ export function AppShell({children}:{children:ReactNode}) {
     <Button asChild className="header-add"><Link to="/add" aria-current={location.pathname==='/add'?'page':undefined}><Plus/>Add title</Link></Button>
    </div>
   </header>
-  <nav aria-label="Library status" className="status-nav">{nav.map(n=><Link key={n.to} to={n.to} className={location.pathname===n.to?'active':''} aria-current={location.pathname===n.to?'page':undefined}>{n.label}<span className="nav-count">{n.status?visible.filter(t=>t.status===n.status).length:visible.length}</span></Link>)}</nav>
+  <nav aria-label="Library status" className="status-nav">{nav.map(n=><Link key={n.to} to={n.to} className={location.pathname===n.to?'active':''} aria-current={location.pathname===n.to?'page':undefined}>{n.label}</Link>)}</nav>
   </div>
   {error&&<p role="alert" className="error-note">{error}</p>}
   <main className="page-content"><div key={location.pathname} className="page-enter">{children}</div></main>
