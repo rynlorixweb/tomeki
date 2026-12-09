@@ -1,6 +1,7 @@
 package com.rynlorixweb.tomeki.sources;
 
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -11,7 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /** Remote pages run in a WebView without access to the Capacitor bridge. */
-public class BrowserActivity extends Activity {
+public class BrowserActivity extends ComponentActivity {
     private WebView web;
     private TextView host;
     private String stylesheet;
@@ -82,9 +83,14 @@ public class BrowserActivity extends Activity {
                 CookieManager.getInstance().flush();
             }
         });
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (web.canGoBack()) web.goBack();
+                else finish();
+            }
+        });
         if(state == null || web.restoreState(state)==null)web.loadUrl(url.toString());
     }
-    @Override public void onBackPressed() { if(web.canGoBack())web.goBack();else super.onBackPressed(); }
     @Override protected void onSaveInstanceState(Bundle state) { super.onSaveInstanceState(state);web.saveState(state); }
     @Override protected void onDestroy() { if(web!=null)web.destroy();super.onDestroy(); }
 }
