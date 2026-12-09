@@ -44,7 +44,8 @@ export function SettingsPage() {
     if(json!==undefined){
      let value:unknown;
      try{value=JSON.parse(json);}catch{throw new Error('Invalid JSON file.');}
-     const backup=isMoeLibrary(value)?JSON.stringify(convertMoeLibrary(value,sources)):json;
+     // Avoid serializing and parsing large MoeLibrary images again.
+     const backup=isMoeLibrary(value)?convertMoeLibrary(value,sources):value;
      setPreview(parseBackup(backup,titles));
     }else await readOther(bytes,false);
    }

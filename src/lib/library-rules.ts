@@ -13,9 +13,10 @@ export function findDuplicate(title: Title, existing: Title[]) {
  const link = specificUrl(title.url);
  return existing.find(t => !!link && specificUrl(t.url) === link);
 }
-export function parseBackup(text: string, existing: Title[] = []): ImportPreview {
+export function parseBackup(input: unknown, existing: Title[] = []): ImportPreview {
  let value: unknown;
- try { value = JSON.parse(text); } catch { throw new Error('This file is not valid JSON. Your library has not been changed.'); }
+ try { value = typeof input === 'string' ? JSON.parse(input) : input; }
+ catch { throw new Error('This file is not valid JSON. Your library has not been changed.'); }
  if (!record(value) || !['mangashelf','manga-management','tomeki'].includes(String(value['app'])) || value['version'] !== 1 || !Array.isArray(value['titles'])) throw new Error('Unsupported backup. Choose a Tomeki, Manga Management, or MangaShelf version 1 backup.');
  const warnings: string[] = []; const titles: Title[] = []; const rejectedRecords: unknown[]=[]; let rejected = 0;
  const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);

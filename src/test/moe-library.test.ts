@@ -41,6 +41,29 @@ describe('MoeLibrary JSON imports',()=>{
   expect(parsed.backup.titles).toHaveLength(5);
   expect(parsed.backup.imgs['moe:local:1.webp']).toContain('data:image/webp;base64');
  });
+ it('previews a larger MoeLibrary JSON file with hundreds of embedded covers without extra serialization',()=>{
+  const entries=Array.from({length:379},(_,index)=>({
+   id:'moe-'+index,siteId:index%2?'mangafire':'asura',folder:[1,2,3,4,5][index%5],
+   name:'Title '+index,slug:'sample-'+index,img:'local:'+index+'.webp',
+   progress:{chap:2,page:1.5,ts:1795932845146},
+   latest:{chap:4,ts:-62135596800000},
+   tags:[1,2],score:8,
+  }));
+  const imgs=Object.fromEntries(entries.map((entry)=>[entry.img,'UklGdGVzdA==']));
+  const parsed=JSON.parse(JSON.stringify({version:1,entries,imgs}));
+  expect(isMoeLibrary(parsed)).toBe(true);
+  const backup=convertMoeLibrary(parsed,initialSources);
+  const preview=parseBackup(backup);
+  expect(preview.detected).toBe(379);
+  expect(preview.rejected).toBe(0);
+  expect(preview.backup.titles).toHaveLength(379);
+  expect(Object.keys(preview.backup.imgs)).toHaveLength(379);
+  expect(preview.backup.titles[1]?.status).toBe('dropped');
+  expect(preview.backup.titles[4]?.status).toBe('on_hold');
+  expect(preview.backup.titles[0]?.progress?.chap).toBe(2);
+  expect(preview.backup.titles[0]?.coverRef).toBe('moe:local:0.webp');
+  expect(parseBackup(JSON.stringify(backup)).detected).toBe(379);
+ });
  it('keeps stable title IDs across imports and rejects invalid format',()=>{
   const first=convertMoeLibrary(original,initialSources);
   const again=convertMoeLibrary(original,initialSources);
