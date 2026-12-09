@@ -4,7 +4,7 @@ This project was built with [Lovable](https://lovable.dev).
 
 ## Personal library
 
-Tomeki stores your library in IndexedDB on the current browser and device. There is no account, cloud database, scraping, or automatic chapter syncing. Changing browser, browser profile, device, or website origin creates a separate local library. Export backups to move between them.
+Tomeki stores your library in IndexedDB on the current browser and device. Reading progress stays local. You can track individual titles to check supported sources for new chapters or episodes. Changing browser, browser profile, device, or website origin creates a separate local library. Export backups to move between them.
 
 ### Import and restore
 1. Open **Settings → Import backup**, choose Merge or Replace, and select your backup file. Use Merge to keep your current library.
@@ -13,12 +13,12 @@ Tomeki stores your library in IndexedDB on the current browser and device. There
 4. A complete local recovery snapshot is saved before import, title deletion, or reset. Restore or download snapshots in Settings.
 5. **Export library** downloads all records, covers, history, sources, tags, preferences, and additional supported metadata. Keep this file outside browser storage.
 
-Mature covers are hidden initially. Metadata and cover visibility are controlled separately in Settings. The app does not download or host reading content.
+Mature covers are hidden initially. Metadata and cover visibility are controlled separately in Settings. On Android, the native reader loads page images directly from the selected source.
 
 ### Local development
 Use a current Node.js version (22+) and Bun. Run `bun install`, then `bun run dev`. For production, run `bun run build`. Use `npm run preview` to serve the built web Worker and its matching assets locally. The existing TanStack Start/Vite deployment targets the Lovable-supported runtime; production output is not a standalone static HTML folder. Local development does not require Cloud credentials.
 
-Run focused protection tests with `bunx vitest run src/test/library-rules.test.ts`. Browser storage can be cleared by the browser or user; regular exports are essential. Backups are plain JSON and not encrypted. Unknown fields are preserved but not every third-party field has an editor. Chapter links are manually entered, and release dates are user-maintained.
+Run focused protection tests with `bunx vitest run src/test/library-rules.test.ts`. Browser storage can be cleared by the browser or user; regular exports are essential. Backups are plain JSON and not encrypted. Unknown fields are preserved but not every third-party field has an editor. You can maintain chapter links and release dates manually or follow supported sources in **Updates**.
 
 ## Add from a link
 
@@ -28,7 +28,7 @@ To share links straight from your phone, install Tomeki as an app (Chrome on And
 
 ## One-tap add with cover (userscript)
 
-A website cannot read another website, so Tomeki cannot fetch a title or cover from a link by itself. The userscript runs on the manga page in your own browser, where the title and cover are already on screen, and hands them to Tomeki's Add form.
+The optional userscript reads the title and cover from the manga page open in your browser and passes them to Tomeki's Add form.
 
 1. Install a userscript manager: Violentmonkey or Tampermonkey (desktop browsers, Firefox for Android, Kiwi Browser). Brave on Android has no extensions, so use **Paste title** there.
 2. Open `https://tomeki.lovable.app/tomeki.user.js` and confirm the install.
