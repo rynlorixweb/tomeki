@@ -25,6 +25,9 @@ function FormSection({id,title,hint,open,onToggle,children,headingRef}:{headingR
 }
 export function TitleForm({existing,shared,openChapters=false}:{existing?:Title;openChapters?:boolean;shared?:{url?:string;text?:string;title?:string}}) {
  const {titles,sources,tags,settings,draftName,setDraftName}=useLibrary();const navigate=useNavigate();
+ const original=useRef(existing).current;
+ const coverRequest=useRef(0);
+ const [coverBusy,setCoverBusy]=useState(false);
  const [title,setTitle]=useState<Title>(()=>existing?structuredClone(existing):{...emptyTitle(),name:draftName});
  useEffect(()=>{if(!existing)setDraftName('');},[existing,setDraftName]);
  const [image,setImage]=useState<string>();const [tagQuery,setTagQuery]=useState('');const [loadedCatalog,setLoadedCatalog]=useState<string[]>([]);const [revealCover,setRevealCover]=useState(false);
@@ -179,7 +182,13 @@ async function receiveScript(p:ScriptPayload) {
  }
  async function upload(file?:File) {
   if(!file)return;if(!file.type.startsWith('image/')){setError('Choose an image file.');return;}if(file.size>15*1024*1024){setError('Choose a cover smaller than 15 MB.');return;}
-  setError('');const reader=new FileReader();reader.onload=async()=>{if(typeof reader.result!=='string')return;try{setImage(await compressCover(reader.result));}catch{setImage(reader.result);}};reader.onerror=()=>setError('Could not read that image. Try another file.');reader.readAsDataURL(file);
+  setError('');const request=++coverRequest.current;setCoverBusy(true);
+  try {
+   const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file);});
+   const cover=await compressCover(data).catch(()=>data);
+   if(request===coverRequest.current)setImage(cover);
+  }catch{if(request===coverRequest.current)setError('Could not read that image. Try another file.');}
+  finally{if(request===coverRequest.current)setCoverBusy(false);}
  }
  function clipboardImage(data:DataTransfer){return Array.from(data.items).find(item=>item.kind==='file'&&item.type.startsWith('image/'))?.getAsFile()??Array.from(data.files).find(file=>file.type.startsWith('image/'));}
  async function pasteImage(e:ClipboardEvent<HTMLElement>) {const file=clipboardImage(e.clipboardData);if(!file)return;e.preventDefault();await upload(file);}
@@ -194,7 +203,7 @@ async function receiveScript(p:ScriptPayload) {
   } catch {setShowPasteBox(true);setError('Couldn’t paste. Use the image box or choose an image file.');} finally {setReadingClipboard(false);}
  }
  async function submit(e:FormEvent) {
-  e.preventDefault();setError('');
+  e.preventDefault();if(saving||coverBusy)return;setError('');
   if(!title.name.trim()){setError('A title is required.');return;}
   if(title.url&&!safeUrl(title.url)){setError('Use a link starting with https:// or http://.');return;}
   if(!Number.isFinite(title.progress?.chap??0)||(title.progress?.chap??0)<0||(title.latest?.chap??0)<0){setError('Chapter numbers must be zero or greater.');return;}
@@ -202,10 +211,10 @@ async function receiveScript(p:ScriptPayload) {
   setSaving(true);
   try {
    let next={...title,name:title.name.trim(),tags:selectedTags,categories:title.categories.filter(Boolean),altNames:title.altNames.filter(Boolean),updatedAt:Date.now()};
-   if(existing&&existing.progress?.chap!==title.progress?.chap)next=changeProgress({...next,progress:existing.progress},title.progress?.chap??0);
-   if(existing&&existing.status!==next.status)next=changeStatus(next,next.status);
+   if(original&&original.progress?.chap!==title.progress?.chap)next=changeProgress({...next,progress:original.progress},title.progress?.chap??0);
+   if(original&&original.status!==next.status)next=changeStatus(next,next.status);
    if(!existing&&next.status==='completed')next=changeStatus(next,'completed');
-   await saveTitle(next,image);if(existing)offerUndo('Title updated',existing);else toast.success('Title added');navigate({to:'/title/$id',params:{id:next.id}});
+   const before=await saveTitle(next,image,getDB(),original);if(before)offerUndo('Title updated',before);else toast.success('Title added');navigate({to:'/title/$id',params:{id:next.id}});
   }catch(e){setError(String(e));}finally{setSaving(false);}
  }
   function sortLinks(links:Title['chapterLinks']){return sortChapterLinks(links??[]);}
@@ -370,6 +379,6 @@ async function receiveScript(p:ScriptPayload) {
      {savedChapterLinks.slice(0,showAllSavedChapters?undefined:10).map(link=><div className="distribution-row saved-chapter-row" key={link.id}><span className="saved-chapter-name"><LanguageFlag language={link.lang} fallback={title.lang} /> <span>{link.label||`Chapter ${link.chap}`}{link.name&&<small>{link.name}</small>}</span></span>{safeUrl(link.url)?<a href={safeUrl(link.url)} target="_blank" rel="noopener noreferrer" className="saved-chapter-open" aria-label={'Open chapter '+chapterName(link)} title={link.url}><ArrowUpRight size={17}/></a>:<span className="saved-chapter-open" aria-hidden="true"/>}<Button type="button" size="icon" variant="ghost" aria-label={'Edit chapter '+chapterName(link)+' link'} onClick={()=>editLink(link.id)}><Pencil/></Button><Button type="button" size="icon" variant="ghost" aria-label={'Remove chapter '+chapterName(link)+' link'} onClick={()=>{if(editingLinkId===link.id)cancelEditLink();patch({chapterLinks:title.chapterLinks?.filter(l=>l.id!==link.id)});}}><X/></Button></div>)}
     </FormSection>
    </div>
-   <div className="form-actions">{dupes.length>0&&<p role="status" className="duplicate-note"><span>Already in your library:</span> {dupes.map((d,i)=><span key={d.id}>{i>0&&', '}<Link to="/title/$id" params={{id:d.id}} className="underline">{d.name}</Link></span>)}. {existing?'Saving keeps both titles.':'Saving adds another copy.'}</p>}{error&&<p role="alert" className="error-note">{error}</p>}<div className="form-actions-row"><Button variant="ghost" type="button" onClick={()=>navigate({to:'/'})}>Cancel</Button><Button type="submit" disabled={saving}><Save/>{saving?'Saving…':dupes.length>0?'Save anyway':'Save title'}</Button></div></div>
+   <div className="form-actions">{dupes.length>0&&<p role="status" className="duplicate-note"><span>Already in your library:</span> {dupes.map((d,i)=><span key={d.id}>{i>0&&', '}<Link to="/title/$id" params={{id:d.id}} className="underline">{d.name}</Link></span>)}. {existing?'Saving keeps both titles.':'Saving adds another copy.'}</p>}{error&&<p role="alert" className="error-note">{error}</p>}<div className="form-actions-row"><Button variant="ghost" type="button" onClick={()=>navigate({to:'/'})}>Cancel</Button><Button type="submit" disabled={saving||coverBusy}><Save/>{saving?'Saving…':dupes.length>0?'Save anyway':'Save title'}</Button></div></div>
   </form></div>;
 }

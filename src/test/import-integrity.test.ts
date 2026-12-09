@@ -217,3 +217,13 @@ describe("import cover isolation", () => {
     });
   });
 });
+
+it('reuses the same remapped cover across repeated update imports', async () => {
+  const db = await library([title('old', { coverRef:'cover' })], { cover:oldCover });
+  const input = backup([title('other', { coverRef:'cover' })], { cover:newCover });
+  await importLibrary(input, 'update', false, db);
+  const expected = await db.titles.get('other');
+  await importLibrary(input, 'update', false, db);
+  expect((await db.titles.get('other'))?.coverRef).toBe(expected?.coverRef);
+  expect(await db.images.count()).toBe(2);
+});

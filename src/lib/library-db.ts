@@ -74,9 +74,11 @@ export async function initialize(db=getDB()) {
  });
 }
 export async function exportLibrary(db=getDB()): Promise<Backup> {
+ return db.transaction('r',[db.titles,db.sources,db.images,db.settings,db.tags,db.metadata],async()=>{
  const [titles,sources,images,settings,tags,metadata]=await Promise.all([db.titles.toArray(),db.sources.toArray(),db.images.toArray(),db.settings.get('preferences'),db.tags.toArray(),db.metadata.get('backup-extra')]);
  const inUse=new Set(titles.map(title=>title.coverRef).filter((ref):ref is string=>!!ref));
  return {...metadata?.value,app:'tomeki',version:1,exportedAt:new Date().toISOString(),titles,sources,settings:{...settings},tags,imgs:Object.fromEntries(images.filter(image=>inUse.has(image.ref)).map(i=>[i.ref,i.data]))};
+ });
 }
 /** Partial exports load only referenced cover blobs, not every image in IndexedDB. */
 export async function exportLibraryForTypes(selected:readonly string[]|null,db=getDB()):Promise<Backup> {
@@ -132,7 +134,7 @@ function prepareImportCovers(backup:Backup,existingTitles:Title[],existingImages
  const images=Object.entries(backup.imgs).map(([ref,data])=>{
   if((stored.has(ref)||existingRefs.has(ref))&&stored.get(ref)!==data) {
    const originalRef=ref;let suffix=1;
-   while(occupied.has(ref))ref=`${originalRef}:import:${suffix++}`;
+   while(occupied.has(ref) && (ref===originalRef || stored.get(ref)!==data || ref in backup.imgs))ref=`${originalRef}:import:${suffix++}`;
    occupied.add(ref);remapped.set(originalRef,ref);
   }
   return {ref,data};
@@ -167,11 +169,28 @@ export async function importLibrary(backup:Backup,policy:DuplicatePolicy,replace
   return {added:result.added,updated:result.updated,skipped:result.skipped};
  });
 }
-export async function saveTitle(title:Title, image?: string, db=getDB()) {
- await db.transaction('rw',[db.titles,db.images,db.tags],async()=>{
+/** Merge only fields changed in this editor, against the latest committed record. */
+export async function saveTitle(draft:Title, image?:string, db=getDB(), original?:Title) {
+ return db.transaction('rw',[db.titles,db.images,db.tags],async()=>{
+  const current=await db.titles.get(draft.id);
+  const title=structuredClone(draft);
+  if(original) {
+   if(!current) throw new Error('This title was deleted while you were editing.');
+   for(const key of new Set([...Object.keys(current),...Object.keys(original),...Object.keys(title)])) {
+    if(key==='updatedAt')continue;
+    const changed=JSON.stringify(original[key])!==JSON.stringify(draft[key]) || (key==='coverRef' && !!image);
+    if(!changed) {
+     if(key in current)title[key]=current[key];
+     else delete title[key];
+    } else if(JSON.stringify(current[key])!==JSON.stringify(original[key]) && JSON.stringify(current[key])!==JSON.stringify(draft[key])) {
+     throw new Error('This title changed in another window. Reopen the editor to use the latest version.');
+    }
+   }
+  }
   await syncTags([title],db,false);
-  if(image) { title.coverRef=`custom:${title.id}:${Date.now()}`;await db.images.put({ref:title.coverRef,data:image}); }
+  if(image) { title.coverRef=`custom:${title.id}:${crypto.randomUUID()}`;await db.images.put({ref:title.coverRef,data:image}); }
   await db.titles.put(title);
+  return current;
  });
 }
 export async function deleteTitle(id:string,db=getDB()) {
