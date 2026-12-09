@@ -1,16 +1,19 @@
+import type { Check, Release } from './releases/store';
 import Dexie, { type Table } from 'dexie';
-import { initialSources, initialTags, type Backup, type Settings, type Source, type Tag, type Title } from './library-types';
+import { normalizeUrl, initialSources, initialTags, type Backup, type Settings, type Source, type Tag, type Title } from './library-types';
 import { resolveTitles, type DuplicatePolicy } from './library-rules';
 import { alignTagsWithCatalog, normalizeTagList, normalizeTagName, tagMatchKey } from './tag-utils';
 import { selectBackupTypes } from './backup-selection';
 export interface ImageRecord { ref: string; data: string }
 export interface Snapshot { id?: number; label: string; createdAt: number; backup: Backup }
 export class LibraryDB extends Dexie {
+ releaseChecks!: Table<Check,string>; releases!: Table<Release,[string,string,string]>;
  titles!: Table<Title,string>; sources!: Table<Source,string>; tags!: Table<Tag,string>;
  images!: Table<ImageRecord,string>; settings!: Table<Settings,string>; snapshots!: Table<Snapshot,number>; metadata!: Table<{id:string;value:Record<string,unknown>},string>;
  constructor(name='manga-management') { // Keep this IndexedDB name: renaming it would hide every existing local library.
   super(name);
   this.version(1).stores({titles:'id,name,status,type,siteId,updatedAt,*tags,*tagIds',sources:'id,name,url',tags:'id,&name',images:'ref',settings:'id',snapshots:'++id,createdAt',metadata:'id'});
+  this.version(2).stores({releaseChecks:'titleId',releases:'[titleId+source+id],titleId,foundAt'});
  }
 }
 let instance: LibraryDB | undefined;
@@ -61,8 +64,10 @@ export async function initialize(db=getDB()) {
  await db.transaction('rw',db.settings,db.sources,db.tags, async()=>{
   if(!await db.settings.get('preferences')) {
    await db.settings.put({id:'preferences',layout:'grid',density:'comfortable',showMature:true,hideMatureCovers:true});
-   await db.sources.bulkPut(initialSources);
-   await db.tags.bulkPut(initialTags.map((name,i)=>({id:`tag-${i}`,name})));
+   const existingSources=new Set(await db.sources.toCollection().primaryKeys());
+   await db.sources.bulkPut(initialSources.filter(s=>!existingSources.has(s.id)));
+   const tags=await db.tags.toArray();
+   await db.tags.bulkPut(initialTags.map((name,i)=>({id:`tag-${i}`,name})).filter(t=>!tags.some(old=>old.id===t.id||tagMatchKey(old.name)===tagMatchKey(t.name))));
   }
  });
  // Always check stored tag spelling and duplicates. Old import flags cannot hide them.
@@ -83,6 +88,7 @@ export async function exportLibrary(db=getDB()): Promise<Backup> {
 /** Partial exports load only referenced cover blobs, not every image in IndexedDB. */
 export async function exportLibraryForTypes(selected:readonly string[]|null,db=getDB()):Promise<Backup> {
  if(selected===null)return exportLibrary(db);
+ return db.transaction('r',[db.titles,db.sources,db.settings,db.tags,db.images],async()=>{
  const [allTitles,sources,settings,tags]=await Promise.all([
   db.titles.toArray(),db.sources.toArray(),db.settings.get('preferences'),db.tags.toArray(),
  ]);
@@ -96,6 +102,7 @@ export async function exportLibraryForTypes(selected:readonly string[]|null,db=g
   imgs:Object.fromEntries(images.filter((img):img is ImageRecord=>!!img).map(img=>[img.ref,img.data])),
  };
  return selectBackupTypes(draft,selected);
+ });
 }
 /** Keep only the three most recent local recovery backups to limit storage use. */
 export async function snapshot(label:string,db=getDB()) {
@@ -142,14 +149,33 @@ function prepareImportCovers(backup:Backup,existingTitles:Title[],existingImages
  const titles=backup.titles.map(t=>({...t,...(t.coverRef&&remapped.has(t.coverRef)?{coverRef:remapped.get(t.coverRef)}:{})}));
  return {titles,images,remappedRefs:new Set(remapped.values())};
 }
+function prepareImportSources(backup:Backup,stored:Source[]) {
+ const sources=new Map(stored.map(s=>[s.id,s]));
+ const reserved=new Set(backup.sources.map(s=>s.id));
+ const replacements=new Map<string,string>();
+ for(const source of backup.sources) {
+  let id=source.id;
+  const existing=sources.get(id);
+  const url=normalizeUrl(source.url)??source.url;
+  if(existing && (normalizeUrl(existing.url)??existing.url)!==url){
+   let index=1;
+   do { id=`${source.id}:import:${index++}`; }
+   while(reserved.has(id) || (sources.has(id) && (normalizeUrl(sources.get(id)!.url)??sources.get(id)!.url)!==url));
+   replacements.set(source.id,id);
+  }
+  if(!sources.has(id))sources.set(id,{...source,id});
+ }
+ return {...backup,sources:[...sources.values()],titles:backup.titles.map(t=>t.siteId&&replacements.has(t.siteId)?{...t,siteId:replacements.get(t.siteId)!}:t)};
+}
 export async function importLibrary(backup:Backup,policy:DuplicatePolicy,replace=false,db=getDB()) {
- return db.transaction('rw',[db.titles,db.sources,db.images,db.settings,db.tags,db.snapshots,db.metadata],async()=>{
+ return db.transaction('rw',[db.titles,db.sources,db.images,db.settings,db.tags,db.snapshots,db.metadata,db.releaseChecks,db.releases],async()=>{
   await snapshot(replace?'Before replacement':'Before import',db);
   const existing=replace?[]:await db.titles.toArray();
-  const incoming=prepareImportCovers(backup,existing,replace?[]:await db.images.toArray());
+  const mapped=replace?backup:prepareImportSources(backup,await db.sources.toArray());
+  const incoming=prepareImportCovers(mapped,existing,replace?[]:await db.images.toArray());
   const result=resolveTitles(incoming.titles,existing,policy);
   const usedCovers=new Set(result.titles.map(t=>t.coverRef));
-  if(replace){await db.titles.clear();await db.images.clear();await db.sources.clear();await db.tags.clear();}
+  if(replace){await db.releaseChecks.clear();await db.releases.clear();await db.titles.clear();await db.images.clear();await db.sources.clear();await db.tags.clear();}
   for (const tag of backup.tags??[]) {
    const name=normalizeTagName(tag.name);
    if(!name || await db.tags.where('name').equals(name).first())continue;
@@ -159,7 +185,7 @@ export async function importLibrary(backup:Backup,policy:DuplicatePolicy,replace
   await syncTags(result.titles,db);
   await db.titles.bulkPut(result.titles);
   await normalizeStoredTags(db);
-  await db.sources.bulkPut(backup.sources);
+  await db.sources.bulkPut(mapped.sources);
   // Keep original blobs for other titles and Undo; only save remapped collisions that were accepted.
   await db.images.bulkPut(incoming.images.filter(image=>!incoming.remappedRefs.has(image.ref)||usedCovers.has(image.ref)));
   const old=await db.settings.get('preferences');
@@ -194,7 +220,7 @@ export async function saveTitle(draft:Title, image?:string, db=getDB(), original
  });
 }
 export async function deleteTitle(id:string,db=getDB()) {
- await db.transaction('rw',[db.titles,db.images,db.sources,db.tags,db.settings,db.snapshots,db.metadata],async()=>{await snapshot('Before deleting title',db);await db.titles.delete(id);});
+ await db.transaction('rw',[db.titles,db.images,db.sources,db.tags,db.settings,db.snapshots,db.metadata,db.releaseChecks,db.releases],async()=>{await snapshot('Before deleting title',db);await db.titles.delete(id);await db.releaseChecks.delete(id);await db.releases.where('titleId').equals(id).delete();});
 }
 /** Puts previously saved versions of titles back exactly as they were (used by Undo). Covers are kept in the images table, so they come back too. */
 export async function restoreTitles(titles:Title[],db=getDB()) {
@@ -206,7 +232,7 @@ export async function setSourceFocus(id:string,focus:boolean,db=getDB()) {
  await db.sources.update(id,{focus});
 }
 export async function resetLibrary(db=getDB()) {
- await db.transaction('rw',[db.titles,db.images,db.sources,db.tags,db.settings,db.snapshots,db.metadata],async()=>{await snapshot('Before library reset',db);await db.titles.clear();await db.images.clear();});
+ await db.transaction('rw',[db.titles,db.images,db.sources,db.tags,db.settings,db.snapshots,db.metadata,db.releaseChecks,db.releases],async()=>{await snapshot('Before library reset',db);await db.releaseChecks.clear();await db.releases.clear();await db.titles.clear();await db.images.clear();});
 }
 export async function renameTag(id:string,name:string,db=getDB()) {
  const nextName=normalizeTagName(name);
@@ -230,8 +256,8 @@ export async function deleteTagEverywhere(id:string,db=getDB()):Promise<number> 
  const target=await db.tags.get(id);
  if(!target)return 0;
  const key=tagMatchKey(target.name);
- await snapshot('Before deleting tag '+target.name,db);
- return db.transaction('rw',db.tags,db.titles,async()=>{
+ return db.transaction('rw',[db.tags,db.titles,db.images,db.sources,db.settings,db.snapshots,db.metadata],async()=>{
+  await snapshot('Before deleting tag '+target.name,db);
   const ids=(await db.tags.toArray()).filter(tag=>tagMatchKey(tag.name)===key).map(tag=>tag.id);
   await db.tags.bulkDelete(ids);
   const changed=(await db.titles.toArray())

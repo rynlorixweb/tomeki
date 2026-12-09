@@ -7,7 +7,7 @@ const VERSION = 'v1';
 const STATIC = `tomeki-static-${VERSION}`;
 const PAGES = `tomeki-pages-${VERSION}`;
 const PRECACHE = ['/offline.html', '/favicon.png', '/icon-192.png', '/icon-512.png', '/tomeki-mark.png', '/manifest.webmanifest'];
-const WARM_PATHS = ['/', '/reading', '/plan-to-read', '/completed', '/on-hold', '/dropped', '/add', '/statistics', '/settings', '/sources'];
+const WARM_PATHS = ['/', '/reading', '/plan-to-read', '/completed', '/on-hold', '/dropped', '/add', '/statistics', '/settings', '/sources', '/updates'];
 // These pages are never shown offline; they are fetched only to learn which code files the title pages use.
 const WARM_CODE_ONLY = ['/title/warm', '/title/warm/edit'];
 const MAX_STATIC = 300;
@@ -163,4 +163,11 @@ self.addEventListener('message', (event) => {
       for (const client of clients) client.postMessage({ type: 'tomeki:status', pages: keys.length });
     }));
   }
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const path=event.notification.data?.url;
+  if(typeof path==='string' && /^\/title\/[^/]+$/.test(path))
+    event.waitUntil(self.clients.openWindow(new URL(path,self.location.origin).href));
 });

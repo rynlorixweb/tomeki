@@ -19,7 +19,9 @@ import { Route as ReadingRouteImport } from './routes/reading'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SourcesRouteImport } from './routes/sources'
 import { Route as StatisticsRouteImport } from './routes/statistics'
+import { Route as UpdatesRouteImport } from './routes/updates'
 import { Route as ApiGalleryMetaRouteImport } from './routes/api.gallery-meta'
+import { Route as ApiMangaFeedRouteImport } from './routes/api.manga-feed'
 import { Route as TitleIdRouteImport } from './routes/title.$id'
 import { Route as TitleIdEditRouteImport } from './routes/title.$id_.edit'
 
@@ -73,9 +75,19 @@ const StatisticsRoute = StatisticsRouteImport.update({
   path: '/statistics',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UpdatesRoute = UpdatesRouteImport.update({
+  id: '/updates',
+  path: '/updates',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiGalleryMetaRoute = ApiGalleryMetaRouteImport.update({
   id: '/api/gallery-meta',
   path: '/api/gallery-meta',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMangaFeedRoute = ApiMangaFeedRouteImport.update({
+  id: '/api/manga-feed',
+  path: '/api/manga-feed',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TitleIdRoute = TitleIdRouteImport.update({
@@ -100,7 +112,9 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/sources': typeof SourcesRoute
   '/statistics': typeof StatisticsRoute
+  '/updates': typeof UpdatesRoute
   '/api/gallery-meta': typeof ApiGalleryMetaRoute
+  '/api/manga-feed': typeof ApiMangaFeedRoute
   '/title/$id': typeof TitleIdRoute
   '/title/$id/edit': typeof TitleIdEditRoute
 }
@@ -115,7 +129,9 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/sources': typeof SourcesRoute
   '/statistics': typeof StatisticsRoute
+  '/updates': typeof UpdatesRoute
   '/api/gallery-meta': typeof ApiGalleryMetaRoute
+  '/api/manga-feed': typeof ApiMangaFeedRoute
   '/title/$id': typeof TitleIdRoute
   '/title/$id/edit': typeof TitleIdEditRoute
 }
@@ -131,7 +147,9 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/sources': typeof SourcesRoute
   '/statistics': typeof StatisticsRoute
+  '/updates': typeof UpdatesRoute
   '/api/gallery-meta': typeof ApiGalleryMetaRoute
+  '/api/manga-feed': typeof ApiMangaFeedRoute
   '/title/$id': typeof TitleIdRoute
   '/title/$id_/edit': typeof TitleIdEditRoute
 }
@@ -148,7 +166,9 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sources'
     | '/statistics'
+    | '/updates'
     | '/api/gallery-meta'
+    | '/api/manga-feed'
     | '/title/$id'
     | '/title/$id/edit'
   fileRoutesByTo: FileRoutesByTo
@@ -163,7 +183,9 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sources'
     | '/statistics'
+    | '/updates'
     | '/api/gallery-meta'
+    | '/api/manga-feed'
     | '/title/$id'
     | '/title/$id/edit'
   id:
@@ -178,7 +200,9 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sources'
     | '/statistics'
+    | '/updates'
     | '/api/gallery-meta'
+    | '/api/manga-feed'
     | '/title/$id'
     | '/title/$id_/edit'
   fileRoutesById: FileRoutesById
@@ -194,7 +218,9 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SourcesRoute: typeof SourcesRoute
   StatisticsRoute: typeof StatisticsRoute
+  UpdatesRoute: typeof UpdatesRoute
   ApiGalleryMetaRoute: typeof ApiGalleryMetaRoute
+  ApiMangaFeedRoute: typeof ApiMangaFeedRoute
   TitleIdRoute: typeof TitleIdRoute
   TitleIdEditRoute: typeof TitleIdEditRoute
 }
@@ -271,11 +297,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StatisticsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/updates': {
+      id: '/updates'
+      path: '/updates'
+      fullPath: '/updates'
+      preLoaderRoute: typeof UpdatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/gallery-meta': {
       id: '/api/gallery-meta'
       path: '/api/gallery-meta'
       fullPath: '/api/gallery-meta'
       preLoaderRoute: typeof ApiGalleryMetaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/manga-feed': {
+      id: '/api/manga-feed'
+      path: '/api/manga-feed'
+      fullPath: '/api/manga-feed'
+      preLoaderRoute: typeof ApiMangaFeedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/title/$id': {
@@ -306,7 +346,9 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SourcesRoute: SourcesRoute,
   StatisticsRoute: StatisticsRoute,
+  UpdatesRoute: UpdatesRoute,
   ApiGalleryMetaRoute: ApiGalleryMetaRoute,
+  ApiMangaFeedRoute: ApiMangaFeedRoute,
   TitleIdRoute: TitleIdRoute,
   TitleIdEditRoute: TitleIdEditRoute,
 }

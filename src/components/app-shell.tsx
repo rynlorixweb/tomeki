@@ -1,7 +1,7 @@
 import { SourceBrowser } from './source-browser';
 import { browseSource } from '@/lib/android';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import { Menu, Globe, Search, Plus, BarChart3, Settings, ArrowUpRight, X, Library, BookOpen, Sun, Moon } from 'lucide-react';
+import { Menu, Bell, Globe, Search, Plus, BarChart3, Settings, ArrowUpRight, X, Library, BookOpen, Sun, Moon } from 'lucide-react';
 import { applyTheme, getTheme, type Theme } from '@/lib/theme';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -80,7 +80,7 @@ export function AppShell({children}:{children:ReactNode}) {
    <button type="button" onClick={()=>setMenu(true)} aria-label="Open menu"><Menu size={21}/><span>Menu</span></button>
   </nav>
   <Dialog open={menu} onOpenChange={setMenu}><DialogContent><DialogTitle>Tomeki</DialogTitle><DialogDescription className="sr-only">Navigation and appearance</DialogDescription><nav className="menu-links" aria-label="Main menu">
-   {[{to:'/add',label:'Add title',icon:Plus},{to:'/statistics',label:'Statistics',icon:BarChart3},{to:'/sources',label:'Sources',icon:Globe},{to:'/settings',label:'Settings',icon:Settings}] .map(n=><Link key={n.to} to={n.to} aria-current={location.pathname===n.to?'page':undefined} onClick={()=>setMenu(false)}><n.icon size={19}/>{n.label}</Link>)}
+   {[{to:'/add',label:'Add title',icon:Plus},{to:'/statistics',label:'Statistics',icon:BarChart3},{to:'/sources',label:'Sources',icon:Globe},{to:'/updates',label:'Updates',icon:Bell},{to:'/settings',label:'Settings',icon:Settings}] .map(n=><Link key={n.to} to={n.to} aria-current={location.pathname===n.to?'page':undefined} onClick={()=>setMenu(false)}><n.icon size={19}/>{n.label}</Link>)}
    <button type="button" onClick={toggleTheme}>{theme==='dark'?<Sun size={19}/>:<Moon size={19}/>}{theme==='dark'?'Light theme':'Dark theme'}</button>
   </nav></DialogContent></Dialog>
  </div>;

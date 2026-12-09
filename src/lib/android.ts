@@ -31,7 +31,13 @@ export function openExternal(url: string) {
   void nativeFiles.openExternal({ url }).catch(() => toast.error("Could not open the link."));
 }
 
-export function installAndroidNavigation(back: () => void) {
+export function installAndroidNavigation(back: () => void, openTitle?: (id:string)=>void) {
+  function handleUrl(url?:string) {
+    if(!url || !openTitle)return;
+    try {const parsed=new URL(url);if(parsed.protocol==='tomeki:' && parsed.host==='title' && parsed.pathname.length>1)openTitle(decodeURIComponent(parsed.pathname.slice(1)));}catch { /* Ignore other intents. */ }
+  }
+  const links=App.addListener('appUrlOpen',e=>handleUrl(e.url));
+  void App.getLaunchUrl().then(result=>handleUrl(result?.url)).catch(()=>{});
   const listener = App.addListener("backButton", () => {
     if (
       document.querySelector(
@@ -57,6 +63,7 @@ export function installAndroidNavigation(back: () => void) {
   window.addEventListener("click", followExternalLink);
   return () => {
     window.removeEventListener("click", followExternalLink);
+    void links.then(handle=>handle.remove());
     void listener.then((handle) => handle.remove());
   };
 }

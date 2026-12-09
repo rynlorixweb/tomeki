@@ -44,6 +44,12 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
+  useEffect(()=>{
+    const check=()=>{if(document.visibilityState==="visible")void import("@/lib/releases/client").then(m=>m.refreshReleases()).catch(()=>{});};
+    check();const interval=setInterval(check,30*60_000);
+    window.addEventListener("online",check);document.addEventListener("visibilitychange",check);
+    return ()=>{clearInterval(interval);window.removeEventListener("online",check);document.removeEventListener("visibilitychange",check);};
+  },[]);
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
@@ -132,6 +138,12 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  useEffect(()=>{
+    const check=()=>{if(document.visibilityState==="visible")void import("@/lib/releases/client").then(m=>m.refreshReleases()).catch(()=>{});};
+    check();const interval=setInterval(check,30*60_000);
+    window.addEventListener("online",check);document.addEventListener("visibilitychange",check);
+    return ()=>{clearInterval(interval);window.removeEventListener("online",check);document.removeEventListener("visibilitychange",check);};
+  },[]);
   useEffect(() => {
     if (!isAndroidApp()) {
       registerServiceWorker();
@@ -141,7 +153,7 @@ function RootComponent() {
       if (router.history.canGoBack()) router.history.back();
       else if (router.state.location.pathname !== "/") void router.navigate({ to: "/", replace: true });
       else minimizeAndroidApp();
-    });
+    }, id=>void router.navigate({to:"/title/$id",params:{id}}));
   }, [router]);
   useEffect(() => {
     const viewport = window.visualViewport;
