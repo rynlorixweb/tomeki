@@ -16,7 +16,7 @@ Tomeki stores your library in IndexedDB on the current browser and device. There
 Mature covers are hidden initially. Metadata and cover visibility are controlled separately in Settings. The app does not download or host reading content.
 
 ### Local development
-Use a current Node.js version (22+) and Bun. Run `bun install`, then `bun run dev`. For production, run `bun run build`. The existing TanStack Start/Vite deployment targets the Lovable-supported runtime; production output is not a standalone static HTML folder. Local development does not require Cloud credentials.
+Use a current Node.js version (22+) and Bun. Run `bun install`, then `bun run dev`. For production, run `bun run build`. Use `npm run preview` to serve the built web Worker and its matching assets locally. The existing TanStack Start/Vite deployment targets the Lovable-supported runtime; production output is not a standalone static HTML folder. Local development does not require Cloud credentials.
 
 Run focused protection tests with `bunx vitest run src/test/library-rules.test.ts`. Browser storage can be cleared by the browser or user; regular exports are essential. Backups are plain JSON and not encrypted. Unknown fields are preserved but not every third-party field has an editor. Chapter links are manually entered, and release dates are user-maintained.
 
@@ -93,7 +93,7 @@ The Android build bundles `dist/client` and uses the same routes as the website.
 
 Android keeps its library in the app's own IndexedDB. Move an existing browser library through **Settings → Import backup**. Tomeki has no account or login.
 Use the Android file picker to import backups and choose the destination for exports.
-External reading links open in the browser or the associated Android app. The Android shell runs without the web server, so paste gallery details manually there.
+Source links open in an isolated Android browser. Its External action opens the system browser. The Android shell runs without the web server, so paste gallery details manually there.
 Use Back to dismiss a dialog or return to the previous screen.
 
 
@@ -102,3 +102,33 @@ Use Back to dismiss a dialog or return to the previous screen.
 Settings → Backup → Create backup now saves smaller cover images by default and compresses the export to standard **.json.gz** (or normal **.json** when browser gzip support is unavailable). The type checkboxes still work. Choose **Original-size covers** to keep the image pixels unchanged while still compressing the JSON file. Tomeki imports both standard JSON and gzip JSON, and still accepts Mihon/Tachiyomi .tachibk and Kotatsu/Kuroha ZIP backups.
 
 The export only changes the downloaded copy, never the browser's stored covers. Existing covers can be reduced separately using **Shrink covers**. New covers use 360px WebP at quality 0.72; library cover queries now wait until their card is near the viewport, reducing unnecessary IndexedDB image reads and image decoding. Normal backups and local recovery snapshots omit unreferenced image blobs but preserve all currently referenced covers, history, sources, and metadata.
+
+## Browsing and releases
+
+| Capability | Website | Android |
+| --- | --- | --- |
+| Websites and Sources | Compact rows with bundled favicons. Open a sandboxed frame or choose **Open externally** if the site blocks embedding or needs full browser login. | The same rows open a separate WebView with first-party cookies, Back and an external browser action. |
+| Source catalog | Website shortcuts and site searches. | **Sources → Browse Kotatsu** searches bundled parsers by name or language. Select a source, browse or search its titles, then open a chapter or save the title. |
+| Reader and ads | The source controls its framed content. | The native reader requests the parser's ordered page images. The browser filters six ad domains, explicit ad containers and unsolicited new windows. Third-party sign-in flows can use the external browser. |
+| Release sources | MangaDex title URLs in the saved language, MyAnimeList anime URLs via Jikan, and series-specific RSS or Atom feeds that permit browser access. | Also tracks titles saved from the Kotatsu catalog. The Android feed fetcher can access feeds without web CORS support. |
+| Refresh and alerts | **Track updates** on a title. **Menu → Updates** has manual refresh and optional notifications. An open, visible tab checks on return, reconnect and every 30 minutes. Closed-site alerts require a push service. | The same inbox and manual refresh. Enabling release notifications schedules a network-constrained six-hour Android job. Android controls its actual run time. |
+
+The first complete check establishes a baseline. Each later item is keyed by library title, source and provider item ID. Incomplete checks leave the previous baseline and reading progress intact. Both foreground and scheduled checks use the same IndexedDB transaction and a recoverable request lease. Subscription settings travel with the title in backups. Notification permission, the local inbox and check history belong to the installation. A fresh installation takes a new baseline.
+
+The APK bundles **1,256 parser definitions** from Kotatsu commit `4d1e521aef`. The pinned upstream archive flags **374** as broken. Each catalog row carries that flag. Availability also depends on site changes, regional blocks and sign-in. AquaManga and EnThunderScans have automated parser tests for chapter fixtures with and without ads. The userscript is an optional, independent browser integration. The Android catalog requires no extension installation.
+
+The combined Android application is distributed under GPL-3.0. Kuroha informed the catalog and reader workflow. Its extension engine is separate from this implementation.
+
+- [Tomeki Android license](android/LICENSE.md)
+- [Exact Kotatsu parser source and license](https://github.com/KotatsuApp/kotatsu-parsers/tree/4d1e521aef7e4d9f41c65adda5e274509e93807c)
+- [Kuroha reference](https://github.com/xrnix/Kuroha)
+
+To build a debug preview alongside an existing installation, run:
+
+```sh
+npm run android:sync
+cd android
+./gradlew -PtomekiPreview :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+```
+
+The preview uses package `com.rynlorixweb.tomeki.preview` and a separate local library. Export from the existing app, then import the backup into **Tomeki Preview**. The default debug build retains the original package ID and needs the original signing key for an in-place update.
