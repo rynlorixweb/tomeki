@@ -118,11 +118,9 @@ describe("catalogue shell", () => {
     expect(first).toHaveAttribute("aria-selected", "true");
     expect(search).toHaveAttribute("aria-activedescendant", first.id);
     fireEvent.keyDown(search, { key: "Enter" });
-    expect(open).toHaveBeenCalledExactlyOnceWith(
-      "https://mangafire.to/",
-      "_blank",
-      "noopener,noreferrer",
-    );
+    expect(open).not.toHaveBeenCalled();
+    expect(screen.getByTitle("Source website")).toHaveAttribute("src","https://mangafire.to/");
+    fireEvent.keyDown(document.activeElement!,{key:"Escape"});
     expect(search).toHaveAttribute("aria-expanded", "false");
     expect(navigate).not.toHaveBeenCalled();
 

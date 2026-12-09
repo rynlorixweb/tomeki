@@ -1,4 +1,5 @@
-import { openExternal } from '@/lib/android';
+import { SourceBrowser } from './source-browser';
+import { browseSource } from '@/lib/android';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { Menu, Globe, Search, Plus, BarChart3, Settings, ArrowUpRight, X, Library, BookOpen, Sun, Moon } from 'lucide-react';
 import { applyTheme, getTheme, type Theme } from '@/lib/theme';
@@ -14,7 +15,7 @@ export function AppShell({children}:{children:ReactNode}) {
  const [menu,setMenu]=useState(false);const location=useLocation();const navigate=useNavigate();
  const {sources,settings,error}=useLibrary();const search=location.search as {q?:string};const [theme,setTheme]=useState<Theme>('dark');useEffect(()=>setTheme(getTheme()),[]);
  function toggleTheme(){const next:Theme=theme==='dark'?'light':'dark';applyTheme(next);setTheme(next);}
- const [query,setQuery]=useState('');const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ const [query,setQuery]=useState(search.q??'');const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const searchInput=useRef<HTMLInputElement>(null);
  const searchForm=useRef<HTMLFormElement>(null);
  const [suggestOpen,setSuggestOpen]=useState(false);const [activeIndex,setActiveIndex]=useState(-1);
@@ -34,7 +35,7 @@ export function AppShell({children}:{children:ReactNode}) {
    setActiveIndex(i=>e.key==='ArrowDown'?(i+1)%n:(i<=0?n-1:i-1));return;
   }
   if(e.key==='Enter'&&suggestOpen&&activeIndex>=0&&suggestions[activeIndex]){
-   e.preventDefault();openExternal(suggestions[activeIndex].url);setSuggestOpen(false);setActiveIndex(-1);
+   e.preventDefault();clearTimeout(timer.current);browseSource(suggestions[activeIndex].url);setSuggestOpen(false);setActiveIndex(-1);
   }
  }
  // "/" jumps to the search box, unless the person is already typing somewhere or a dialog is open.
@@ -50,14 +51,15 @@ export function AppShell({children}:{children:ReactNode}) {
  useEffect(()=>()=>clearTimeout(timer.current),[]);
  function go(q:string,immediate=false){clearTimeout(timer.current);if(immediate){navigate({to:'/',search:{q},replace:true});return;}timer.current=setTimeout(()=>navigate({to:'/',search:{q},replace:true}),200);}
  return <div className="app-shell">
+  <SourceBrowser/>
   <div className="app-top">
   <header className="app-header">
    <Link to="/" className="brand no-underline" aria-label="Tomeki home"><img src="/tomeki-mark.png" alt="" width={28} height={35} className="brand-mark"/><span>Tomeki</span></Link>
-   <form ref={searchForm} className="search-field" onSubmit={e=>{e.preventDefault();clearTimeout(timer.current);setSuggestOpen(false);navigate({to:'/',search:{q:query}});}}>
+   <form onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setSuggestOpen(false);}} ref={searchForm} className="search-field" onSubmit={e=>{e.preventDefault();clearTimeout(timer.current);setSuggestOpen(false);navigate({to:'/',search:{q:query}});}}>
     <Search size={20}/><input ref={searchInput} role="combobox" aria-expanded={suggestOpen} aria-controls="website-suggest" aria-autocomplete="list" aria-activedescendant={activeId?`website-suggest-${activeId}`:undefined} aria-label="Search library" aria-keyshortcuts="/" placeholder="Search your library" value={query} onFocus={()=>setSuggestOpen(true)} onClick={()=>setSuggestOpen(true)} onChange={e=>{setQuery(e.target.value);setActiveIndex(-1);setSuggestOpen(true);go(e.target.value);}} onKeyDown={searchKeys}/>{!query&&<kbd className="search-kbd" aria-hidden="true">/</kbd>}
     {(query||search.q)&&<Button type="button" variant="ghost" size="icon" aria-label="Clear search" onClick={()=>{setQuery('');go('',true);}}><X/></Button>}
     <QuickSearch/>
-    {suggestOpen&&<WebsiteSuggest id="website-suggest" items={suggestions} query={query} activeId={activeId} onPick={()=>{setSuggestOpen(false);setActiveIndex(-1);}}/>}
+    {suggestOpen&&<WebsiteSuggest id="website-suggest" items={suggestions} query={query} activeId={activeId} onPick={()=>{clearTimeout(timer.current);setSuggestOpen(false);setActiveIndex(-1);}}/>}
    </form>
    <div className="header-actions">
     <Button variant="ghost" size="icon" className="text-brand-accent header-theme" aria-label={theme==='dark'?'Switch to light theme':'Switch to dark theme'} onClick={toggleTheme}>{theme==='dark'?<Sun/>:<Moon/>}</Button>

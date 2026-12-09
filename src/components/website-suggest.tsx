@@ -1,49 +1,31 @@
-import { ArrowUpRight } from 'lucide-react';
-import { SourceLogo } from './source-logo';
+import { useEffect, useRef } from 'react';
 import type { WebsiteSuggestion } from '@/lib/search-rules';
+import { SourceRow, sourceDomain } from './source-row';
 
-interface WebsiteSuggestProps {
-  id: string;
-  items: WebsiteSuggestion[];
-  query: string;
-  activeId: string | undefined;
-  onPick: () => void;
-}
-
-/** The list that drops down under the search bar: your websites to open, or the typed text searched on each one. */
-export function WebsiteSuggest({ id, items, query, activeId, onPick }: WebsiteSuggestProps) {
-  const text = query.trim();
-  return (
-    // Keep focus in the search box while the list is used (pressing a row must not blur it first).
-    <div className={text ? 'suggest-panel is-typing' : 'suggest-panel'} onPointerDown={e => e.preventDefault()}>
-      <div className="suggest-head">{text ? 'Search websites' : 'Websites'}</div>
-      <div id={id} role="listbox" aria-label="Websites">
-        {items.map(item => {
-          const active = item.id === activeId;
-          return (
-            <a
-              key={item.id}
-              id={`${id}-${item.id}`}
-              role="option"
-              aria-label={item.kind === 'search' ? `Search ${item.source.name} for “${text}”${item.externalSearch ? ' via Google' : ''}` : `Open ${item.source.name}`}
-              aria-selected={active}
-              className={active ? 'suggest-row is-active' : 'suggest-row'}
-              href={item.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={onPick}
-            >
-              <SourceLogo id={item.source.id} />
-              <span className="suggest-text">
-                <strong>{item.source.name}</strong>
-                <small>{item.kind === 'search' ? (item.externalSearch ? 'Search via Google' : 'Search site') : item.host}</small>
-              </span>
-              <ArrowUpRight size={18} aria-hidden="true" />
-            </a>
-          );
-        })}
-      </div>
-      {!items.length && <p className="suggest-empty">Enable websites in Sources.</p>}
+interface Props { id:string; items:WebsiteSuggestion[]; query:string; activeId:string|undefined; onPick:()=>void }
+export function WebsiteSuggest({ id, items, query, activeId, onPick }: Props) {
+  const panel=useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    function resize() {
+      const el=panel.current;
+      if(el) el.style.setProperty('--available', Math.max(0,(window.visualViewport?.height ?? innerHeight)+(window.visualViewport?.offsetTop??0)-el.getBoundingClientRect().top-8)+'px');
+    }
+    resize();
+    window.visualViewport?.addEventListener('resize',resize);
+    window.addEventListener('resize',resize);
+    return ()=>{window.visualViewport?.removeEventListener('resize',resize);window.removeEventListener('resize',resize);};
+  }, []);
+  useEffect(()=>{if(activeId)document.getElementById(`${id}-${activeId}`)?.scrollIntoView?.({block:'nearest'});},[id,activeId]);
+  const sources=items.map(item=>item.source);
+  return <div ref={panel} className="suggest-panel" onMouseDown={e=>e.preventDefault()}>
+    <div className="suggest-head">{query.trim()?'Search websites':'Websites'}</div>
+    <div id={id} role="listbox" aria-label="Websites">
+      {items.map(item=><SourceRow key={item.id} id={`${id}-${item.id}`} source={item.source}
+        href={item.url} role="option" tabIndex={-1} aria-selected={item.id===activeId}
+        aria-label={item.kind==='search'?`Search ${item.source.name} for “${query.trim()}”${item.externalSearch?' via Google':''}`:`Open ${item.source.name}`}
+        hint={item.kind==='search'?(item.externalSearch?'via Google':'Search site'):sourceDomain(item.source,sources)}
+        onClick={onPick}/>)}
     </div>
-  );
+    {!items.length&&<p className="suggest-empty">Enable websites in Sources.</p>}
+  </div>;
 }

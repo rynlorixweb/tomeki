@@ -43,11 +43,7 @@ describe('simplified pages',()=>{
   librarySources=initialSources.slice(0,2);
   libraryTitles=[{...emptyTitle(),id:'title-1',name:'Example',siteId:initialSources[0]!.id}];
   render(<SourcesPage/>);
-  expect(screen.getByRole('heading',{name:initialSources[0]!.name})).toBeInTheDocument();
-  expect(screen.queryByRole('heading',{name:initialSources[1]!.name})).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button',{name:'Show 1 other source'}));
-  expect(screen.getByRole('heading',{name:initialSources[1]!.name})).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button',{name:'Hide other sources'}));
-  expect(screen.queryByRole('heading',{name:initialSources[1]!.name})).not.toBeInTheDocument();
+  expect(screen.getAllByRole('link').map(link=>link.getAttribute('aria-label'))).toEqual(librarySources.map(source=>`Open ${source.name}`));
+  expect(screen.queryByText('Show other sources')).not.toBeInTheDocument();
  });
 });

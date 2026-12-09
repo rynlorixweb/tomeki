@@ -9,11 +9,18 @@ const nativeFiles = registerPlugin<{
     name: string;
     mimeType: string;
   }): Promise<{ saved: boolean }>;
+  browse(options: {url:string}):Promise<void>;
   openExternal(options: { url: string }): Promise<void>;
 }>("TomekiAndroid");
 
 export function isAndroidApp() {
   return Capacitor.getPlatform() === "android";
+}
+
+export function browseSource(url: string) {
+  if (!/^https?:\/\//i.test(url)) return;
+  if (isAndroidApp()) void nativeFiles.browse({url}).catch(() => openExternal(url));
+  else window.dispatchEvent(new CustomEvent("tomeki:browse", {detail:url}));
 }
 
 export function openExternal(url: string) {
@@ -44,7 +51,7 @@ export function installAndroidNavigation(back: () => void) {
     const link = event.target.closest<HTMLAnchorElement>("a[href]");
     if (!link || !/^https?:$/.test(link.protocol) || link.origin === location.origin) return;
     event.preventDefault();
-    openExternal(link.href);
+    browseSource(link.href);
   }
 
   window.addEventListener("click", followExternalLink);
