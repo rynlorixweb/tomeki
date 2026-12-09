@@ -9,18 +9,18 @@ import { useInstall, useOffline, turnOffOffline, turnOnOffline } from '@/lib/pwa
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
 import { compressCover } from '@/lib/image-tools';
 import { parseBackup,type ImportPreview,type DuplicatePolicy } from '@/lib/library-rules';
-import { readExternalBackup,sniffBackup } from '@/lib/external-backup';
+import { readExternalBackup,sniffBackup,readGzipJson } from '@/lib/external-backup';
 import { isMoeLibrary, convertMoeLibrary } from '@/lib/moe-library';
 import { types,typeLabel,isTypeVisible } from '@/lib/library-types';
-import { selectBackupTypes } from '@/lib/backup-selection';
+import { compactBackupCovers, backupDownloadBlob, downloadCompactBackup } from '@/lib/compact-backup';
 import { normalizeTagName, tagMatchKey, uniqueCatalogTags } from '@/lib/tag-utils';
-import { getDB,downloadBackup,exportLibrary,importLibrary,resetLibrary,renameTag,normalizeStoredTags,deleteTagEverywhere,optimizeCovers,pruneSnapshots,type Snapshot } from '@/lib/library-db';
+import { getDB,downloadBackup,exportLibraryForTypes,importLibrary,resetLibrary,renameTag,normalizeStoredTags,deleteTagEverywhere,optimizeCovers,pruneSnapshots,type Snapshot } from '@/lib/library-db';
 export function SettingsPage() {
  const {titles,tags,sources,settings,updateSettings}=useLibrary();const {state:installState,install}=useInstall();const offline=useOffline();const hydrated=useHydrated();
  const snapshots=useLiveQuery(()=>hydrated?getDB().snapshots.orderBy('createdAt').reverse().limit(10).toArray():[],[hydrated]);
  const [preview,setPreview]=useState<ImportPreview>();const [policy,setPolicy]=useState<DuplicatePolicy>('skip');const [mode,setMode]=useState('merge');
  const [error,setError]=useState('');const [busy,setBusy]=useState(false);const [parsing,setParsing]=useState(false);
- const [backupOpen,setBackupOpen]=useState(false);const [backupTypes,setBackupTypes]=useState<string[]|null>(null);const [summary,setSummary]=useState('');const [confirm,setConfirm]=useState<'reset'|'replace'|undefined>();
+ const [backupOpen,setBackupOpen]=useState(false);const [backupTypes,setBackupTypes]=useState<string[]|null>(null);const [backupOriginalCovers,setBackupOriginalCovers]=useState(false);const [backupProgress,setBackupProgress]=useState('');const [summary,setSummary]=useState('');const [confirm,setConfirm]=useState<'reset'|'replace'|undefined>();
  const [restore,setRestore]=useState<Snapshot>();const [tagQuery,setTagQuery]=useState('');const [showUnusedTags,setShowUnusedTags]=useState(false);const [newTag,setNewTag]=useState('');const [editTag,setEditTag]=useState<{id:string;name:string}>();const [deletingTag,setDeletingTag]=useState<{id:string;name:string}>();
  const [storage,setStorage]=useState<{usage?:number;quota?:number}>({});
  const [external,setExternal]=useState<{bytes:Uint8Array;label:string;include:boolean;historyOnly:number;library:number;notes:string[]}>();
@@ -37,12 +37,16 @@ export function SettingsPage() {
   if(!file)return;setError('');setSummary('');setExternal(undefined);setParsing(true);
   try{
    const bytes=new Uint8Array(await file.arrayBuffer());const kind=sniffBackup(bytes);
-   if(kind==='json'){
-    const json=new TextDecoder().decode(bytes);
-    let value:unknown;
-    try{value=JSON.parse(json);}catch{throw new Error('Invalid JSON file.');}
-    const backup=isMoeLibrary(value)?JSON.stringify(convertMoeLibrary(value,sources)):json;
-    setPreview(parseBackup(backup,titles));
+   if(kind==='json'||kind==='gzip'){
+    // Gzip JSON is a Tomeki compact backup. Non-JSON gzip remains a Mihon backup.
+    const json=kind==='json'?new TextDecoder().decode(bytes):
+     /\.(?:tachibk|proto\.gz)$/i.test(file.name)?undefined:await readGzipJson(bytes);
+    if(json!==undefined){
+     let value:unknown;
+     try{value=JSON.parse(json);}catch{throw new Error('Invalid JSON file.');}
+     const backup=isMoeLibrary(value)?JSON.stringify(convertMoeLibrary(value,sources)):json;
+     setPreview(parseBackup(backup,titles));
+    }else await readOther(bytes,false);
    }
    else if(kind==='unknown')throw new Error('Unsupported backup file.');
    else await readOther(bytes,false);
@@ -54,14 +58,17 @@ export function SettingsPage() {
  }
  async function exportAll(){
   if(backupTypes!==null&&backupTypes.length===0)return;
-  setBusy(true);
+  setBusy(true);setBackupProgress('Preparing…');
   try{
-   const backup=await exportLibrary();
-   downloadBackup(backupTypes===null?backup:selectBackupTypes(backup,backupTypes));
+   const backup=await exportLibraryForTypes(backupTypes);
+   const ready=backupOriginalCovers?backup:await compactBackupCovers(backup,(done,total)=>setBackupProgress(`Covers ${done}/${total}`));
+   setBackupProgress('Compressing…');
+   const {blob,extension}=await backupDownloadBlob(ready);
+   downloadCompactBackup(blob,extension);
    await updateSettings({lastBackupAt:Date.now()});
    setBackupOpen(false);
    toast.success('Backup saved');
-  }catch(e){setError(String(e));}finally{setBusy(false);}
+  }catch(e){setError(String(e));toast.error(String(e));}finally{setBusy(false);setBackupProgress('');}
  }
  async function optimize(){setBusy(true);setError('');try{const r=await optimizeCovers(compressCover);const mb=(n:number)=>(n*0.75/1024/1024).toFixed(1);const pruned=await pruneSnapshots(1);toast.success(`Covers optimized: ${mb(r.before)} MB → ${mb(r.after)} MB${r.removed?` · ${r.removed} unused covers removed`:''}${pruned?` · ${pruned} old snapshots cleared`:''}`);}catch(e){setError(String(e));}finally{setBusy(false);}}
  async function changeType(type:string,checked:boolean) {
@@ -92,8 +99,8 @@ export function SettingsPage() {
  const shownTags=catalogTags.filter(tag=>tag.name.includes(tagQuery.trim().toLowerCase())&&(showUnusedTags||!!tagQuery.trim()||titles.length===0||(tagUsage.get(tagMatchKey(tag.name))??0)>0));
  return <div className="settings-page"><div className="page-heading"><div><h1>Settings</h1><p className="section-note">Make Tomeki yours.</p></div><ShieldCheck className="text-brand-accent" size={24}/></div>
   <section className="settings-section settings-types"><div><h2>Library types</h2><p>Choose what appears in your library. Hidden titles are not deleted.</p></div><div className="settings-controls w-full"><div className="settings-group" role="group" aria-label="Library types">{types.map(type=><label className="settings-choice" key={type}><span className="settings-choice-copy"><strong>{typeLabel(type)}</strong><small>{type==='manga'?'Japanese comics':type==='manhwa'?'Korean comics':type==='manhua'?'Chinese comics':type==='webtoon'?'Adult Korean webtoons':type==='doujinshi'?'Doujinshi':'Other comics'}</small></span><input type="checkbox" role="switch" aria-label={`Show ${typeLabel(type)} titles`} checked={isTypeVisible(type,settings.visibleTypes)} onChange={e=>{void changeType(type,e.target.checked);}}/></label>)}</div></div></section>
-  <section className="settings-section"><div><h2>Import backup</h2><p>JSON (Tomeki / MoeLibrary), Tachiyomi, Mihon, Kotatsu or Kuroha.</p></div><div className="settings-controls"><div className="flex gap-3"><label className="field-check"><input type="radio" name="mode" checked={mode==='merge'} onChange={()=>setMode('merge')}/>Merge</label><label className="field-check"><input type="radio" name="mode" checked={mode==='replace'} onChange={()=>setMode('replace')}/>Replace library</label></div><label className="field"><span className="flex items-center gap-2"><Upload size={16}/>Choose backup file</span><input aria-label="Choose backup file" type="file" disabled={busy||parsing} accept=".json,.tachibk,.zip,.gz,application/json,application/zip,application/gzip,application/octet-stream" onChange={e=>{read(e.target.files?.[0]);e.target.value='';}}/></label>{summary&&<p role="status" className="success-note">{summary}</p>}{error&&<p role="alert" className="error-note">{error}</p>}</div></section>
-  <section className="settings-section"><div><h2>Backup</h2></div><div className="settings-controls"><Button onClick={()=>{setBackupTypes(null);setBackupOpen(true);}} disabled={busy}><Download/>Create backup</Button><Button variant="secondary" onClick={optimize} disabled={busy}><ImageDown/>{busy?'Optimizing…':'Shrink covers'}</Button><span className="section-note">Shrinking covers also removes older recovery snapshots.</span><span className="section-note">Last backup: {typeof settings.lastBackupAt==='number'?new Date(settings.lastBackupAt).toLocaleString():'never'}</span></div></section>
+  <section className="settings-section"><div><h2>Import backup</h2><p>Tomeki (.json / .json.gz), MoeLibrary, Mihon, Kotatsu.</p></div><div className="settings-controls"><div className="flex gap-3"><label className="field-check"><input type="radio" name="mode" checked={mode==='merge'} onChange={()=>setMode('merge')}/>Merge</label><label className="field-check"><input type="radio" name="mode" checked={mode==='replace'} onChange={()=>setMode('replace')}/>Replace library</label></div><label className="field"><span className="flex items-center gap-2"><Upload size={16}/>Choose backup file</span><input aria-label="Choose backup file" type="file" disabled={busy||parsing} accept=".json,.tachibk,.zip,.gz,application/json,application/zip,application/gzip,application/octet-stream" onChange={e=>{read(e.target.files?.[0]);e.target.value='';}}/></label>{summary&&<p role="status" className="success-note">{summary}</p>}{error&&<p role="alert" className="error-note">{error}</p>}</div></section>
+  <section className="settings-section"><div><h2>Backup</h2></div><div className="settings-controls"><Button onClick={()=>{setBackupTypes(null);setBackupOriginalCovers(false);setBackupProgress('');setBackupOpen(true);}} disabled={busy}><Download/>Create backup</Button><Button variant="secondary" onClick={optimize} disabled={busy}><ImageDown/>{busy?'Optimizing…':'Shrink covers'}</Button><span className="section-note">Shrinking covers also removes older recovery snapshots.</span><span className="section-note">Last backup: {typeof settings.lastBackupAt==='number'?new Date(settings.lastBackupAt).toLocaleString():'never'}</span></div></section>
   <section className="settings-section"><div><h2>Content</h2></div><div className="settings-controls"><label className="toggle"><input type="checkbox" checked={settings.showMature} onChange={e=>updateSettings({showMature:e.target.checked})}/>Show mature titles</label><label className="toggle"><input type="checkbox" checked={settings.hideMatureCovers} onChange={e=>updateSettings({hideMatureCovers:e.target.checked})}/>Hide mature covers</label></div></section>
   <section className="settings-section"><div><h2>Display</h2></div><div className="settings-controls"><label className="field">Default view<select value={settings.layout} onChange={e=>updateSettings({layout:e.target.value as 'grid'|'list'})}><option value="grid">Grid</option><option value="list">List</option></select></label></div></section>
   <section className="settings-section"><div><h2>Install & offline</h2><p>Add Tomeki to your home screen for quick access.</p></div><div className="settings-controls">
@@ -115,7 +122,9 @@ export function SettingsPage() {
       <label className="field-check backup-type-all"><input type="checkbox" checked={backupTypes===null} onChange={e=>setBackupTypes(e.target.checked?null:[])}/>All</label>
       {types.map(type=><label className="field-check" key={type}><input type="checkbox" checked={backupTypes===null||backupTypes.includes(type)} onChange={e=>{const checked=e.target.checked;setBackupTypes(current=>{const chosen=current??types;return checked?[...new Set([...chosen,type])]:chosen.filter(t=>t!==type);});}}/>{typeLabel(type)}</label>)}
     </div>
-    <div className="flex justify-end gap-2"><Button variant="ghost" disabled={busy} onClick={()=>setBackupOpen(false)}>Cancel</Button><Button disabled={busy||(backupTypes!==null&&backupTypes.length===0)} onClick={exportAll}><Download/>Download</Button></div>
+    <label className="field-check"><input type="checkbox" checked={backupOriginalCovers} disabled={busy} onChange={e=>setBackupOriginalCovers(e.target.checked)}/>Original-size covers</label>
+    {backupProgress&&<p role="status" className="section-note">{backupProgress}</p>}
+    <div className="flex justify-end gap-2"><Button variant="ghost" disabled={busy} onClick={()=>setBackupOpen(false)}>Cancel</Button><Button disabled={busy||(backupTypes!==null&&backupTypes.length===0)} onClick={exportAll}><Download/>{busy?'Saving…':'Download'}</Button></div>
   </DialogContent></Dialog>
   <Dialog open={!!preview} onOpenChange={open=>{if(!open&&!busy&&!parsing)setPreview(undefined);}}><DialogContent><DialogTitle>Import preview</DialogTitle><DialogDescription>{external?`From ${external.label}.`:'Choose how to handle existing titles.'}</DialogDescription>{error&&<p role="alert" className="error-note">{error}</p>}<div className="import-counts"><div><strong>{preview?.detected}</strong><span>Titles found</span></div><div><strong>{preview?.backup.sources.length}</strong><span>Sources</span></div><div><strong>{preview&&(external?preview.backup.titles.filter(t=>t.coverUrl).length:Object.keys(preview.backup.imgs).length)}</strong><span>{external?'Cover links':'Covers'}</span></div></div>{external&&<div className="grid gap-2"><p className="section-note">Includes reading progress. Covers load from the original sites.</p>{external.historyOnly>0&&<label className="toggle"><input type="checkbox" checked={external.include} disabled={busy||parsing} onChange={e=>{const on=e.target.checked;readOther(external.bytes,on).catch(err=>setError(err instanceof Error?err.message:String(err)));}}/>Include {external.historyOnly} unsaved {external.historyOnly===1?'title':'titles'}</label>}{external.notes.length>0&&<details><summary>Import notes</summary>{external.notes.map((n,i)=><p key={i} className="section-note">{n}</p>)}</details>}</div>}<p className="section-note">{preview?.duplicates} duplicates{preview&&preview.rejected>0&&` · ${preview.rejected} titles excluded`}</p><label className="field">Duplicates<select value={policy} onChange={e=>setPolicy(e.target.value as DuplicatePolicy)}><option value="skip">Skip duplicates</option><option value="update">Update matching entries</option><option value="separate">Import as separate entries</option></select></label>{preview&&preview.warnings.length>0&&<details><summary>{preview.warnings.length} warnings</summary><ul className="section-note max-h-40 overflow-y-auto">{preview.warnings.map((w,i)=><li key={i}>{w}</li>)}</ul></details>}<div className="flex justify-end gap-3"><Button variant="ghost" disabled={busy||parsing} onClick={()=>setPreview(undefined)}><X/>Cancel</Button><Button disabled={busy||parsing||!!external&&!preview?.backup.titles.length} onClick={()=>mode==='replace'?setConfirm('replace'):commit()}><Upload/>{parsing?'Reading…':busy?'Importing…':'Import backup'}</Button></div></DialogContent></Dialog>
   <Dialog open={!!confirm} onOpenChange={open=>!open&&setConfirm(undefined)}><DialogContent><DialogTitle>{confirm==='replace'?'Replace your library?':'Reset your library?'}</DialogTitle><DialogDescription>{titles.length} titles will be removed. A recovery snapshot is saved first.</DialogDescription><div className="flex justify-end gap-3"><Button variant="ghost" onClick={()=>setConfirm(undefined)}>Cancel</Button><Button variant="destructive" disabled={busy} onClick={async()=>{if(confirm==='replace')await commit(true);else{setBusy(true);try{await resetLibrary();setConfirm(undefined);toast.success('Library reset; recovery snapshot saved');}catch(e){setError(String(e));}finally{setBusy(false);}}}}>{confirm==='replace'?'Replace library':'Reset library'}</Button></div></DialogContent></Dialog>

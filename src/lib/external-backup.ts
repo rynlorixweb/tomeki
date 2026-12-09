@@ -52,6 +52,14 @@ async function inflate(data: Uint8Array, format: 'gzip' | 'deflate-raw'): Promis
   }
 }
 
+/** Detect Tomeki's compressed JSON backups without confusing Mihon protobuf .tachibk files. */
+export async function readGzipJson(bytes:Uint8Array):Promise<string|undefined> {
+ if(sniffBackup(bytes)!=='gzip')return undefined;
+ const decoded=await inflate(bytes,'gzip');
+ if(sniffBackup(decoded)!=='json')return undefined;
+ if(decoded.byteLength>300*1024*1024)throw new Error('Compressed backup is too large.');
+ return new TextDecoder().decode(decoded);
+}
 /** Reads the named files out of a ZIP (stored or deflated). Only entries `wanted` returns true for are opened. */
 async function unzip(bytes: Uint8Array, wanted: (name: string) => boolean = () => true): Promise<Map<string, Uint8Array>> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

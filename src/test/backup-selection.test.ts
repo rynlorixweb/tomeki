@@ -1,5 +1,7 @@
+import 'fake-indexeddb/auto';
 import { describe,it,expect } from 'vitest';
 import { selectBackupTypes } from '@/lib/backup-selection';
+import { exportLibrary, exportLibraryForTypes, LibraryDB } from '@/lib/library-db';
 import { emptyTitle, type Backup, type Title } from '@/lib/library-types';
 import { parseBackup } from '@/lib/library-rules';
 
@@ -34,6 +36,26 @@ describe('selective library backups',()=>{
   expect(parseBackup(JSON.stringify(selected)).backup.titles).toHaveLength(2);
   expect(base.titles).toHaveLength(3);
   expect(Object.keys(base.imgs)).toHaveLength(3);
+ });
+ it('reads only selected covers from the database and omits unused images',async()=>{
+  const db=new LibraryDB('selective-backup-'+crypto.randomUUID());
+  try{
+   await db.titles.bulkPut(base.titles);
+   await db.sources.bulkPut(base.sources);
+   await db.tags.bulkPut(base.tags??[]);
+   await db.images.bulkPut([
+    ...Object.entries(base.imgs).map(([ref,data])=>({ref,data})),
+    {ref:'unused-old-cover',data:'data:image/png;base64,Zg=='},
+   ]);
+   const partial=await exportLibraryForTypes(['manga','manhua'],db);
+   expect(partial.titles).toHaveLength(2);
+   expect(Object.keys(partial.imgs).sort()).toEqual(['cover-manga','cover-manhua']);
+   expect(partial.sources.map(source=>source.id).sort()).toEqual(['asura','mangafire']);
+   expect(partial.tags?.map(tag=>tag.name)).toEqual(['action','fantasy']);
+   const all=await exportLibrary(db);
+   expect(Object.keys(all.imgs).sort()).toEqual(['cover-adult','cover-manga','cover-manhua']);
+   expect((await db.images.toArray())).toHaveLength(4); // An export never deletes the original data.
+  }finally{await db.delete();}
  });
  it('recognizes Adult Manhwa by its stable webtoon type',()=>{
   expect(selectBackupTypes(base,['webtoon']).titles.map(t=>t.id)).toEqual(['adult']);

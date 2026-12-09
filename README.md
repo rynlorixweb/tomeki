@@ -64,3 +64,9 @@ Existing libraries keep working after the rename: the IndexedDB database is stil
 - Tailwind CSS
 - Dexie (IndexedDB) for on-device storage
 - Built and hosted with [Lovable](https://lovable.dev); pushes to the connected branch sync back to the Lovable editor
+
+## Compact backups and cover performance
+
+Settings → Backup → Create backup now saves smaller cover images by default and compresses the export to standard **.json.gz** (or normal **.json** when browser gzip support is unavailable). The type checkboxes still work. Choose **Original-size covers** to keep the image pixels unchanged while still compressing the JSON file. Tomeki imports both standard JSON and gzip JSON, and still accepts Mihon/Tachiyomi .tachibk and Kotatsu/Kuroha ZIP backups.
+
+The export only changes the downloaded copy, never the browser's stored covers. Existing covers can be reduced separately using **Shrink covers**. New covers use 360px WebP at quality 0.72; library cover queries now wait until their card is near the viewport, reducing unnecessary IndexedDB image reads and image decoding. Normal backups and local recovery snapshots omit unreferenced image blobs but preserve all currently referenced covers, history, sources, and metadata.

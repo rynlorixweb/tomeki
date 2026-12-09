@@ -2,6 +2,7 @@ import Dexie, { type Table } from 'dexie';
 import { initialSources, initialTags, type Backup, type Settings, type Source, type Tag, type Title } from './library-types';
 import { resolveTitles, type DuplicatePolicy } from './library-rules';
 import { alignTagsWithCatalog, normalizeTagList, normalizeTagName, tagMatchKey } from './tag-utils';
+import { selectBackupTypes } from './backup-selection';
 export interface ImageRecord { ref: string; data: string }
 export interface Snapshot { id?: number; label: string; createdAt: number; backup: Backup }
 export class LibraryDB extends Dexie {
@@ -74,7 +75,25 @@ export async function initialize(db=getDB()) {
 }
 export async function exportLibrary(db=getDB()): Promise<Backup> {
  const [titles,sources,images,settings,tags,metadata]=await Promise.all([db.titles.toArray(),db.sources.toArray(),db.images.toArray(),db.settings.get('preferences'),db.tags.toArray(),db.metadata.get('backup-extra')]);
- return {...metadata?.value,app:'tomeki',version:1,exportedAt:new Date().toISOString(),titles,sources,settings:{...settings},tags,imgs:Object.fromEntries(images.map(i=>[i.ref,i.data]))};
+ const inUse=new Set(titles.map(title=>title.coverRef).filter((ref):ref is string=>!!ref));
+ return {...metadata?.value,app:'tomeki',version:1,exportedAt:new Date().toISOString(),titles,sources,settings:{...settings},tags,imgs:Object.fromEntries(images.filter(image=>inUse.has(image.ref)).map(i=>[i.ref,i.data]))};
+}
+/** Partial exports load only referenced cover blobs, not every image in IndexedDB. */
+export async function exportLibraryForTypes(selected:readonly string[]|null,db=getDB()):Promise<Backup> {
+ if(selected===null)return exportLibrary(db);
+ const [allTitles,sources,settings,tags]=await Promise.all([
+  db.titles.toArray(),db.sources.toArray(),db.settings.get('preferences'),db.tags.toArray(),
+ ]);
+ const allowed=new Set(selected);
+ const titles=allTitles.filter(title=>allowed.has(title.type));
+ const refs=[...new Set(titles.map(t=>t.coverRef).filter((ref):ref is string=>!!ref))];
+ const images=await db.images.bulkGet(refs);
+ const draft:Backup={
+  app:'tomeki',version:1,exportedAt:new Date().toISOString(),titles,sources,
+  settings:{...settings},tags,
+  imgs:Object.fromEntries(images.filter((img):img is ImageRecord=>!!img).map(img=>[img.ref,img.data])),
+ };
+ return selectBackupTypes(draft,selected);
 }
 /** Keep only the three most recent local recovery backups to limit storage use. */
 export async function snapshot(label:string,db=getDB()) {
