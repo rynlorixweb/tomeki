@@ -1,10 +1,13 @@
+import { sourceDomain } from '@/lib/search-rules';
+import { NativeCatalog } from './native-catalog';
+import { isAndroidApp } from '@/lib/android';
 import { useState } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLibrary } from './library-provider';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
-import { SourceRow, sourceDomain } from './source-row';
+import { SourceRow } from './source-row';
 import { safeUrl,type Source } from '@/lib/library-types';
 import { getDB } from '@/lib/library-db';
 export function SourcesPage() {
@@ -12,7 +15,7 @@ export function SourcesPage() {
  const linkedIds=new Set(titles.map(t=>t.siteId));
  const shownSources=[...sources].sort((a,b)=>Number(linkedIds.has(b.id))-Number(linkedIds.has(a.id)) || a.name.localeCompare(b.name));
  async function save(){if(!editing)return;if(!editing.name.trim()||!safeUrl(editing.url)){setError('Enter a source name and valid http(s) URL.');return;}if(sources.some(s=>s.id!==editing.id&&(safeUrl(s.url)===safeUrl(editing.url)||s.name.toLowerCase()===editing.name.toLowerCase()))){setError('This source already exists.');return;}try{await getDB().sources.put({...editing,name:editing.name.trim()});setEditing(undefined);toast.success('Source saved');}catch(e){setError(String(e));}}
- return <><div className="page-heading"><div><h1>Sources</h1></div><Button onClick={()=>{setError('');setEditing({id:crypto.randomUUID(),name:'',url:'',category:'Custom',enabled:true,adult:false,builtin:false});}}><Plus/>Add source</Button></div>{sources.some(s=>s.focus===true)&&<p className="section-note" role="status">Library filter: {sources.filter(s=>s.focus===true).map(s=>s.name).join(', ')}.</p>}<div className="managed-sources">{shownSources.map(s=><div className="managed-source" key={s.id}>
+ return <><div className="page-heading"><div><h1>Sources</h1></div><Button onClick={()=>{setError('');setEditing({id:crypto.randomUUID(),name:'',url:'',category:'Custom',enabled:true,adult:false,builtin:false});}}><Plus/>Add source</Button></div>{sources.some(s=>s.focus===true)&&<p className="section-note" role="status">Library filter: {sources.filter(s=>s.focus===true).map(s=>s.name).join(', ')}.</p>}{isAndroidApp()&&<NativeCatalog/>}<div className="managed-sources">{shownSources.map(s=><div className="managed-source" key={s.id}>
     <SourceRow source={s} href={safeUrl(s.url)} hint={sourceDomain(s,sources)} aria-label={`Open ${s.name}`}/>
     <Button variant="ghost" size="icon" aria-label={`Edit ${s.name}`} onClick={()=>{setEditing({...s});setError('');}}><Pencil/></Button>
   </div>)}</div>

@@ -64,6 +64,16 @@ public class TomekiAndroidPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void browse(PluginCall call) {
+        Uri url = Uri.parse(call.getString("url",""));
+        if (url.getHost() == null || !("https".equals(url.getScheme()) || "http".equals(url.getScheme()))) {
+            call.reject("Invalid website."); return;
+        }
+        getActivity().startActivity(new Intent(getActivity(),com.rynlorixweb.tomeki.sources.BrowserActivity.class).setData(url));
+        call.resolve();
+    }
+
+    @PluginMethod
     public void openExternal(PluginCall call) {
         Uri uri = Uri.parse(call.getString("url", ""));
         if ((!"https".equals(uri.getScheme()) && !"http".equals(uri.getScheme())) || uri.getHost() == null) {

@@ -1,6 +1,7 @@
+import { sourceDomain } from '@/lib/search-rules';
 import { useEffect, useRef } from 'react';
 import type { WebsiteSuggestion } from '@/lib/search-rules';
-import { SourceRow, sourceDomain } from './source-row';
+import { SourceRow } from './source-row';
 
 interface Props { id:string; items:WebsiteSuggestion[]; query:string; activeId:string|undefined; onPick:()=>void }
 export function WebsiteSuggest({ id, items, query, activeId, onPick }: Props) {

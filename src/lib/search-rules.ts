@@ -63,3 +63,8 @@ export function websiteSuggestions(sources: Source[], showMature: boolean, query
  });
  return [...matches, ...searches];
 }
+
+export function sourceDomain(source: Source, all: Source[]) {
+  if (!all.some(s => s.id !== source.id && s.name.trim().toLowerCase() === source.name.trim().toLowerCase())) return;
+  try { return new URL(source.url).host; } catch { return; }
+}

@@ -18,7 +18,3 @@ export function SourceRow({ source, hint, href, onClick, ...props }: Props) {
     <ArrowUpRight size={15} aria-hidden="true" />
   </a>;
 }
-export function sourceDomain(source: Source, all: Source[]) {
-  if (!all.some(s => s.id !== source.id && s.name.trim().toLowerCase() === source.name.trim().toLowerCase())) return;
-  try { return new URL(source.url).host; } catch { return; }
-}
