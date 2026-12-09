@@ -877,4 +877,37 @@ a.chapter-title:hover .chapter-label { color:var(--brand-accent); }
 .catalog-list button { min-height:44px; text-align:left; border-bottom:1px solid var(--border); padding:6px; overflow-wrap:anywhere; }
 .catalog-list small { color:var(--muted-foreground); }
 .catalog-search { display:flex; gap:6px; }
-.catalog-search input { min-width:0; flex:1; }
+.catalog-search input {
+  min-width:0; flex:1; min-height:44px; font-size:16px; padding:8px 10px;
+  border:1px solid var(--border); border-radius:6px; background:var(--background); color:var(--foreground);
+}
+.catalog-search button { min-height:44px; }
+
+.sources-page { display:grid; gap:16px; }
+.sources-page .page-heading { margin:0; }
+.source-page-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.source-page-actions > * { min-height:44px; }
+.sources-page .managed-sources { padding:0 8px; }
+.sources-page .managed-source { min-height:54px; padding-block:3px; }
+.sources-page .managed-source button { flex:none; }
+.sources-page .managed-source .source-row { padding:6px 8px; }
+.app-shell {
+  padding-left:max(var(--pad), env(safe-area-inset-left, 0px));
+  padding-right:max(var(--pad), env(safe-area-inset-right, 0px));
+}
+.catalog-list a {
+  display:flex; align-items:center; min-height:44px; padding:6px;
+  border-bottom:1px solid var(--border); overflow-wrap:anywhere;
+}
+.catalog-list :is(a,button):focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
+.discovered-summary { display:flex; align-items:center; gap:14px; overflow-wrap:anywhere; }
+.discovered-cover { width:76px; height:106px; flex:none; border-radius:8px; overflow:hidden; background:var(--accent); }
+.discovered-cover img { width:100%; height:100%; object-fit:cover; }
+.discovered-cover .cover-hidden { font-size:10px; }
+.title-action-bar {
+  display:flex; flex-wrap:wrap; gap:4px; align-items:center; width:fit-content; max-width:100%;
+  padding:4px; border:1px solid var(--border); border-radius:16px; background:var(--card);
+}
+.title-action-bar > * { min-height:44px; border-radius:12px; max-width:100%; }
+.title-action-bar .in-library { display:flex; gap:8px; align-items:center; padding:0 12px; color:var(--muted-foreground); }
+.detail-redesign .title-action-bar { margin:12px 0; }
