@@ -132,8 +132,8 @@ npm run android:sync
 cd android
 ./gradlew :app:assembleRelease :app:testDebugUnitTest :app:lintRelease
 apksigner sign --ks "$TOMEKI_KEYSTORE" --ks-key-alias "$TOMEKI_KEY_ALIAS" \
-  --out 'Tomeki V10.12.1.apk' app/build/outputs/apk/release/app-release-unsigned.apk
-apksigner verify --verbose 'Tomeki V10.12.1.apk'
+  --out 'Tomeki V10.12.2.apk' app/build/outputs/apk/release/app-release-unsigned.apk
+apksigner verify --verbose 'Tomeki V10.12.2.apk'
 ```
 
 Tomeki V10.12 uses package `com.rynlorixweb.tomeki.preview` to upgrade the recent Android builds in place and keep their library. To migrate from the older `com.rynlorixweb.tomeki` package, export its library and import the backup into V10.12.

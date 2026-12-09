@@ -5,14 +5,19 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.widget.TooltipCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.ContextThemeWrapper;
 import android.view.Gravity;
@@ -29,6 +34,7 @@ import java.util.Scanner;
 
 /** Remote pages run in a WebView without access to the Capacitor bridge. */
 public class BrowserActivity extends ComponentActivity {
+    private static final String ADGUARD_DNS_HOST = "dns.adguard-dns.com";
     private static final int CHROME = 0xFF232530;
     private static final int ADDRESS = 0xFF343746;
     private static final int INK = 0xFFF6F4FC;
@@ -142,6 +148,10 @@ public class BrowserActivity extends ComponentActivity {
         host.setSingleLine(true);
         host.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         host.setPadding(dp(8), 0, 0, 0);
+        host.setOnLongClickListener(view -> {
+            copyCurrentLink();
+            return true;
+        });
         address.addView(host, new LinearLayout.LayoutParams(0, -1, 1));
         address.addView(icon(R.drawable.ic_browser_reload, R.string.browser_reload, view -> web.reload()));
         bar.addView(address, new LinearLayout.LayoutParams(0, dp(48), 1));
@@ -177,6 +187,16 @@ public class BrowserActivity extends ComponentActivity {
 
     private void showMenu(View anchor) {
         PopupMenu menu = new PopupMenu(new ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault), anchor, Gravity.END);
+        menu.getMenu().add(R.string.browser_copy_link).setOnMenuItemClickListener(item -> {
+            copyCurrentLink();
+            return true;
+        });
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            menu.getMenu().add(R.string.browser_adguard_dns).setOnMenuItemClickListener(item -> {
+                showAdGuardDns();
+                return true;
+            });
+        }
         menu.getMenu().add(R.string.browser_external).setOnMenuItemClickListener(item -> {
             openExternally();
             return true;
@@ -188,8 +208,44 @@ public class BrowserActivity extends ComponentActivity {
         menu.show();
     }
 
+    private Uri currentPage() {
+        String address = web.getUrl();
+        return address == null ? startUrl : Uri.parse(address);
+    }
+
+    private void copyCurrentLink() {
+        Uri current = currentPage();
+        if (webUrl(current)) {
+            copyText(R.string.browser_copy_link, current.toString(), R.string.browser_link_copied);
+        }
+    }
+
+    private void copyText(int label, String value, int confirmation) {
+        ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+        clipboard.setPrimaryClip(ClipData.newPlainText(getString(label), value));
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(this, confirmation, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void showAdGuardDns() {
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(R.string.browser_adguard_dns)
+            .setMessage(getString(R.string.browser_adguard_dns_instructions, ADGUARD_DNS_HOST))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.browser_copy_dns_and_open, (dialog, which) -> {
+                copyText(R.string.browser_adguard_dns, ADGUARD_DNS_HOST, R.string.browser_dns_copied);
+                try {
+                    startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS));
+                } catch (ActivityNotFoundException e) {
+                    Toast.makeText(this, R.string.browser_open_dns_manually, Toast.LENGTH_LONG).show();
+                }
+            })
+            .show();
+    }
+
     private void openExternally() {
-        Uri current = web.getUrl() == null ? startUrl : Uri.parse(web.getUrl());
+        Uri current = currentPage();
         if (!webUrl(current)) return;
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, current));
