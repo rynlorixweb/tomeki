@@ -36,11 +36,11 @@ describe('Add and edit title: chapter redesign',()=>{
   fireEvent.click(screen.getByRole('button',{name:'Chapters'}));
   expect(screen.getByRole('group',{name:'Chapter entry method'})).toBeInTheDocument();
   fireEvent.change(screen.getByRole('spinbutton',{name:'Last chapter'}),{target:{value:'30'}});
-  expect(screen.getByText('30 new chapters')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button',{name:'Add 30 chapters'}));
-  expect(screen.getByText('Saved chapters · 30')).toBeInTheDocument();
-  expect(screen.getByRole('button',{name:'Show all 30'})).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button',{name:'Show all 30'}));
+  expect(screen.getByText('30 to add')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Add 30'}));
+  expect(screen.getByText('30 saved')).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Show all'})).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Show all'}));
   expect(screen.getByText('Chapter 30')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button',{name:'Save title'}));
   await waitFor(()=>expect(saveTitle).toHaveBeenCalledTimes(1));
@@ -59,7 +59,7 @@ describe('Add and edit title: chapter redesign',()=>{
   render(<TitleForm existing={gallery}/>);
   expect(screen.queryByRole('group',{name:'Chapter entry method'})).not.toBeInTheDocument();
   expect(screen.getByRole('textbox',{name:'Chapter'})).toBeInTheDocument();
-  expect(screen.getByText(/each gallery has its own title and cover/)).toBeInTheDocument();
+  expect(screen.queryByText(/each gallery has its own title and cover/)).not.toBeInTheDocument();
  });
  it('lets an edited saved chapter switch from Range to Single instead of overwriting it',()=>{
   render(<TitleForm existing={existing({chapterLinks:[{
@@ -70,13 +70,28 @@ describe('Add and edit title: chapter redesign',()=>{
   expect(screen.getByRole('textbox',{name:'Chapter'})).toHaveValue('7');
   expect(screen.getByRole('button',{name:'Update chapter'})).toBeInTheDocument();
  });
+ it('keeps the mobile range compact and hides verbose link details',()=>{
+  const stored=existing({chapterLinks:[{id:'old-19',chap:19,url:'https://example.com/reader/chapter/19?someLongParameter=abcdef',read:true}],latest:{chap:145,ts:0}});
+  render(<TitleForm existing={stored}/>);
+  expect(screen.getByRole('group',{name:'Chapter entry method'})).toBeInTheDocument();
+  expect(screen.getByRole('spinbutton',{name:'First chapter'})).toBeInTheDocument();
+  expect(screen.getByRole('spinbutton',{name:'Last chapter'})).toBeInTheDocument();
+  expect(screen.getByText('144 to add · 1 exists')).toBeInTheDocument();
+  expect(screen.getByText('Preview link').closest('details')).not.toHaveAttribute('open');
+  expect(screen.getByText('Language').closest('details')).not.toHaveAttribute('open');
+  expect(screen.queryByText('Pattern-generated links (check one before saving).')).not.toBeInTheDocument();
+  expect(screen.queryByText('https://example.com/reader/chapter/19?someLongParameter=abcdef')).not.toBeInTheDocument();
+  const icon=screen.getByRole('link',{name:'Open chapter 19'});
+  expect(icon).toHaveAttribute('href',stored.chapterLinks![0]!.url);
+  expect(icon.textContent).not.toContain('https://');
+ });
  it('routes multiple pasted links from the main field into Paste links',()=>{
   render(<TitleForm/>);
   const top=screen.getByRole('textbox',{name:'Chapter or series link'});
   const paste=['Chapter 1 | https://asurascans.com/comics/a/chapter/1','Chapter 2 | https://asurascans.com/comics/a/chapter/2'].join('\n');
   fireEvent.paste(top,{clipboardData:{getData:()=>paste}});
-  expect(screen.getByRole('button',{name:'Paste links'})).toHaveAttribute('aria-pressed','true');
+  expect(screen.getByRole('button',{name:'Links'})).toHaveAttribute('aria-pressed','true');
   expect(screen.getByRole('textbox',{name:'Paste multiple chapter links'})).toHaveValue(paste);
-  expect(screen.getByText('2 new chapters')).toBeInTheDocument();
+  expect(screen.getByText('2 to add')).toBeInTheDocument();
  });
 });

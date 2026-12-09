@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent } from 'react';
 import { useNavigate, Link } from '@tanstack/react-router';
-import { ArrowLeft, ChevronDown, ImagePlus, Eye, EyeOff, Save, Plus, X, Clipboard, Pencil, Link2, ClipboardPaste } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, ChevronDown, ImagePlus, Eye, EyeOff, Save, Plus, X, Clipboard, Pencil, Link2, ClipboardPaste } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { useLibrary } from './library-provider';
@@ -228,13 +228,8 @@ async function receiveScript(p:ScriptPayload) {
    const newest=result.chapters.reduce((max,row)=>row.chap>=0?Math.max(max,row.chap):max,0);
    patch({chapterLinks:result.chapters,...(newest>(title.latest?.chap??0)?{latest:{...title.latest,chap:newest,ts:Date.now()}}:{})});
    if(chapterMode==='paste')setChapterPasteText('');
-   setChapterNotice(
-    (result.added?result.added+' added':'')+
-    (result.linked?(result.added?' · ':'')+result.linked+' linked':'')+
-    (result.skipped?' · '+result.skipped+' already saved':'')+
-    '. Save title to keep changes.'
-   );
-  }else setChapterNotice('These chapters are already saved.');
+   setChapterNotice('');
+  }else setChapterNotice('Already saved.');
  }
 
  return <div className="title-form"><div className="page-heading"><h1>{existing?'Edit title':'Add title'}</h1><Button variant="ghost" asChild><Link to="/"><ArrowLeft/>Back</Link></Button></div>
@@ -298,37 +293,37 @@ async function receiveScript(p:ScriptPayload) {
     </FormSection>
     <FormSection id="form-links" title="Chapters" hint={linkCount?linkCount+' saved':''} open={open.links} onToggle={()=>toggleSection('links')}>
      {!nhentaiOnly&&<div className="chapter-entry-modes" role="group" aria-label="Chapter entry method">
-      {([{id:'range',name:'Range'},{id:'paste',name:'Paste links'},{id:'single',name:'Single'}] as const).map(mode=><button type="button" key={mode.id} aria-pressed={chapterMode===mode.id} onClick={()=>{setChapterMode(mode.id);setChapterNotice('');}}>{mode.name}</button>)}
+      {([{id:'range',name:'Range'},{id:'paste',name:'Links'},{id:'single',name:'Single'}] as const).map(mode=><button type="button" key={mode.id} aria-pressed={chapterMode===mode.id} onClick={()=>{setChapterMode(mode.id);setChapterNotice('');}}>{mode.name}</button>)}
      </div>}
      {!nhentaiOnly&&chapterMode==='range'&&<div className="chapter-bulk-panel">
-      <div className="form-fields">
+      <div className="form-fields chapter-range-fields">
        <label className="field">From<input type="number" min="0" step="1" inputMode="numeric" aria-label="First chapter" value={chapterFrom} onChange={e=>{setChapterFrom(e.target.value);setChapterNotice('');}}/></label>
        <label className="field">To<input type="number" min="0" step="1" inputMode="numeric" aria-label="Last chapter" value={chapterThrough} placeholder={String(suggestedLast)} onChange={e=>{setChapterThrough(e.target.value);setChapterNotice('');}}/></label>
        <div className="chapter-range-presets field-wide" role="group" aria-label="Quick chapter ranges">
         {[10,30,100].map(count=><button type="button" key={count} onClick={()=>{setChapterFrom('1');setChapterThrough(String(count));setChapterNotice('');}}>1–{count}</button>)}
        </div>
-       <label className="field field-wide">Example chapter link (optional)<input type="url" inputMode="url" aria-label="Example chapter link" placeholder="https://example.com/series/chapter/30" value={chapterSample} onChange={e=>{setChapterSample(e.target.value);setChapterNotice('');}}/></label>
-       <label className="field field-wide">Language<select value={chapterLang} onChange={e=>setChapterLang(e.target.value)}><option value="">Same as title ({languageInfo(title.lang).name})</option>{[...new Set([...Object.keys(langNames),...(chapterLang?[chapterLang]:[])])].map(v=><option key={v} value={v}>{languageInfo(v).flag} {languageInfo(v).name}</option>)}</select></label>
+       <label className="field field-wide">Example link<input type="url" inputMode="url" aria-label="Example chapter link" placeholder="https://site.com/chapter/30" value={chapterSample} onChange={e=>{setChapterSample(e.target.value);setChapterNotice('');}}/></label>
+
       </div>
+            <details className="chapter-bulk-options"><summary>Language</summary><label className="field"><select aria-label="Bulk chapter language" value={chapterLang} onChange={e=>setChapterLang(e.target.value)}><option value="">Same as title</option>{[...new Set([...Object.keys(langNames),...(chapterLang?[chapterLang]:[])])].map(v=><option key={v} value={v}>{languageInfo(v).flag} {languageInfo(v).name}</option>)}</select></label></details>
       {preparedChapters?.error?<p className="error-note" role="alert">{preparedChapters.error}</p>:<div className="chapter-bulk-preview" aria-live="polite">
-       <strong>{bulkPreview?.added??0} new chapters{bulkPreview?.linked?' · '+bulkPreview.linked+' links filled':''}{bulkPreview?.skipped?' · '+bulkPreview.skipped+' skipped':''}</strong>
-       <span>{effectivePattern?'Pattern-generated links (check one before saving).':'Chapter numbers only. Add one chapter URL to generate links.'}</span>
-       {effectivePattern&&!preparedChapters?.error&&preparedChapters?.drafts[0]?.url&&<small className="chapter-example-url">{preparedChapters.drafts[0].url}</small>}
+       <strong>{bulkPreview?.added??0} to add{bulkPreview?.linked?' · '+bulkPreview.linked+' linked':''}{bulkPreview?.skipped?' · '+bulkPreview.skipped+' exists':''}</strong>
+       {effectivePattern&&preparedChapters?.drafts[0]?.url&&<details className="chapter-link-preview"><summary>Preview link</summary><a href={preparedChapters.drafts[0].url} target="_blank" rel="noopener noreferrer">{preparedChapters.drafts[0].url}</a></details>}
       </div>}
-      <Button type="button" onClick={addChaptersInBulk} disabled={!!preparedChapters?.error||!(bulkPreview?.added||bulkPreview?.linked)}><Plus/>Add {bulkPreview?.added??0} chapters</Button>
+      <Button type="button" onClick={addChaptersInBulk} disabled={!!preparedChapters?.error||!(bulkPreview?.added||bulkPreview?.linked)}><Plus/>Add {bulkPreview?.added??0}</Button>
      </div>}
      {!nhentaiOnly&&chapterMode==='paste'&&<div className="chapter-bulk-panel">
-      <label className="field">Chapter links<textarea rows={6} aria-label="Paste multiple chapter links" value={chapterPasteText} placeholder={'Chapter 1 | https://example.com/chapter/1\nChapter 2 | https://example.com/chapter/2'} onChange={e=>{setChapterPasteText(e.target.value);setChapterNotice('');}}/></label>
+      <label className="field">Paste links<textarea rows={5} aria-label="Paste multiple chapter links" value={chapterPasteText} placeholder={'https://site.com/chapter/1\nhttps://site.com/chapter/2'} onChange={e=>{setChapterPasteText(e.target.value);setChapterNotice('');}}/></label>
       <div className="chapter-bulk-paste-row">
        <label className="field">Start from<input type="number" min="0" step="1" inputMode="numeric" aria-label="Number unlabelled links from" value={chapterPasteStart} onChange={e=>setChapterPasteStart(e.target.value)}/></label>
-       <Button type="button" size="sm" variant="ghost" onClick={async()=>{try{const pasted=await navigator.clipboard.readText();if(pasted.trim())setChapterPasteText(pasted);else setChapterNotice('Clipboard is empty.');}catch{setChapterNotice('Paste links into the box.');}}}><ClipboardPaste/>Paste clipboard</Button>
+       <Button type="button" size="sm" variant="ghost" onClick={async()=>{try{const pasted=await navigator.clipboard.readText();if(pasted.trim())setChapterPasteText(pasted);else setChapterNotice('Clipboard empty.');}catch{setChapterNotice('Paste in the box.');}}}><ClipboardPaste/>Paste</Button>
       </div>
-      <label className="field">Language<select value={chapterLang} onChange={e=>setChapterLang(e.target.value)}><option value="">Same as title ({languageInfo(title.lang).name})</option>{[...new Set([...Object.keys(langNames),...(chapterLang?[chapterLang]:[])])].map(v=><option key={v} value={v}>{languageInfo(v).flag} {languageInfo(v).name}</option>)}</select></label>
-      {preparedChapters?.error?<p className="error-note" role="alert">{preparedChapters.error}</p>:<div className="chapter-bulk-preview" aria-live="polite"><strong>{bulkPreview?.added??0} new chapters{bulkPreview?.linked?' · '+bulkPreview.linked+' links filled':''}{bulkPreview?.skipped?' · '+bulkPreview.skipped+' skipped':''}</strong><span>Paste one URL per line. Unnumbered URLs follow the order pasted.</span>{!!preparedChapters?.ignored&&<small>{preparedChapters.ignored} invalid links skipped</small>}</div>}
-      <Button type="button" onClick={addChaptersInBulk} disabled={!!preparedChapters?.error||!(bulkPreview?.added||bulkPreview?.linked)}><Plus/>Add links</Button>
+            <details className="chapter-bulk-options"><summary>Language</summary><label className="field"><select aria-label="Bulk chapter language" value={chapterLang} onChange={e=>setChapterLang(e.target.value)}><option value="">Same as title</option>{[...new Set([...Object.keys(langNames),...(chapterLang?[chapterLang]:[])])].map(v=><option key={v} value={v}>{languageInfo(v).flag} {languageInfo(v).name}</option>)}</select></label></details>
+      {preparedChapters?.error?<p className="error-note" role="alert">{preparedChapters.error}</p>:<div className="chapter-bulk-preview" aria-live="polite"><strong>{bulkPreview?.added??0} to add{bulkPreview?.linked?' · '+bulkPreview.linked+' linked':''}{bulkPreview?.skipped?' · '+bulkPreview.skipped+' exists':''}</strong>{!!preparedChapters?.ignored&&<small>{preparedChapters.ignored} invalid skipped</small>}</div>}
+      <Button type="button" onClick={addChaptersInBulk} disabled={!!preparedChapters?.error||!(bulkPreview?.added||bulkPreview?.linked)}><Plus/>Add {bulkPreview?.added??0}</Button>
      </div>}
      {(nhentaiOnly||chapterMode==='single')&&<div className="chapter-single-panel">
-      {nhentaiOnly&&<p className="section-note">nhentai: each gallery has its own title and cover. Add separate galleries as separate titles.</p>}
+
       <div className="form-fields">
        <label className="field">Chapter<input type="text" placeholder="12 or Special Edition" value={chapter} onChange={e=>setChapter(e.target.value)}/></label>
        <label className="field">Language<select value={chapterLang} onChange={e=>setChapterLang(e.target.value)}><option value="">Same as title ({languageInfo(title.lang).name})</option>{[...new Set([...Object.keys(langNames),...(chapterLang?[chapterLang]:[])])].map(v=><option key={v} value={v}>{languageInfo(v).flag} {languageInfo(v).name}</option>)}</select></label>
@@ -337,8 +332,8 @@ async function receiveScript(p:ScriptPayload) {
       <div className="flex gap-2"><Button type="button" variant="secondary" onClick={saveLink}><Plus/>{editingLinkId?'Update chapter':'Add chapter'}</Button>{editingLinkId&&<Button type="button" variant="ghost" onClick={cancelEditLink}>Cancel</Button>}</div>
      </div>}
      {chapterNotice&&<p role="status" className="chapter-bulk-result">{chapterNotice}</p>}
-     {savedChapterLinks.length>0&&<div className="chapter-saved-heading"><strong>Saved chapters · {linkCount}</strong>{linkCount>10&&<Button type="button" variant="ghost" size="sm" onClick={()=>setShowAllSavedChapters(value=>!value)}>{showAllSavedChapters?'Show fewer':'Show all '+linkCount}</Button>}</div>}
-     {savedChapterLinks.slice(0,showAllSavedChapters?undefined:10).map(link=><div className="distribution-row saved-chapter-row" key={link.id}><span className="saved-chapter-name"><LanguageFlag language={link.lang} fallback={title.lang} /> <span>Chapter {chapterName(link)}</span></span>{safeUrl(link.url)?<a href={safeUrl(link.url)} target="_blank" rel="noopener noreferrer" className="saved-chapter-link" title={link.url}>{link.url}</a>:<span className="saved-chapter-link">No link</span>}<Button type="button" size="icon" variant="ghost" aria-label={'Edit chapter '+chapterName(link)+' link'} onClick={()=>editLink(link.id)}><Pencil/></Button><Button type="button" size="icon" variant="ghost" aria-label={'Remove chapter '+chapterName(link)+' link'} onClick={()=>{if(editingLinkId===link.id)cancelEditLink();patch({chapterLinks:title.chapterLinks?.filter(l=>l.id!==link.id)});}}><X/></Button></div>)}
+     {linkCount>10&&<div className="chapter-saved-heading"><span>{linkCount} saved</span><Button type="button" variant="ghost" size="sm" onClick={()=>setShowAllSavedChapters(value=>!value)}>{showAllSavedChapters?'Less':'Show all'}</Button></div>}
+     {savedChapterLinks.slice(0,showAllSavedChapters?undefined:10).map(link=><div className="distribution-row saved-chapter-row" key={link.id}><span className="saved-chapter-name"><LanguageFlag language={link.lang} fallback={title.lang} /> <span>Chapter {chapterName(link)}</span></span>{safeUrl(link.url)?<a href={safeUrl(link.url)} target="_blank" rel="noopener noreferrer" className="saved-chapter-open" aria-label={'Open chapter '+chapterName(link)} title={link.url}><ArrowUpRight size={17}/></a>:<span className="saved-chapter-open" aria-hidden="true"/>}<Button type="button" size="icon" variant="ghost" aria-label={'Edit chapter '+chapterName(link)+' link'} onClick={()=>editLink(link.id)}><Pencil/></Button><Button type="button" size="icon" variant="ghost" aria-label={'Remove chapter '+chapterName(link)+' link'} onClick={()=>{if(editingLinkId===link.id)cancelEditLink();patch({chapterLinks:title.chapterLinks?.filter(l=>l.id!==link.id)});}}><X/></Button></div>)}
     </FormSection>
    </div>
    <div className="form-actions">{dupes.length>0&&<p role="status" className="duplicate-note"><span>Already in your library:</span> {dupes.map((d,i)=><span key={d.id}>{i>0&&', '}<Link to="/title/$id" params={{id:d.id}} className="underline">{d.name}</Link></span>)}. {existing?'Saving keeps both titles.':'Saving adds another copy.'}</p>}{error&&<p role="alert" className="error-note">{error}</p>}<div className="form-actions-row"><Button variant="ghost" type="button" onClick={()=>navigate({to:'/'})}>Cancel</Button><Button type="submit" disabled={saving}><Save/>{saving?'Saving…':dupes.length>0?'Save anyway':'Save title'}</Button></div></div>
