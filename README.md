@@ -65,6 +65,16 @@ Existing libraries keep working after the rename: the IndexedDB database is stil
 - Dexie (IndexedDB) for on-device storage
 - Built and hosted with [Lovable](https://lovable.dev); pushes to the connected branch sync back to the Lovable editor
 
+## Fast chapter entry
+
+Add/Edit title → **Chapters** supports **Range**, **Paste links**, and **Single** for non-nhentai sources.
+
+- **Range**: choose 1–10, 1–30, 1–100, or any 500-chapter range. Chapter numbers work without a URL. One real, sequentially numbered chapter URL (such as /chapter/105) can produce the chapter links for that range; preview these generated URLs first, because Tomeki cannot verify that every page exists. Links with randomized chapter IDs are never guessed.
+- **Paste links**: paste a multiline list once, including plain URLs, lines such as "Chapter 4 | https://…", or Markdown links. Unlabelled/random-ID URLs are numbered in their pasted order. Repeated links and existing chapter numbers are skipped; missing URLs on existing chapters can be filled without changing their read/bookmarked state.
+- **Single**: edit an existing chapter or add named specials.
+
+Pasting multiple URLs into the **Add from a link** field opens **Paste links** automatically. nhentai gallery IDs are excluded from bulk modes: separate galleries may have distinct titles, covers, and labels and should be saved separately. Adding chapters changes the saved chapter inventory and may advance the latest-known chapter, but never marks chapters read or adds reading history.
+
 ## Compact backups and cover performance
 
 Settings → Backup → Create backup now saves smaller cover images by default and compresses the export to standard **.json.gz** (or normal **.json** when browser gzip support is unavailable). The type checkboxes still work. Choose **Original-size covers** to keep the image pixels unchanged while still compressing the JSON file. Tomeki imports both standard JSON and gzip JSON, and still accepts Mihon/Tachiyomi .tachibk and Kotatsu/Kuroha ZIP backups.

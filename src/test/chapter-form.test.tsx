@@ -1,0 +1,82 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TitleForm } from '@/components/title-form';
+import { emptyTitle, initialSources, type Title } from '@/lib/library-types';
+
+const {navigate,saveTitle}=vi.hoisted(()=>({navigate:vi.fn(),saveTitle:vi.fn().mockResolvedValue(undefined)}));
+const changeDraft=vi.fn();
+vi.mock('@tanstack/react-router',()=>({
+ Link:({children,to,...rest}:ComponentProps<'a'> & {to:string})=><a href={to} {...rest}>{children}</a>,
+ useNavigate:()=>navigate,
+}));
+vi.mock('@/components/library-provider',()=>({
+ useLibrary:()=>({
+  titles:[],sources:initialSources,tags:[],
+  settings:{showMature:true,hideMatureCovers:false},draftName:'',setDraftName:changeDraft,
+ }),
+}));
+vi.mock('@/components/cover',()=>({Cover:()=>null}));
+vi.mock('@/lib/library-db',()=>({
+ getDB:vi.fn(),initialize:vi.fn(),
+ saveTitle,
+}));
+vi.mock('@/lib/undo',()=>({offerUndo:vi.fn()}));
+vi.mock('sonner',()=>({toast:{success:vi.fn(),error:vi.fn()}}));
+
+afterEach(()=>{cleanup();vi.clearAllMocks();});
+
+function existing(patch:Partial<Title>={}):Title {
+ return {...emptyTitle(),name:'My series',type:'manhwa',status:'reading',progress:{chap:8,ts:80},latest:{chap:0,ts:0},...patch};
+}
+
+describe('Add and edit title: chapter redesign',()=>{
+ it('adds 30 chapter numbers with one click, keeps progress, and saves the title',async()=>{
+  render(<TitleForm existing={existing()}/>);
+  fireEvent.click(screen.getByRole('button',{name:'Chapters'}));
+  expect(screen.getByRole('group',{name:'Chapter entry method'})).toBeInTheDocument();
+  fireEvent.change(screen.getByRole('spinbutton',{name:'Last chapter'}),{target:{value:'30'}});
+  expect(screen.getByText('30 new chapters')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Add 30 chapters'}));
+  expect(screen.getByText('Saved chapters · 30')).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Show all 30'})).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Show all 30'}));
+  expect(screen.getByText('Chapter 30')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Save title'}));
+  await waitFor(()=>expect(saveTitle).toHaveBeenCalledTimes(1));
+  const saved=vi.mocked(saveTitle).mock.calls[0]?.[0] as Title;
+  expect(saved.chapterLinks).toHaveLength(30);
+  expect(saved.progress).toEqual({chap:8,ts:80});
+  expect(saved.latest?.chap).toBe(30);
+  expect(saved.history).toEqual([]);
+ });
+ it('keeps nhentai in individual chapter mode, preserving its custom title and cover',()=>{
+  const gallery:Title=existing({
+   siteId:'nhentai',type:'doujinshi',name:'Zenpen',
+   coverRef:'custom:zenpen',url:'https://nhentai.net/g/704026/',
+   chapterLinks:[{id:'nh-1',chap:1,url:'https://nhentai.net/g/704026/1/',read:true}],
+  });
+  render(<TitleForm existing={gallery}/>);
+  expect(screen.queryByRole('group',{name:'Chapter entry method'})).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox',{name:'Chapter'})).toBeInTheDocument();
+  expect(screen.getByText(/each gallery has its own title and cover/)).toBeInTheDocument();
+ });
+ it('lets an edited saved chapter switch from Range to Single instead of overwriting it',()=>{
+  render(<TitleForm existing={existing({chapterLinks:[{
+   id:'original',chap:7,url:'https://example.com/chapter/7',read:true,bookmarked:true,
+  }]})}/>);
+  fireEvent.click(screen.getByRole('button',{name:'Edit chapter 7 link'}));
+  expect(screen.getByRole('button',{name:'Single'})).toHaveAttribute('aria-pressed','true');
+  expect(screen.getByRole('textbox',{name:'Chapter'})).toHaveValue('7');
+  expect(screen.getByRole('button',{name:'Update chapter'})).toBeInTheDocument();
+ });
+ it('routes multiple pasted links from the main field into Paste links',()=>{
+  render(<TitleForm/>);
+  const top=screen.getByRole('textbox',{name:'Chapter or series link'});
+  const paste=['Chapter 1 | https://asurascans.com/comics/a/chapter/1','Chapter 2 | https://asurascans.com/comics/a/chapter/2'].join('\n');
+  fireEvent.paste(top,{clipboardData:{getData:()=>paste}});
+  expect(screen.getByRole('button',{name:'Paste links'})).toHaveAttribute('aria-pressed','true');
+  expect(screen.getByRole('textbox',{name:'Paste multiple chapter links'})).toHaveValue(paste);
+  expect(screen.getByText('2 new chapters')).toBeInTheDocument();
+ });
+});

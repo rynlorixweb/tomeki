@@ -16,6 +16,7 @@ import { applyGalleryMetadata, nhentaiGalleryId, type GalleryMetadata } from '@/
 import { alignTagsWithCatalog, matchExistingTags, tagMatchKey, uniqueCatalogTags } from '@/lib/tag-utils';
 import { findDuplicates } from '@/lib/duplicates';
 import { parseScriptMessage, READY_MESSAGE, type ScriptPayload } from '@/lib/script-bridge';
+import { chapterUrlPattern, isNhentaiGallery, mergeChapterDrafts, prepareChapterRange, preparePastedChapters } from '@/lib/chapter-bulk';
 /** Optional details worth showing open when editing a title that already has some. */
 function hasDetails(t:Title){return t.altNames.some(Boolean)||!!t.author||t.rating!==undefined||t.categories.some(Boolean)||!!t.notes||t.favorite||t.mature||t.pubStatus!=='ongoing'||(t.lang??'en')!=='en';}
 function FormSection({id,title,hint,open,onToggle,children}:{id:string;title:string;hint?:string;open:boolean;onToggle:()=>void;children:React.ReactNode}) {
@@ -27,6 +28,10 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
  useEffect(()=>{if(!existing)setDraftName('');},[existing,setDraftName]);
  const [image,setImage]=useState<string>();const [tagQuery,setTagQuery]=useState('');const [loadedCatalog,setLoadedCatalog]=useState<string[]>([]);const [revealCover,setRevealCover]=useState(false);
   const [chapter,setChapter]=useState('');const [chapterUrl,setChapterUrl]=useState('');const [chapterLang,setChapterLang]=useState('');const [editingLinkId,setEditingLinkId]=useState<string>();const [error,setError]=useState('');const [saving,setSaving]=useState(false);const [readingClipboard,setReadingClipboard]=useState(false);const [showPasteBox,setShowPasteBox]=useState(false);
+  const [chapterMode,setChapterMode]=useState<'range'|'paste'|'single'>('range');
+  const [chapterFrom,setChapterFrom]=useState('1');const [chapterThrough,setChapterThrough]=useState('');const [chapterSample,setChapterSample]=useState('');
+  const [chapterPasteStart,setChapterPasteStart]=useState('1');const [chapterPasteText,setChapterPasteText]=useState('');const [chapterNotice,setChapterNotice]=useState('');
+  const [showAllSavedChapters,setShowAllSavedChapters]=useState(false);
   const [open,setOpen]=useState(()=>({details:!!existing&&hasDetails(existing),tags:!!existing&&existing.tags.length>0,links:!!existing&&(existing.chapterLinks?.length??0)>0}));
   const [advancedDetails,setAdvancedDetails]=useState(()=>!!existing&&(existing.categories.some(Boolean)||!!existing.notes.trim()));
   const toggleSection=(key:'details'|'tags'|'links')=>setOpen(o=>({...o,[key]:!o[key]}));
@@ -73,6 +78,18 @@ export function TitleForm({existing,shared}:{existing?:Title;shared?:{url?:strin
  }
  function fillFromLink(raw:string,pageTitle?:string) {
   const request=++galleryRequest.current;
+  const URLs=raw.match(/https?:\/\/[^\s<>"']+/gi)??[];
+  if(URLs.length>1){
+   if(URLs.some(url=>isNhentaiGallery(url))){
+    setLinkNote({ok:false,text:'nhentai galleries need their own titles.'});return;
+   }
+   const first=parseLink(URLs[0]??'',sources,pageTitle);
+   if(first)setTitle(t=>({...t,name:t.name.trim()||first.name,siteId:t.siteId||first.siteId}));
+   setChapterPasteText(raw);setChapterMode('paste');setOpen(o=>({...o,links:true}));
+   setLinkText('');setLinkNote({ok:true,text:URLs.length+' chapter links ready below.'});
+   setTimeout(()=>document.getElementById('form-links')?.scrollIntoView?.({block:'start',behavior:'smooth'}),60);
+   return;
+  }
   const guess=parseLink(raw,sources,pageTitle);
   if(!guess){setLinkNote({ok:false,text:'Enter a link starting with https://.'});return;}
   autoName.current=guess.name||autoName.current;
@@ -184,11 +201,42 @@ async function receiveScript(p:ScriptPayload) {
     :[...(title.chapterLinks??[]),{id:crypto.randomUUID(),chap:parsed.chap,label:parsed.label,url:url||undefined,lang:chapterLang||undefined}];
    patch({chapterLinks:sortLinks(links)});setChapter('');setChapterUrl('');setChapterLang('');setEditingLinkId(undefined);setError('');
   }
-  function editLink(id:string){const link=title.chapterLinks?.find(l=>l.id===id);if(!link)return;setChapter(chapterName(link));setChapterUrl(link.url??'');setChapterLang(link.lang??'');setEditingLinkId(id);setError('');}
+  function editLink(id:string){const link=title.chapterLinks?.find(l=>l.id===id);if(!link)return;setChapterMode('single');setChapter(chapterName(link));setChapterUrl(link.url??'');setChapterLang(link.lang??'');setEditingLinkId(id);setError('');}
   function cancelEditLink(){setChapter('');setChapterUrl('');setChapterLang('');setEditingLinkId(undefined);}
  const hasCover=!!image||!!title.coverRef||!!title.coverUrl;
  const concealCover=hasCover&&title.mature&&settings.hideMatureCovers&&!revealCover;
  const linkCount=title.chapterLinks?.length??0;
+ const nhentaiOnly=title.siteId==='nhentai'||isNhentaiGallery(title.url)||(title.chapterLinks??[]).some(link=>isNhentaiGallery(link.url));
+ const suggestedLast=(title.latest?.chap??0)>0?Math.ceil(title.latest!.chap):(['manga','doujinshi'].includes(title.type)?10:30);
+ const savedChapterLinks=sortLinks(title.chapterLinks);
+ const sampleFromExisting=(title.chapterLinks??[]).find(link=>!!chapterUrlPattern(link.url??''))?.url??'';
+ const effectiveSample=chapterSample.trim()||sampleFromExisting;
+ const effectivePattern=chapterUrlPattern(effectiveSample);
+ const preparedChapters=nhentaiOnly||chapterMode==='single'?undefined:
+   chapterMode==='range'
+    ?prepareChapterRange(chapterFrom.trim()?Number(chapterFrom):NaN,Number(chapterThrough.trim()||suggestedLast),effectiveSample,chapterLang||undefined)
+    :preparePastedChapters(chapterPasteText,chapterPasteStart.trim()?Number(chapterPasteStart):NaN,chapterLang||undefined);
+ const bulkPreview=preparedChapters&&!preparedChapters.error
+  ?mergeChapterDrafts(title.chapterLinks??[],preparedChapters.drafts,title.lang??'en',()=> 'preview')
+  :undefined;
+ function addChaptersInBulk(){
+  const prepared=preparedChapters;
+  if(!prepared||prepared.error){setChapterNotice(prepared?.error??'Choose Range or Paste links.');return;}
+  if(!prepared.drafts.length){setChapterNotice('No chapter links found.');return;}
+  const result=mergeChapterDrafts(title.chapterLinks??[],prepared.drafts,title.lang??'en');
+  if(result.added||result.linked){
+   const newest=result.chapters.reduce((max,row)=>row.chap>=0?Math.max(max,row.chap):max,0);
+   patch({chapterLinks:result.chapters,...(newest>(title.latest?.chap??0)?{latest:{...title.latest,chap:newest,ts:Date.now()}}:{})});
+   if(chapterMode==='paste')setChapterPasteText('');
+   setChapterNotice(
+    (result.added?result.added+' added':'')+
+    (result.linked?(result.added?' · ':'')+result.linked+' linked':'')+
+    (result.skipped?' · '+result.skipped+' already saved':'')+
+    '. Save title to keep changes.'
+   );
+  }else setChapterNotice('These chapters are already saved.');
+ }
+
  return <div className="title-form"><div className="page-heading"><h1>{existing?'Edit title':'Add title'}</h1><Button variant="ghost" asChild><Link to="/"><ArrowLeft/>Back</Link></Button></div>
   {!existing&&<section className="link-box" aria-label="Add from a link">
    <div className="link-box-head"><Link2 size={18}/><div><strong>Add from a link</strong></div></div>
@@ -248,14 +296,49 @@ async function receiveScript(p:ScriptPayload) {
       {legacyTags.length>0&&<details className="legacy-tags"><summary>{legacyTags.length} unmatched saved tags</summary><Button type="button" variant="ghost" size="sm" onClick={()=>patch({tags:selectedTags.filter(name=>catalogNames.some(known=>tagMatchKey(name)===tagMatchKey(known)))})}>Remove unmatched</Button><div className="tags-row">{legacyTags.map(name=><button type="button" className="tag-pill is-on" key={name} title="Remove tag not in catalog" aria-label={'Remove unmatched tag '+name} onClick={()=>patch({tags:selectedTags.filter(tag=>tagMatchKey(tag)!==tagMatchKey(name))})}>{name} ×</button>)}</div></details>}
 
     </FormSection>
-    <FormSection id="form-links" title="Chapters" hint={linkCount?`${linkCount} saved`:''} open={open.links} onToggle={()=>toggleSection('links')}>
-     <div className="form-fields">
-      <label className="field">Chapter<input type="text" placeholder="12 or Special Edition" value={chapter} onChange={e=>setChapter(e.target.value)}/></label>
+    <FormSection id="form-links" title="Chapters" hint={linkCount?linkCount+' saved':''} open={open.links} onToggle={()=>toggleSection('links')}>
+     {!nhentaiOnly&&<div className="chapter-entry-modes" role="group" aria-label="Chapter entry method">
+      {([{id:'range',name:'Range'},{id:'paste',name:'Paste links'},{id:'single',name:'Single'}] as const).map(mode=><button type="button" key={mode.id} aria-pressed={chapterMode===mode.id} onClick={()=>{setChapterMode(mode.id);setChapterNotice('');}}>{mode.name}</button>)}
+     </div>}
+     {!nhentaiOnly&&chapterMode==='range'&&<div className="chapter-bulk-panel">
+      <div className="form-fields">
+       <label className="field">From<input type="number" min="0" step="1" inputMode="numeric" aria-label="First chapter" value={chapterFrom} onChange={e=>{setChapterFrom(e.target.value);setChapterNotice('');}}/></label>
+       <label className="field">To<input type="number" min="0" step="1" inputMode="numeric" aria-label="Last chapter" value={chapterThrough} placeholder={String(suggestedLast)} onChange={e=>{setChapterThrough(e.target.value);setChapterNotice('');}}/></label>
+       <div className="chapter-range-presets field-wide" role="group" aria-label="Quick chapter ranges">
+        {[10,30,100].map(count=><button type="button" key={count} onClick={()=>{setChapterFrom('1');setChapterThrough(String(count));setChapterNotice('');}}>1–{count}</button>)}
+       </div>
+       <label className="field field-wide">Example chapter link (optional)<input type="url" inputMode="url" aria-label="Example chapter link" placeholder="https://example.com/series/chapter/30" value={chapterSample} onChange={e=>{setChapterSample(e.target.value);setChapterNotice('');}}/></label>
+       <label className="field field-wide">Language<select value={chapterLang} onChange={e=>setChapterLang(e.target.value)}><option value="">Same as title ({languageInfo(title.lang).name})</option>{[...new Set([...Object.keys(langNames),...(chapterLang?[chapterLang]:[])])].map(v=><option key={v} value={v}>{languageInfo(v).flag} {languageInfo(v).name}</option>)}</select></label>
+      </div>
+      {preparedChapters?.error?<p className="error-note" role="alert">{preparedChapters.error}</p>:<div className="chapter-bulk-preview" aria-live="polite">
+       <strong>{bulkPreview?.added??0} new chapters{bulkPreview?.linked?' · '+bulkPreview.linked+' links filled':''}{bulkPreview?.skipped?' · '+bulkPreview.skipped+' skipped':''}</strong>
+       <span>{effectivePattern?'Pattern-generated links (check one before saving).':'Chapter numbers only. Add one chapter URL to generate links.'}</span>
+       {effectivePattern&&!preparedChapters?.error&&preparedChapters?.drafts[0]?.url&&<small className="chapter-example-url">{preparedChapters.drafts[0].url}</small>}
+      </div>}
+      <Button type="button" onClick={addChaptersInBulk} disabled={!!preparedChapters?.error||!(bulkPreview?.added||bulkPreview?.linked)}><Plus/>Add {bulkPreview?.added??0} chapters</Button>
+     </div>}
+     {!nhentaiOnly&&chapterMode==='paste'&&<div className="chapter-bulk-panel">
+      <label className="field">Chapter links<textarea rows={6} aria-label="Paste multiple chapter links" value={chapterPasteText} placeholder={'Chapter 1 | https://example.com/chapter/1\nChapter 2 | https://example.com/chapter/2'} onChange={e=>{setChapterPasteText(e.target.value);setChapterNotice('');}}/></label>
+      <div className="chapter-bulk-paste-row">
+       <label className="field">Start from<input type="number" min="0" step="1" inputMode="numeric" aria-label="Number unlabelled links from" value={chapterPasteStart} onChange={e=>setChapterPasteStart(e.target.value)}/></label>
+       <Button type="button" size="sm" variant="ghost" onClick={async()=>{try{const pasted=await navigator.clipboard.readText();if(pasted.trim())setChapterPasteText(pasted);else setChapterNotice('Clipboard is empty.');}catch{setChapterNotice('Paste links into the box.');}}}><ClipboardPaste/>Paste clipboard</Button>
+      </div>
       <label className="field">Language<select value={chapterLang} onChange={e=>setChapterLang(e.target.value)}><option value="">Same as title ({languageInfo(title.lang).name})</option>{[...new Set([...Object.keys(langNames),...(chapterLang?[chapterLang]:[])])].map(v=><option key={v} value={v}>{languageInfo(v).flag} {languageInfo(v).name}</option>)}</select></label>
-      <label className="field field-wide">Chapter link (optional)<input type="url" value={chapterUrl} onChange={e=>setChapterUrl(e.target.value)} placeholder="https://…"/></label>
-     </div>
-     <div className="flex gap-2"><Button type="button" variant="secondary" onClick={saveLink}><Plus/>{editingLinkId?'Update chapter':'Add chapter'}</Button>{editingLinkId&&<Button type="button" variant="ghost" onClick={cancelEditLink}>Cancel</Button>}</div>
-     {sortLinks(title.chapterLinks).map(link=><div className="distribution-row saved-chapter-row" key={link.id}><span className="saved-chapter-name"><LanguageFlag language={link.lang} fallback={title.lang} /> <span>Chapter {chapterName(link)}</span></span>{safeUrl(link.url)?<a href={safeUrl(link.url)} target="_blank" rel="noopener noreferrer" className="saved-chapter-link" title={link.url}>{link.url}</a>:<span className="saved-chapter-link">No link</span>}<Button type="button" size="icon" variant="ghost" aria-label={`Edit chapter ${chapterName(link)} link`} onClick={()=>editLink(link.id)}><Pencil/></Button><Button type="button" size="icon" variant="ghost" aria-label={`Remove chapter ${chapterName(link)} link`} onClick={()=>{if(editingLinkId===link.id)cancelEditLink();patch({chapterLinks:title.chapterLinks?.filter(l=>l.id!==link.id)});}}><X/></Button></div>)}
+      {preparedChapters?.error?<p className="error-note" role="alert">{preparedChapters.error}</p>:<div className="chapter-bulk-preview" aria-live="polite"><strong>{bulkPreview?.added??0} new chapters{bulkPreview?.linked?' · '+bulkPreview.linked+' links filled':''}{bulkPreview?.skipped?' · '+bulkPreview.skipped+' skipped':''}</strong><span>Paste one URL per line. Unnumbered URLs follow the order pasted.</span>{!!preparedChapters?.ignored&&<small>{preparedChapters.ignored} invalid links skipped</small>}</div>}
+      <Button type="button" onClick={addChaptersInBulk} disabled={!!preparedChapters?.error||!(bulkPreview?.added||bulkPreview?.linked)}><Plus/>Add links</Button>
+     </div>}
+     {(nhentaiOnly||chapterMode==='single')&&<div className="chapter-single-panel">
+      {nhentaiOnly&&<p className="section-note">nhentai: each gallery has its own title and cover. Add separate galleries as separate titles.</p>}
+      <div className="form-fields">
+       <label className="field">Chapter<input type="text" placeholder="12 or Special Edition" value={chapter} onChange={e=>setChapter(e.target.value)}/></label>
+       <label className="field">Language<select value={chapterLang} onChange={e=>setChapterLang(e.target.value)}><option value="">Same as title ({languageInfo(title.lang).name})</option>{[...new Set([...Object.keys(langNames),...(chapterLang?[chapterLang]:[])])].map(v=><option key={v} value={v}>{languageInfo(v).flag} {languageInfo(v).name}</option>)}</select></label>
+       <label className="field field-wide">Chapter link (optional)<input type="url" value={chapterUrl} onChange={e=>setChapterUrl(e.target.value)} placeholder="https://…"/></label>
+      </div>
+      <div className="flex gap-2"><Button type="button" variant="secondary" onClick={saveLink}><Plus/>{editingLinkId?'Update chapter':'Add chapter'}</Button>{editingLinkId&&<Button type="button" variant="ghost" onClick={cancelEditLink}>Cancel</Button>}</div>
+     </div>}
+     {chapterNotice&&<p role="status" className="chapter-bulk-result">{chapterNotice}</p>}
+     {savedChapterLinks.length>0&&<div className="chapter-saved-heading"><strong>Saved chapters · {linkCount}</strong>{linkCount>10&&<Button type="button" variant="ghost" size="sm" onClick={()=>setShowAllSavedChapters(value=>!value)}>{showAllSavedChapters?'Show fewer':'Show all '+linkCount}</Button>}</div>}
+     {savedChapterLinks.slice(0,showAllSavedChapters?undefined:10).map(link=><div className="distribution-row saved-chapter-row" key={link.id}><span className="saved-chapter-name"><LanguageFlag language={link.lang} fallback={title.lang} /> <span>Chapter {chapterName(link)}</span></span>{safeUrl(link.url)?<a href={safeUrl(link.url)} target="_blank" rel="noopener noreferrer" className="saved-chapter-link" title={link.url}>{link.url}</a>:<span className="saved-chapter-link">No link</span>}<Button type="button" size="icon" variant="ghost" aria-label={'Edit chapter '+chapterName(link)+' link'} onClick={()=>editLink(link.id)}><Pencil/></Button><Button type="button" size="icon" variant="ghost" aria-label={'Remove chapter '+chapterName(link)+' link'} onClick={()=>{if(editingLinkId===link.id)cancelEditLink();patch({chapterLinks:title.chapterLinks?.filter(l=>l.id!==link.id)});}}><X/></Button></div>)}
     </FormSection>
    </div>
    <div className="form-actions">{dupes.length>0&&<p role="status" className="duplicate-note"><span>Already in your library:</span> {dupes.map((d,i)=><span key={d.id}>{i>0&&', '}<Link to="/title/$id" params={{id:d.id}} className="underline">{d.name}</Link></span>)}. {existing?'Saving keeps both titles.':'Saving adds another copy.'}</p>}{error&&<p role="alert" className="error-note">{error}</p>}<div className="form-actions-row"><Button variant="ghost" type="button" onClick={()=>navigate({to:'/'})}>Cancel</Button><Button type="submit" disabled={saving}><Save/>{saving?'Saving…':dupes.length>0?'Save anyway':'Save title'}</Button></div></div>
