@@ -19,4 +19,5 @@
     <string name="browser_copy_dns_and_open">Copy and open settings</string>
     <string name="browser_dns_copied">DNS hostname copied</string>
     <string name="browser_open_dns_manually">Search for Private DNS in Android settings.</string>
+    <string name="browser_add_title">Add to library</string>
 </resources>

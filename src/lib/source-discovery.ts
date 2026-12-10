@@ -4,6 +4,7 @@ import type { ParserChapter, ParserTitle } from "./native-catalog";
 import { mangaDexId } from "./releases/mangadex";
 
 export interface DiscoveredTitle extends ParserTitle {
+  chapterCount?: number;
   altNames?: string[];
   author?: string;
 }
@@ -32,21 +33,36 @@ function mangaDexKey(value?: string) {
   return undefined;
 }
 
-export function discoveredLibraryTitle(titles: Title[], manga: ParserTitle, native: boolean) {
-  const id = discoveryId(manga, native);
-  const url = specificUrl(manga.publicUrl);
-  const dexId = mangaDexKey(url);
-  return (
-    titles.find((title) => title.id === id) ??
-    titles.find(
-      (title) =>
-        url && (specificUrl(title.url) === url || (dexId && mangaDexKey(title.url) === dexId)),
-    )
-  );
+function sourceKey(value?: string) {
+  const url = specificUrl(value);
+  if (!url) return;
+  const dex = mangaDexKey(url);
+  if (dex) return `mangadex:${dex}`;
+  const { hostname, pathname } = new URL(url);
+  const mal = pathname.match(/^\/manga\/(\d+)(?:\/|$)/);
+  if (hostname.replace(/^www\./, "") === "myanimelist.net" && mal) return `myanimelist:${mal[1]}`;
+  return url;
+}
+
+/** Build once per library change while browsing a page of results. */
+export function indexDiscoveredLibrary(titles: Title[]) {
+  const byId = new Map<string, Title>();
+  const byUrl = new Map<string, Title>();
+  for (const title of titles) {
+    byId.set(title.id, title);
+    const key = sourceKey(title.url);
+    if (key && !byUrl.has(key)) byUrl.set(key, title);
+  }
+  return (manga: ParserTitle, native: boolean) => {
+    const key = sourceKey(manga.publicUrl);
+    return byId.get(discoveryId(manga, native)) ?? (key ? byUrl.get(key) : undefined);
+  };
 }
 
 function discoveryId(manga: ParserTitle, native: boolean) {
-  return native ? `kotatsu:${manga.source}:${manga.id}` : `mangadex:${manga.id}`;
+  return native
+    ? `kotatsu:${manga.source}:${manga.id}`
+    : `${manga.source.toLowerCase()}:${manga.id}`;
 }
 
 export async function saveDiscoveredTitle(
@@ -57,7 +73,7 @@ export async function saveDiscoveredTitle(
 ) {
   const db = getDB();
   return db.transaction("rw", db.titles, async () => {
-    const existing = discoveredLibraryTitle(await db.titles.toArray(), manga, native);
+    const existing = indexDiscoveredLibrary(await db.titles.toArray())(manga, native);
     if (existing) return existing.id;
     const chapterLinks: ChapterLink[] = chapters.map((chapter) => ({
       id: chapter.id,
@@ -80,7 +96,10 @@ export async function saveDiscoveredTitle(
       mature: manga.adult || adult,
       ...(native ? { kotatsu: manga } : {}),
       latest: {
-        chap: chapterLinks.reduce((max, chapter) => Math.max(max, chapter.chap), 0),
+        chap: chapterLinks.reduce(
+          (max, chapter) => Math.max(max, chapter.chap),
+          manga.chapterCount ?? 0,
+        ),
         ts: title.updatedAt,
       },
       chapterLinks,

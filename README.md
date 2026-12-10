@@ -32,7 +32,7 @@ The optional userscript reads the title and cover from the manga page open in yo
 
 1. Install a userscript manager: Violentmonkey or Tampermonkey (desktop browsers, Firefox for Android, Kiwi Browser). Brave on Android has no extensions, so use **Paste title** there.
 2. Open `https://tomeki.lovable.app/tomeki.user.js` and confirm the install.
-3. On a manga page, tap the round **T** button (or the script manager's menu, "Add this page to Tomeki"). Tomeki opens with the title, author, cover and link filled in. Press **Save**.
+3. On a manga page, tap the **Add to library** button (or the script manager's menu, "Add this page to Tomeki"). Tomeki opens with the title, author, cover and link filled in. Press **Save**.
 
 The script opens Tomeki as soon as you tap its button, then reads gallery details through nhentai's same-origin API in your browser (with page metadata as a fallback). This avoids the cloud server's cross-origin lookup problem when the gallery is accessible in your own browser. The script asks once to download covers from the site; allow it. Nothing is saved until you press Save, and nothing is sent anywhere except to your own Tomeki tab. To use another site, add an `// @match` line to the script. If you host Tomeki on another address, change `TOMEKI` at the top of the script.
 
@@ -132,8 +132,14 @@ npm run android:sync
 cd android
 ./gradlew :app:assembleRelease :app:testDebugUnitTest :app:lintRelease
 apksigner sign --ks "$TOMEKI_KEYSTORE" --ks-key-alias "$TOMEKI_KEY_ALIAS" \
-  --out 'Tomeki V10.12.2.apk' app/build/outputs/apk/release/app-release-unsigned.apk
-apksigner verify --verbose 'Tomeki V10.12.2.apk'
+  --out 'Tomeki V10.12.3.apk' app/build/outputs/apk/release/app-release-unsigned.apk
+apksigner verify --verbose 'Tomeki V10.12.3.apk'
 ```
 
 Tomeki V10.12 uses package `com.rynlorixweb.tomeki.preview` to upgrade the recent Android builds in place and keep their library. To migrate from the older `com.rynlorixweb.tomeki` package, export its library and import the backup into V10.12.
+
+### Finding and saving titles
+
+On **Sources**, choose **Search sources** on the web or **Browse Kotatsu** on Android. Each result has an **Add to library** action. MangaDex and Kotatsu fetch chapters before saving. MyAnimeList supplies title metadata and a chapter count when available. Open a result to inspect its details or read its first available chapter.
+
+On Android, the built-in browser’s menu also has **Add to library**. It opens an editable form with the current page title and URL. On the web, external sites control their own search pages. Use the share target, optional userscript, or manual form for those sites.

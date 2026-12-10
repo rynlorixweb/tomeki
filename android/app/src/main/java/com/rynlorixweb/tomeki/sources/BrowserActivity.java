@@ -187,6 +187,14 @@ public class BrowserActivity extends ComponentActivity {
 
     private void showMenu(View anchor) {
         PopupMenu menu = new PopupMenu(new ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault), anchor, Gravity.END);
+        menu.getMenu().add(R.string.browser_add_title).setOnMenuItemClickListener(item -> {
+            Uri page = currentPage();
+            if (webUrl(page)) {
+                setResult(RESULT_OK, new Intent().setData(page).putExtra(Intent.EXTRA_TITLE, web.getTitle()));
+                finish();
+            }
+            return true;
+        });
         menu.getMenu().add(R.string.browser_copy_link).setOnMenuItemClickListener(item -> {
             copyCurrentLink();
             return true;

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Add to Tomeki
 // @namespace    https://tomeki.lovable.app/
-// @version      1.2.0
+// @version      1.3.0
 // @description  One tap on a manga page sends its title, cover and link to your Tomeki library.
 // @icon         https://tomeki.lovable.app/favicon.png
 // @match        https://nhentai.net/*
@@ -212,13 +212,13 @@
       '<style>' +
       ':host{all:initial}' +
       '.wrap{position:fixed;right:14px;bottom:96px;z-index:2147483647;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:13px system-ui,sans-serif}' +
-      'button{all:unset;box-sizing:border-box;width:46px;height:46px;border-radius:50%;background:#080e18;border:1.5px solid #4fa2ff;display:grid;place-items:center;cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.45);opacity:.88}' +
+      'button{all:unset;box-sizing:border-box;max-width:calc(100vw - 28px);min-height:44px;padding:0 12px;border-radius:24px;color:#f7faff;background:#080e18;border:1.5px solid #4fa2ff;display:flex;gap:8px;align-items:center;cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.45);opacity:.88}' +
       'button:hover,button:focus-visible{opacity:1;outline:2px solid #fff}' +
       'img{height:24px;width:auto;display:block}' +
       '.tip{background:#080e18;color:#dbeafe;border:1px solid #4fa2ff;border-radius:8px;padding:6px 10px;max-width:220px;display:none}' +
       '.tip.on{display:block}.tip.err{border-color:#ff6b6b;color:#ffd6d6}' +
       '</style>' +
-      '<div class="wrap"><div class="tip" role="status"></div><button type="button" aria-label="Add to Tomeki" title="Add to Tomeki"><img alt="" src="' + MARK + '"></button></div>';
+      '<div class="wrap"><div class="tip" role="status"></div><button type="button" title="Add this page to Tomeki"><img alt="" src="' + MARK + '"><span>Add to library</span></button></div>';
     const tip = root.querySelector('.tip');
     let timer = 0;
     const say = (text, isError) => {

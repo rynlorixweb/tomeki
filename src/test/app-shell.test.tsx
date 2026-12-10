@@ -52,16 +52,13 @@ afterEach(() => {
 });
 
 describe("catalogue shell", () => {
-  it("keeps desktop creation and mobile navigation available and identifies the current page", () => {
+  it("keeps source discovery and mobile navigation available and identifies the current page", () => {
     render(
       <AppShell>
         <h1>Reading</h1>
       </AppShell>,
     );
 
-    expect(
-      within(screen.getByRole("banner")).getByRole("link", { name: "Add title" }),
-    ).toHaveAttribute("href", "/add");
     const tabs = within(screen.getByRole("navigation", { name: "Library status" }));
     expect(tabs.getAllByRole("link").map(link => link.textContent)).toEqual([
       "Library", "Reading", "Plan to read", "Completed", "On hold", "Dropped",
@@ -72,7 +69,7 @@ describe("catalogue shell", () => {
     expect(tabs.getByRole("link", { name: /^Library/ })).not.toHaveAttribute("aria-current");
     const mobile = within(screen.getByRole("navigation", { name: "Quick navigation" }));
     expect(mobile.getByRole("link", { name: "Reading" })).toHaveAttribute("aria-current", "page");
-    expect(mobile.getByRole("link", { name: "Add title" })).toHaveAttribute("href", "/add");
+    expect(mobile.getByRole("link", { name: "Sources" })).toHaveAttribute("href", "/sources");
   });
 
   it("debounces library searches and cancels the pending search when submitted or cleared", () => {
@@ -164,6 +161,9 @@ describe("catalogue shell", () => {
     expect(localStorage.getItem("tomeki-theme")).toBe("light");
     fireEvent.click(header.getByRole("button", { name: "Open menu" }));
     const dialog = screen.getByRole("dialog", { name: "Tomeki" });
+    fireEvent.click(within(dialog).getByRole("button", {name: "AMOLED black"}));
+    expect(document.documentElement).toHaveAttribute("data-theme","amoled");
+    expect(localStorage.getItem("tomeki-theme")).toBe("amoled");
     const sources = within(dialog).getByRole("link", { name: "Sources" });
     expect(sources).toHaveAttribute("href", "/sources");
     fireEvent.click(sources);

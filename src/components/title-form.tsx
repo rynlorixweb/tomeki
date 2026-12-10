@@ -25,6 +25,7 @@ function FormSection({id,title,hint,open,onToggle,children,headingRef}:{headingR
 }
 export function TitleForm({existing,shared,openChapters=false}:{existing?:Title;openChapters?:boolean;shared?:{url?:string;text?:string;title?:string}}) {
  const {titles,sources,tags,settings,draftName,setDraftName}=useLibrary();const navigate=useNavigate();
+ const sharedOnce=useRef<string | undefined>(undefined);
  const original=useRef(existing).current;
  const coverRequest=useRef(0);
  const [coverBusy,setCoverBusy]=useState(false);
@@ -123,11 +124,13 @@ export function TitleForm({existing,shared,openChapters=false}:{existing?:Title;
  useEffect(()=>{
   if(existing||!shared)return;
   const raw=extractUrl(shared.url,shared.text,shared.title);
-  if(!raw)return;
+  if(!raw){sharedOnce.current=undefined;return;}
+  if(sharedOnce.current===raw)return;
+  sharedOnce.current=raw;
   fillFromLink(raw,shared.title??shared.text?.replace(/https?:\/\/\S+/g,'').trim());
   navigate({to:'/add',search:{},replace:true});
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[]);
+ },[shared?.url,shared?.text,shared?.title]);
 async function receiveScript(p:ScriptPayload) {
   const request=++galleryRequest.current;
   // The userscript can reply before the provider has loaded tags. Match against the

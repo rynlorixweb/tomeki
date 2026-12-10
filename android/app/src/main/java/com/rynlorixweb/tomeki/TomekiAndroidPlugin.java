@@ -69,8 +69,19 @@ public class TomekiAndroidPlugin extends Plugin {
         if (url.getHost() == null || !("https".equals(url.getScheme()) || "http".equals(url.getScheme()))) {
             call.reject("Invalid website."); return;
         }
-        getActivity().startActivity(new Intent(getActivity(),com.rynlorixweb.tomeki.sources.BrowserActivity.class).setData(url));
-        call.resolve();
+        startActivityForResult(call, new Intent(getActivity(),com.rynlorixweb.tomeki.sources.BrowserActivity.class).setData(url), "browserClosed");
+    }
+
+    @ActivityCallback
+    private void browserClosed(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Intent data = result.getData();
+        JSObject page = new JSObject();
+        if (result.getResultCode() == Activity.RESULT_OK && data != null && data.getData() != null) {
+            page.put("url", data.getDataString());
+            page.put("title", data.getStringExtra(Intent.EXTRA_TITLE));
+        }
+        call.resolve(page);
     }
 
     @PluginMethod

@@ -1,21 +1,47 @@
 import { SourceBrowser } from './source-browser';
 import { browseSource } from '@/lib/android';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
-import { Menu, Bell, Globe, Search, Plus, BarChart3, Settings, ArrowUpRight, X, Library, BookOpen, Sun, Moon } from 'lucide-react';
+import { Menu, Bell, Globe, Search, BarChart3, Settings, ArrowUpRight, X, Library, BookOpen, Sun, Moon } from 'lucide-react';
 import { applyTheme, getTheme, type Theme } from '@/lib/theme';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useLibrary } from './library-provider';
 import { QuickSearch } from './quick-search';
+import { useContinueReading } from '@/hooks/use-continue-reading';
+import { catalog, parserTitle, type ParserChapter } from '@/lib/native-catalog';
+import { isAndroidApp } from '@/lib/android';
+import { isChapterRead } from '@/lib/chapter-rules';
+import { toast } from 'sonner';
+import { sortChapterLinks } from '@/lib/library-types';
+import { resumeTitles, readingTarget } from '@/lib/reading-flow';
+import { withVisibleTypes } from '@/lib/library-types';
+import { scopeToSources } from '@/lib/library-rules';
 import { WebsiteSuggest } from './website-suggest';
 import { websiteSuggestions } from '@/lib/search-rules';
 const nav=[{to:'/',label:'Library'},{to:'/reading',label:'Reading'},{to:'/plan-to-read',label:'Plan to read'},{to:'/completed',label:'Completed'},{to:'/on-hold',label:'On hold'},{to:'/dropped',label:'Dropped'}] as const;
 export function AppShell({children}:{children:ReactNode}) {
  const [menu,setMenu]=useState(false);const location=useLocation();const navigate=useNavigate();
- const {sources,settings,error}=useLibrary();const search=location.search as {q?:string};const [theme,setTheme]=useState<Theme>('dark');useEffect(()=>setTheme(getTheme()),[]);
- function toggleTheme(){const next:Theme=theme==='dark'?'light':'dark';applyTheme(next);setTheme(next);}
+ const {titles,sources,settings,error}=useLibrary();const search=location.search as {q?:string};const [theme,setTheme]=useState<Theme>('dark');useEffect(()=>setTheme(getTheme()),[]);
+ const recent=useMemo(()=>resumeTitles(withVisibleTypes(scopeToSources(titles,sources),settings.visibleTypes)
+   .filter(t=>t.status==='reading'&&(settings.showMature||!(t.mature||sources.some(s=>s.id===t.siteId&&s.adult)))),1)[0],[titles,sources,settings]);
+ const resume=recent && readingTarget(recent);
+ const markReading = useContinueReading(titles);
+ const nativeTitle = recent && isAndroidApp() && parserTitle(recent['kotatsu']);
+ const nextChapter = nativeTitle && recent && sortChapterLinks(recent.chapterLinks ?? []).find(row=>row['kotatsuChapter'] && !isChapterRead(recent,row));
+ const continueAction=nativeTitle && nextChapter && recent ? <button type="button" className="resume-action" aria-label={`Continue reading ${recent.name}`} onClick={()=>{
+   void catalog.read({manga:nativeTitle,chapter:nextChapter['kotatsuChapter'] as ParserChapter}).then(()=>markReading(recent,nextChapter.label?null:nextChapter.chap,nextChapter.id)).catch(()=>toast.error('Reader unavailable.'));
+ }}><BookOpen size={21}/><span>Continue</span></button> : recent&&resume?.url ? <a className="resume-action" href={resume.url} onClick={()=>markReading(recent,resume.chap,resume.chapterId)} target="_blank" rel="noopener noreferrer" aria-label={`Continue reading ${recent.name}`}><BookOpen size={21}/><span>Continue</span></a> : null;
+ function toggleTheme(){const next:Theme=theme==='light'?'dark':'light';applyTheme(next);setTheme(next);}
  const [query,setQuery]=useState(search.q??'');const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ useEffect(()=>{
+  const addPage=(event:Event)=>{
+   const page=(event as CustomEvent<{url:string;title?:string}>).detail;
+   if (page && /^https?:\/\//i.test(page.url)) void navigate({to:'/add',search:{url:page.url,...(page.title?{title:page.title}:{})}});
+  };
+  window.addEventListener('tomeki:add-page',addPage);
+  return ()=>window.removeEventListener('tomeki:add-page',addPage);
+ },[navigate]);
  const searchInput=useRef<HTMLInputElement>(null);
  const searchForm=useRef<HTMLFormElement>(null);
  const [suggestOpen,setSuggestOpen]=useState(false);const [activeIndex,setActiveIndex]=useState(-1);
@@ -62,9 +88,9 @@ export function AppShell({children}:{children:ReactNode}) {
     {suggestOpen&&<WebsiteSuggest id="website-suggest" items={suggestions} query={query} activeId={activeId} onPick={()=>{clearTimeout(timer.current);setSuggestOpen(false);setActiveIndex(-1);}}/>}
    </form>
    <div className="header-actions">
-    <Button variant="ghost" size="icon" className="text-brand-accent header-theme" aria-label={theme==='dark'?'Switch to light theme':'Switch to dark theme'} onClick={toggleTheme}>{theme==='dark'?<Sun/>:<Moon/>}</Button>
+    <Button variant="ghost" size="icon" className="text-brand-accent header-theme" aria-label={theme!=='light'?'Switch to light theme':'Switch to dark theme'} onClick={toggleTheme}>{theme!=='light'?<Sun/>:<Moon/>}</Button>
     <Button variant="ghost" size="icon" className="text-brand-accent header-menu" aria-label="Open menu" onClick={()=>setMenu(true)}><Menu/></Button>
-    <Button asChild className="header-add"><Link to="/add" aria-current={location.pathname==='/add'?'page':undefined}><Plus/>Add title</Link></Button>
+    {continueAction}
    </div>
   </header>
   <nav aria-label="Library status" className="status-nav">{nav.map(n=><Link key={n.to} to={n.to} className={location.pathname===n.to?'active':''} aria-current={location.pathname===n.to?'page':undefined}>{n.label}</Link>)}</nav>
@@ -75,13 +101,14 @@ export function AppShell({children}:{children:ReactNode}) {
   <nav className="bottom-bar" aria-label="Quick navigation">
    <Link to="/" className={location.pathname==='/'?'active':''} aria-current={location.pathname==='/'?'page':undefined}><Library size={21}/><span>Library</span></Link>
    <Link to="/reading" className={location.pathname==='/reading'?'active':''} aria-current={location.pathname==='/reading'?'page':undefined}><BookOpen size={21}/><span>Reading</span></Link>
-   <Link to="/add" className="bar-add" aria-label="Add title" aria-current={location.pathname==='/add'?'page':undefined}><span className="bar-add-icon"><Plus size={22}/></span><span>Add</span></Link>
+   {continueAction ?? <Link to="/sources"><Globe size={21}/><span>Sources</span></Link>}
    <Link to="/statistics" className={location.pathname==='/statistics'?'active':''} aria-current={location.pathname==='/statistics'?'page':undefined}><BarChart3 size={21}/><span>Stats</span></Link>
    <button type="button" onClick={()=>setMenu(true)} aria-label="Open menu"><Menu size={21}/><span>Menu</span></button>
   </nav>
   <Dialog open={menu} onOpenChange={setMenu}><DialogContent><DialogTitle>Tomeki</DialogTitle><DialogDescription className="sr-only">Navigation and appearance</DialogDescription><nav className="menu-links" aria-label="Main menu">
    {[{to:'/statistics',label:'Statistics',icon:BarChart3},{to:'/sources',label:'Sources',icon:Globe},{to:'/updates',label:'Updates',icon:Bell},{to:'/settings',label:'Settings',icon:Settings}] .map(n=><Link key={n.to} to={n.to} aria-current={location.pathname===n.to?'page':undefined} onClick={()=>setMenu(false)}><n.icon size={19}/>{n.label}</Link>)}
-   <button type="button" onClick={toggleTheme}>{theme==='dark'?<Sun size={19}/>:<Moon size={19}/>}{theme==='dark'?'Light theme':'Dark theme'}</button>
+   <button type="button" onClick={toggleTheme}>{theme!=='light'?<Sun size={19}/>:<Moon size={19}/>}{theme!=='light'?'Light theme':'Dark theme'}</button>
+   <button type="button" aria-pressed={theme==='amoled'} onClick={()=>{const next=theme==='amoled'?'dark':'amoled';applyTheme(next);setTheme(next);}}><Moon size={19}/>AMOLED black</button>
   </nav></DialogContent></Dialog>
  </div>;
 }

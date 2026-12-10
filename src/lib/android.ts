@@ -9,7 +9,7 @@ const nativeFiles = registerPlugin<{
     name: string;
     mimeType: string;
   }): Promise<{ saved: boolean }>;
-  browse(options: {url:string}):Promise<void>;
+  browse(options: {url:string}):Promise<{url?:string;title?:string}>;
   openExternal(options: { url: string }): Promise<void>;
 }>("TomekiAndroid");
 
@@ -19,7 +19,9 @@ export function isAndroidApp() {
 
 export function browseSource(url: string) {
   if (!/^https?:\/\//i.test(url)) return;
-  if (isAndroidApp()) void nativeFiles.browse({url}).catch(() => openExternal(url));
+  if (isAndroidApp()) void nativeFiles.browse({url}).then(page => {
+    if(page?.url) window.dispatchEvent(new CustomEvent("tomeki:add-page", {detail:page}));
+  }).catch(() => openExternal(url));
   else window.dispatchEvent(new CustomEvent("tomeki:browse", {detail:url}));
 }
 

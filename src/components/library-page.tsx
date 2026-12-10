@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ArrowUpRight, SlidersHorizontal, LayoutGrid, List, Plus, Upload, BookOpen, Heart, RotateCcw, X, CheckSquare, ShieldAlert, ChevronDown, EyeOff } from 'lucide-react';
+import { useContinueReading } from '@/hooks/use-continue-reading';
+import { VirtuosoGrid } from 'react-virtuoso';
 import { Button } from './ui/button';
 import { Skeleton } from './ui/skeleton';
 import { useLibrary } from './library-provider';
@@ -9,10 +11,10 @@ import { TitleCard } from './title-card';
 import { ContinueStrip } from './continue-strip';
 import { activeFilterChips,defaultFilters,filterTitles,scopeToSources,sortLabels, type Filters } from '@/lib/library-rules';
 import { setSourceFocus,snapshot } from '@/lib/library-db';
-import { updateTitle,updateTitles } from '@/lib/library-updates';
+import { updateTitles } from '@/lib/library-updates';
 import { needsBackupReminder,daysSinceBackup } from '@/lib/reading-stats';
 import { changeStatus } from '@/lib/library-rules';
-import { finishChapter,isFinalChapter,resumeTitles,startReading } from '@/lib/reading-flow';
+import { resumeTitles } from '@/lib/reading-flow';
 import { offerUndo } from '@/lib/undo';
 import { shortcutOrder } from '@/lib/search-rules';
 import { safeUrl,statusLabels,types,typeLabel,withVisibleTypes,type Title } from '@/lib/library-types';
@@ -40,27 +42,11 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
   const chosen=titles.filter(t=>picked.includes(t.id));if(!chosen.length)return;
   try{await snapshot(`Before batch edit: ${label}`);const results=await updateTitles(chosen.map(t=>t.id),change);offerUndo(`${label} · ${chosen.length} ${chosen.length===1?'title':'titles'}`,results.map(result=>result.before));stopSelecting();}catch(e){toast.error(String(e));}
  }
- const titlesRef=useRef(titles);useEffect(()=>{titlesRef.current=titles;},[titles]);
- const pendingRead=useRef<{id:string;chap:number|null;chapterId?:string|undefined}|null>(null);
- const continueReading=useCallback((t:Title,chap:number|null,chapterId?:string)=>{
-  pendingRead.current=chap===null&&!chapterId?null:{id:t.id,chap,chapterId};
-  updateTitle(t.id,startReading).catch(e=>toast.error(String(e)));
- },[]);
- useEffect(()=>{
-  async function markFinished(id:string,chap:number|null,chapterId?:string){
-   try{const result=await updateTitle(id,current=>finishChapter(current,chap,Date.now(),chapterId));if(result)offerUndo('Chapter marked read',result.before);}catch(e){toast.error(e instanceof Error?e.message:String(e));}
-  }
-  function back(){
-   if(document.visibilityState!=='visible'||!pendingRead.current)return;
-   const {id,chap,chapterId}=pendingRead.current;pendingRead.current=null;
-   const current=titlesRef.current.find(t=>t.id===id);if(!current)return;
-   const final=chap!==null&&isFinalChapter(current,chap,chapterId);
-   const label=chapterId?current.chapterLinks?.find(row=>row.id===chapterId)?.label:undefined;
-   toast(final&&!chapterId?`Finished final chapter ${chap}?`:label?`Finished ${label}?`:`Finished chapter ${chap}?`,{duration:15000,action:{label:final?'Mark as Completed':'Mark read',onClick:()=>{void markFinished(id,chap,chapterId);}}});
-  }
-  document.addEventListener('visibilitychange',back);window.addEventListener('focus',back);
-  return()=>{document.removeEventListener('visibilitychange',back);window.removeEventListener('focus',back);};
- },[]);
+ const continueReading=useContinueReading(titles);
+ function renderCard(t:Title){
+    const mature=t.mature||sources.find(s=>s.id===t.siteId)?.adult;
+    return <TitleCard key={t.id} title={t} coverHidden={!!mature&&settings.hideMatureCovers} statusCard={!!status&&status!=='upcoming'} selecting={selecting} picked={picked.includes(t.id)} onTogglePick={togglePick} onContinue={continueReading}/>;
+ }
  const backupDays=daysSinceBackup(settings.lastBackupAt);
  return <>
   {!status&&!loading&&needsBackupReminder(settings.lastBackupAt,titles.length)&&<div className="backup-reminder" role="status"><ShieldAlert size={18}/><span>{backupDays===null?'No backup yet.':`Last backup: ${backupDays} days ago.`}</span><Button size="sm" asChild><Link to="/settings">Back up</Link></Button></div>}
@@ -90,12 +76,13 @@ export function LibraryPage({status,query=''}:{status?:string;query?:string}) {
    <select aria-label="Add tag to selected" disabled={!picked.length} value="" onChange={e=>{const v=e.target.value;if(v)batch(`Tagged “${v}”`,t=>t.tags.includes(v)?t:{...t,tags:[...t.tags,v],updatedAt:Date.now()});}}><option value="">Add tag…</option>{tags.map(t=><option key={t.id} value={t.name}>{t.name}</option>)}</select>
    <Button size="sm" variant="ghost" disabled={!picked.length} onClick={()=>batch('Added to favorites',t=>({...t,favorite:true,updatedAt:Date.now()}))}><Heart/>Favorite</Button></div>}
   {loading?<div className="library-grid" role="status" aria-label="Opening your local library">{Array.from({length:12},(_,i)=><div key={i} className="title-card"><Skeleton className="w-full rounded-[10px]" style={{aspectRatio:0.7}}/><Skeleton className="mt-3 h-3 w-3/4"/></div>)}</div>:found.length>0?<>
-   <div className={settings.layout==='list'?'library-list':'library-grid'}>{found.slice(0,limit).map(t=>{
-    const mature=t.mature||sources.find(s=>s.id===t.siteId)?.adult;
-    return <TitleCard key={t.id} title={t} coverHidden={!!mature&&settings.hideMatureCovers} statusCard={!!status&&status!=='upcoming'} selecting={selecting} picked={picked.includes(t.id)} onTogglePick={togglePick} onContinue={continueReading}/>;
-   })}</div>
-   {found.length>limit&&<div className="flex justify-center mt-8"><Button variant="secondary" onClick={()=>setLimit(l=>l+48)}>Show more<ChevronDown/></Button></div>}
+   {settings.layout==='grid' && found.length>48
+    ? <VirtuosoGrid useWindowScroll data={found} listClassName="library-grid virtual-library" overscan={600}
+        computeItemKey={(_,title)=>title.id} itemContent={(_,title)=>renderCard(title)}/>
+    : <div className={settings.layout==='list'?'library-list':'library-grid'}>{found.slice(0,limit).map(renderCard)}</div>}
+   {settings.layout==='list'&&found.length>limit&&<div className="flex justify-center mt-8"><Button variant="secondary" onClick={()=>setLimit(l=>l+48)}>Show more<ChevronDown/></Button></div>}
   </>:<div className="empty-library"><div className="empty-symbol">{titles.length?<BookOpen size={32}/>:<img src="/tomeki-mark.png" alt="" width={30} height={37}/>}</div><h2>{titles.length?'No matching titles':'Your library is empty'}</h2>{titles.length>0&&<p>Try changing or clearing your filters.</p>}<div className="empty-actions"><Button asChild><Link to="/add"><Plus/>Add a title</Link></Button><Button variant="outline" asChild><Link to="/settings"><Upload/>Import library</Link></Button></div>{!settings.showMature&&hidden>0&&<p className="mt-5 flex items-center gap-2"><EyeOff size={14}/>{hidden} mature titles hidden</p>}</div>}
+  {found.length>0&&!selecting&&<Link className="library-fab" to="/add" aria-label="Add a title"><Plus/></Link>}
   {!status&&<section className="source-strip" aria-label="Your sources"><h2 className="source-strip-label">Your sources</h2><div className="source-strip-list">{visibleSources.slice(0,10).map(s=><a className="source-chip" key={s.id} href={safeUrl(s.url)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${s.name}`}><SourceLogo id={s.id}/><span>{s.name}</span></a>)}</div><Link to="/sources" className="source-strip-all">All<ArrowUpRight size={13}/></Link></section>}
  </>;
 }

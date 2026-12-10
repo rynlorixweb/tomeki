@@ -85,3 +85,10 @@ it("round-trips a native title and its reader descriptors through a backup", asy
     await restored.delete();
   }
 });
+
+it("saves a catalog-only record with its known count without inventing chapter links", async () => {
+  const mal = { ...manga, id:"1", source:"MYANIMELIST", chapterCount:92, publicUrl:"https://myanimelist.net/manga/1" };
+  const saved = await saveDiscoveredTitle(mal, [], false, false);
+  expect(saved).toBe("myanimelist:1");
+  expect(await getDB().titles.get(saved)).toMatchObject({ latest:{chap:92}, chapterLinks:[], progress:{chap:0} });
+});

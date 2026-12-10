@@ -1,12 +1,13 @@
-export type Theme = 'dark' | 'light';
+export type Theme = 'dark' | 'light' | 'amoled';
 const KEY = 'tomeki-theme';
 
 /** Runs in <head> before first paint so a saved light theme never flashes dark. */
-export const themeScript = `try{var t=localStorage.getItem('${KEY}');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}`;
+export const themeScript = `try{var t=localStorage.getItem('${KEY}');if(t==='light'||t==='dark'||t==='amoled')document.documentElement.dataset.theme=t}catch(e){}`;
 
 export function getTheme(): Theme {
   if (typeof document === 'undefined') return 'dark';
-  return document.documentElement.dataset['theme'] === 'light' ? 'light' : 'dark';
+  const value = document.documentElement.dataset['theme'];
+  return value === 'light' || value === 'amoled' ? value : 'dark';
 }
 
 export function applyTheme(theme: Theme) {

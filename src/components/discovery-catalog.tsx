@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { BookOpen, Check, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -8,18 +8,20 @@ import { catalog, type ParserSite, type ParserTitle } from "@/lib/native-catalog
 import { browseSource } from "@/lib/android";
 import { safeUrl } from "@/lib/library-types";
 import {
-  discoveredLibraryTitle,
+  indexDiscoveredLibrary,
   firstSourceChapter,
   saveDiscoveredTitle,
   type DiscoveredChapter,
   type DiscoveredTitle,
 } from "@/lib/source-discovery";
+import { searchMyAnimeList } from "@/lib/jikan-discovery";
 import { mangaDexChapters, searchMangaDex } from "@/lib/mangadex-discovery";
 import { Cover } from "./cover";
 import { TitleActionBar } from "./title-action-bar";
 import { useLibrary } from "./library-provider";
 
 export function DiscoveryCatalog({ saved, native }: { saved?: ParserTitle; native: boolean }) {
+  const [webSource, setWebSource] = useState("MangaDex");
   const [open, setOpen] = useState(false);
   const [sites, setSites] = useState<ParserSite[]>([]);
   const [site, setSite] = useState<ParserSite>();
@@ -34,10 +36,14 @@ export function DiscoveryCatalog({ saved, native }: { saved?: ParserTitle; nativ
   const [limit, setLimit] = useState(60);
   const [offset, setOffset] = useState(0);
   const [more, setMore] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<string>();
   const inFlight = useRef(false);
   const { settings, titles: libraryTitles, loading: libraryLoading } = useLibrary();
-  const savedTitle = manga && discoveredLibraryTitle(libraryTitles, manga, native);
+  const lookup = useMemo(
+    () => (open ? indexDiscoveredLibrary(libraryTitles) : undefined),
+    [open, libraryTitles],
+  );
+  const savedTitle = manga && lookup?.(manga, native);
   const first = firstSourceChapter(chapters, native);
   const publicUrl = safeUrl(manga?.publicUrl);
   const adult = !!(manga?.adult || site?.adult);
@@ -53,14 +59,18 @@ export function DiscoveryCatalog({ saved, native }: { saved?: ParserTitle; nativ
       if (manga) {
         const items = native
           ? (await catalog.chapters({ source: manga.source, manga })).items
-          : await mangaDexChapters(manga, signal);
+          : manga.source === "MYANIMELIST"
+            ? []
+            : await mangaDexChapters(manga, signal);
         if (active) setChapters(items);
       } else if (site || !native) {
         const items =
           native && site
             ? (await catalog.titles({ source: site.id, query: search, offset })).items
             : search
-              ? await searchMangaDex(search, offset, signal)
+              ? webSource === "MyAnimeList"
+                ? await searchMyAnimeList(search, offset, signal, settings.showMature)
+                : await searchMangaDex(search, offset, signal)
               : [];
         if (active) {
           setTitles((old) =>
@@ -91,7 +101,7 @@ export function DiscoveryCatalog({ saved, native }: { saved?: ParserTitle; nativ
       active = false;
       controller.abort();
     };
-  }, [open, site, manga, search, retry, offset, native]);
+  }, [open, site, manga, search, retry, offset, native, webSource, settings.showMature]);
 
   function selectSite(value?: ParserSite) {
     setSite(value);
@@ -102,17 +112,25 @@ export function DiscoveryCatalog({ saved, native }: { saved?: ParserTitle; nativ
     setTitles([]);
     setLimit(60);
   }
-  async function save() {
-    if (!manga || inFlight.current) return;
+  async function save(title: DiscoveredTitle, loaded?: DiscoveredChapter[]) {
+    if (inFlight.current) return;
     inFlight.current = true;
-    setSaving(true);
+    setSaving(title.id);
     try {
-      await saveDiscoveredTitle(manga, chapters, native, adult);
+      const items =
+        loaded ??
+        (native
+          ? (await catalog.chapters({ source: title.source, manga: title })).items
+          : title.source === "MYANIMELIST"
+            ? []
+            : await mangaDexChapters(title, new AbortController().signal));
+      await saveDiscoveredTitle(title, items, native, !!(title.adult || site?.adult));
+      toast.success(`Added “${title.title}” to your library.`);
     } catch {
-      toast.error("Could not save the title.");
+      toast.error("Could not add this title. Check the source and try again.");
     } finally {
       inFlight.current = false;
-      setSaving(false);
+      setSaving(undefined);
     }
   }
   function read(chapter: DiscoveredChapter) {
@@ -137,17 +155,18 @@ export function DiscoveryCatalog({ saved, native }: { saved?: ParserTitle; nativ
           setOpen(true);
         }}
       >
-        {saved ? "Read chapters" : native ? "Browse Kotatsu" : "Search MangaDex"}
+        {saved ? "Read chapters" : native ? "Browse Kotatsu" : "Search sources"}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
+          className="catalog-detail"
           onCloseAutoFocus={(e) => {
             e.preventDefault();
             trigger.current?.focus();
           }}
         >
           <DialogTitle>
-            {manga?.title ?? site?.name ?? (native ? "Kotatsu sources" : "Search MangaDex")}
+            {manga?.title ?? site?.name ?? (native ? "Kotatsu sources" : "Search sources")}
           </DialogTitle>
           <DialogDescription className="sr-only">Browse titles and chapters.</DialogDescription>
           {(site || manga) && !saved && (
@@ -166,6 +185,20 @@ export function DiscoveryCatalog({ saved, native }: { saved?: ParserTitle; nativ
                 setRetry((n) => n + 1);
               }}
             >
+              {!native && (
+                <select
+                  aria-label="Catalog source"
+                  value={webSource}
+                  onChange={(e) => {
+                    setWebSource(e.target.value);
+                    setOffset(0);
+                    setTitles([]);
+                  }}
+                >
+                  <option>MangaDex</option>
+                  <option>MyAnimeList</option>
+                </select>
+              )}
               <input
                 aria-label={site || !native ? "Search source titles" : "Filter sources"}
                 placeholder={site || !native ? "Search titles" : "Search sources or language"}
@@ -199,8 +232,8 @@ export function DiscoveryCatalog({ saved, native }: { saved?: ParserTitle; nativ
                   </Button>
                 ) : (
                   <Button
-                    onClick={save}
-                    disabled={saving || loading || libraryLoading}
+                    onClick={() => save(manga, chapters)}
+                    disabled={!!saving || !!error || loading || libraryLoading}
                   >
                     <Plus />
                     {saving ? "Adding…" : "Add to library"}
@@ -214,7 +247,11 @@ export function DiscoveryCatalog({ saved, native }: { saved?: ParserTitle; nativ
                     </a>
                   </Button>
                 ) : (
-                  <Button variant="secondary" disabled={!first} onClick={() => first && read(first)}>
+                  <Button
+                    variant="secondary"
+                    disabled={!first}
+                    onClick={() => first && read(first)}
+                  >
                     <BookOpen />
                     Read first
                   </Button>
@@ -280,19 +317,43 @@ export function DiscoveryCatalog({ saved, native }: { saved?: ParserTitle; nativ
                 : site || !native
                   ? titles
                       .filter((t) => settings.showMature || !t.adult)
-                      .map((title) => (
-                        <button
-                          key={title.id}
-                          onClick={() => {
-                            setChapters([]);
-                            setLoading(true);
-                            setManga(title);
-                            setLimit(60);
-                          }}
-                        >
-                          {title.title}
-                        </button>
-                      ))
+                      .map((title) => {
+                        const existing = lookup?.(title, native);
+                        return (
+                          <div className="catalog-result" key={title.id}>
+                            <button
+                              onClick={() => {
+                                setChapters([]);
+                                setLoading(true);
+                                setManga(title);
+                                setLimit(60);
+                              }}
+                            >
+                              {title.title}
+                            </button>
+                            {existing ? (
+                              <Link
+                                to="/title/$id"
+                                params={{ id: existing.id }}
+                                onClick={() => setOpen(false)}
+                                aria-label={`Open ${title.title} in library`}
+                              >
+                                <Check size={16} />
+                                In library
+                              </Link>
+                            ) : (
+                              <button
+                                disabled={!!saving || libraryLoading}
+                                aria-label={`Add ${title.title} to library`}
+                                onClick={() => save(title)}
+                              >
+                                <Plus size={16} />
+                                {saving === title.id ? "Adding…" : "Add to library"}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })
                   : filtered.slice(0, limit).map((s) => (
                       <button key={s.id} onClick={() => selectSite(s)}>
                         {s.name}{" "}
@@ -303,7 +364,13 @@ export function DiscoveryCatalog({ saved, native }: { saved?: ParserTitle; nativ
                       </button>
                     ))}
               {manga && chapters.length === 0 && (
-                <p>No readable chapters found{native ? "." : " in English."}</p>
+                <p>
+                  {manga.source === "MYANIMELIST"
+                    ? "MyAnimeList provides title details only."
+                    : native
+                      ? "No readable chapters found."
+                      : "No readable chapters found in English."}
+                </p>
               )}
               {!manga &&
                 (site || !native) &&
@@ -323,7 +390,12 @@ export function DiscoveryCatalog({ saved, native }: { saved?: ParserTitle; nativ
             </div>
           )}
           {!savedTitle &&
-            (error || (manga && !first && !loading) || (!manga && !!search && !loading)) && (
+            (error ||
+              (manga && !first && !loading) ||
+              (!manga &&
+                !!search &&
+                !loading &&
+                !titles.some((title) => settings.showMature || !title.adult))) && (
               <Link to="/add" onClick={() => setOpen(false)}>
                 Add manually
               </Link>
